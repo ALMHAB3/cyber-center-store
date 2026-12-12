@@ -399,10 +399,11 @@ export async function sendToVanex(orderId: string): Promise<ActionResult> {
     city_name: string;
     address: string;
     total: number;
+    payment_method: string;
     notes: string | null;
     vanex_city_id: number | null;
   }>(
-    `SELECT o.id, o.order_number, o.customer_name, o.phone, o.city_name, o.address, o.total, o.notes, c.vanex_city_id
+    `SELECT o.id, o.order_number, o.customer_name, o.phone, o.city_name, o.address, o.total, o.payment_method, o.notes, c.vanex_city_id
      FROM public.orders o
      LEFT JOIN public.cities c ON c.id = o.city_id
      WHERE o.id = $1`,

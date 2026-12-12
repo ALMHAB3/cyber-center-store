@@ -41,14 +41,24 @@ export function ImageUploader({
         setUploading((n) => Math.max(0, n - 1));
         continue;
       }
-      const fd = new FormData();
-      fd.append("file", file);
-      fd.append("folder", folder);
       try {
-        const res = await fetch("/store-api/upload", { method: "POST", body: fd });
-        const json = (await res.json()) as { path?: string; error?: string };
-        if (!res.ok || !json.path) setError(json.error ?? `تعذّر رفع ${file.name}`);
-        else uploaded.push(json.path);
+        const res = await fetch("/api/storage/uploads/request-url", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: file.name, size: file.size, contentType: file.type }),
+        });
+        const json = (await res.json()) as { uploadURL?: string; objectPath?: string; error?: string };
+        if (!res.ok || !json.uploadURL || !json.objectPath) {
+          setError(json.error ?? `تعذّر رفع ${file.name}`);
+        } else {
+          const uploadRes = await fetch(json.uploadURL, {
+            method: "PUT",
+            headers: { "Content-Type": file.type },
+            body: file,
+          });
+          if (!uploadRes.ok) setError(`تعذّر رفع ${file.name}`);
+          else uploaded.push(json.objectPath);
+        }
       } catch {
         setError(`تعذّر رفع ${file.name}`);
       }

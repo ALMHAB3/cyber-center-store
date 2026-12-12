@@ -1,45 +1,47 @@
-# [Project name]
+# Voltura Center
 
-_Replace the heading above with the project's name, and this line with one sentence describing what this app does for users._
+Arabic RTL electronics storefront, migrated from the source repository to Replit PostgreSQL and Replit App Storage.
 
 ## Run & Operate
 
-- `pnpm --filter @workspace/api-server run dev` — run the API server (port 5000)
-- `pnpm run typecheck` — full typecheck across all packages
-- `pnpm run build` — typecheck + build all packages
-- `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from the OpenAPI spec
-- `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
-- Required env: `DATABASE_URL` — Postgres connection string
+- Web preview: `pnpm --filter @workspace/voltura-center run dev`
+- API and App Storage routes: `pnpm --filter @workspace/api-server run dev`
+- Typecheck all packages: `pnpm run typecheck`
+- Web-only typecheck: `pnpm --filter @workspace/voltura-center run typecheck`
+- Regenerate API validation types: `pnpm --filter @workspace/api-spec run codegen`
+- Required platform configuration: Replit PostgreSQL (`DATABASE_URL`) and App Storage (bucket environment variables).
 
 ## Stack
 
-- pnpm workspaces, Node.js 24, TypeScript 5.9
-- API: Express 5
-- DB: PostgreSQL + Drizzle ORM
-- Validation: Zod (`zod/v4`), `drizzle-zod`
-- API codegen: Orval (from OpenAPI spec)
-- Build: esbuild (CJS bundle)
+- Next.js 16, React, Tailwind CSS 4
+- PostgreSQL with `pg` for the storefront's data and sessions
+- Express API server for persistent App Storage image upload and delivery
+- pnpm workspace and TypeScript
 
 ## Where things live
 
-_Populate as you build — short repo map plus pointers to the source-of-truth file for DB schema, API contracts, theme files, etc._
+- `artifacts/voltura-center/src/app/`: storefront, account, and admin routes
+- `artifacts/voltura-center/src/app/actions/`: server-side account, store, and admin operations
+- `artifacts/voltura-center/src/lib/db.ts`: PostgreSQL pool and shared query helpers
+- `artifacts/voltura-center/src/lib/auth.ts`: PostgreSQL-backed account sessions and access checks
+- `artifacts/api-server/src/routes/storage.ts`: signed image uploads and object serving
+- `lib/api-spec/openapi.yaml`: API source of truth; regenerate Zod validators after edits
+- `supabase/`: original source SQL retained for reference only; do not use to run the Replit app
 
 ## Architecture decisions
 
-_Populate as you build — non-obvious choices a reader couldn't infer from the code (3-5 bullets)._
+- The application uses PostgreSQL directly; it does not use Supabase clients or Supabase Auth.
+- Product images uploaded by admins use Replit App Storage; demo images remain in the app's public assets.
+- API upload requests validate the PostgreSQL session and admin role before issuing a signed upload URL.
+- Database calculations and business rules that used to depend on Supabase functions run in TypeScript and SQL transactions.
 
 ## Product
 
-_Describe the high-level user-facing capabilities of this app once they exist._
-
-## User preferences
-
-_Populate as you build — explicit user instructions worth remembering across sessions._
+The app is an Arabic electronics storefront with search, categories, product pages, carts, checkout, order tracking, customer accounts, and an admin dashboard.
 
 ## Gotchas
 
-_Populate as you build — sharp edges, "always run X before Y" rules._
-
-## Pointers
-
-- See the `pnpm-workspace` skill for workspace structure, TypeScript setup, and package details
+- The API server must be running for admin image upload and persistent image serving.
+- Password reset email delivery is not configured; signed-in users can change their password.
+- Vanex shipment requests still need to be checked against Vanex's current API documentation.
+- Do not include browser-submitted product prices or admin permissions as trusted values; validate and calculate them on the server.

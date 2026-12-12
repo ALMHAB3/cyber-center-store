@@ -28,7 +28,7 @@ function upsert(lines: CartLine[], productId: number, quantity: number): CartLin
 }
 
 /**
- * Guests: cart in localStorage. Signed-in customers: cart in Supabase.
+ * Guests: cart in localStorage. Signed-in customers: cart in PostgreSQL.
  * The root layout remounts this provider (via `key`) when the visitor signs in or out.
  */
 export function CartProvider({ children, isSignedIn, initialItems }: { children: ReactNode; isSignedIn: boolean; initialItems: CartLine[] }) {
