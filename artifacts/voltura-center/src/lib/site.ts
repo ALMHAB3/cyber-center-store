@@ -1,10 +1,12 @@
 /** Store identity and contact details. Edit here; every page reads from this file. */
 export const site = {
+  /** Keep customer-facing commerce closed until verified catalog and delivery data are entered. */
+  storefrontPaused: true,
   name: "Voltura Center",
   nameAr: "فولتورا سنتر",
-  tagline: "لابتوبات، هواتف، إكسسوارات وقطع كمبيوتر بضمان حقيقي وتوصيل لكل ليبيا",
+  tagline: "متجر إلكترونيات فولتورا سنتر في مصراتة",
   description:
-    "فولتورا سنتر: متجر إلكترونيات في مصراتة. لابتوبات وهواتف وشاشات وقطع كمبيوتر وإكسسوارات، الدفع عند الاستلام أو بالحوالة، والتوصيل لكل المدن الليبية.",
+    "فولتورا سنتر: متجر إلكترونيات في مصراتة. لابتوبات وهواتف وشاشات وقطع كمبيوتر وإكسسوارات، والدفع نقداً عند الاستلام حالياً.",
   url: process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000",
   phoneDisplay: "093 169 4345",
   phoneIntl: "+218931694345",
@@ -22,28 +24,32 @@ export const paymentMethods = {
     label: "الدفع نقداً عند الاستلام",
     short: "كاش عند الاستلام",
     instructions: "ادفع للمندوب عند استلام طلبك.",
+    enabled: true,
   },
   bank_transfer: {
     label: "حوالة مصرفية",
     short: "حوالة مصرفية",
-    // TODO: replace with the store's real bank details.
-    instructions: "حوّل المبلغ إلى حساب المتجر (اسم المصرف ورقم الحساب يُضافان هنا)، ثم أرسل صورة الإيصال على واتساب.",
+    instructions: "هذه الطريقة غير متاحة حالياً. تواصل معنا عبر واتساب لتأكيد تفاصيل الدفع.",
+    enabled: false,
   },
   onepay: {
     label: "ون باي (OnePay)",
     short: "ون باي",
-    // TODO: replace with the store's real OnePay number.
-    instructions: "حوّل المبلغ إلى رقم ون باي الخاص بالمتجر (يُضاف هنا)، ثم أرسل صورة العملية على واتساب.",
+    instructions: "هذه الطريقة غير متاحة حالياً. تواصل معنا عبر واتساب لتأكيد تفاصيل الدفع.",
+    enabled: false,
   },
   lypay: {
     label: "LyPay",
     short: "LyPay",
-    // TODO: replace with the store's real LyPay account.
-    instructions: "حوّل المبلغ إلى حساب LyPay الخاص بالمتجر (يُضاف هنا)، ثم أرسل صورة العملية على واتساب.",
+    instructions: "هذه الطريقة غير متاحة حالياً. تواصل معنا عبر واتساب لتأكيد تفاصيل الدفع.",
+    enabled: false,
   },
 } as const;
 
 export type PaymentMethod = keyof typeof paymentMethods;
+export const availablePaymentMethods = (Object.keys(paymentMethods) as PaymentMethod[]).filter(
+  (method) => paymentMethods[method].enabled,
+);
 
 export const orderStatuses = {
   pending: { label: "بانتظار التأكيد", tone: "warning" },

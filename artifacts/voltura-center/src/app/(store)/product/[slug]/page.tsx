@@ -26,7 +26,7 @@ export async function generateMetadata({ params }: PageProps<"/product/[slug]">)
   const image = imageUrl(product.product_images[0]?.path);
   const description = `${product.name} بسعر ${formatPrice(product.sale_price ?? product.price)} من ${site.nameAr}. ${
     product.stock > 0 ? "متوفر" : "غير متوفر حالياً"
-  }، مع ضمان وتوصيل لكل ليبيا.`;
+  }، راجع صفحة الشحن لمعرفة المدن المتاحة.`;
   return {
     title: product.name,
     description,
@@ -160,7 +160,7 @@ export default async function ProductPage({ params }: PageProps<"/product/[slug]
             </li>
             <li className="flex flex-col items-center gap-1.5 rounded-xl border border-border bg-surface px-2 py-3">
               <Truck size={20} className="text-primary-strong" aria-hidden />
-              توصيل لكل ليبيا
+              راجع المدن المتاحة في صفحة الشحن
             </li>
             <li className="flex flex-col items-center gap-1.5 rounded-xl border border-border bg-surface px-2 py-3">
               <BadgeCheck size={20} className="text-primary-strong" aria-hidden />

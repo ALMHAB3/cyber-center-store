@@ -2,6 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { query, queryOne, type Banner, type Brand, type Category } from "./db";
 import { normalizeSearch } from "./format";
+import { site } from "./site";
 
 export type { Category, Brand };
 
@@ -80,6 +81,7 @@ function toCard(row: CardRow): ProductCardData {
 }
 
 export const getCategories = cache(async (): Promise<Category[]> => {
+  if (site.storefrontPaused) return [];
   return query<Category>(
     `SELECT * FROM public.categories WHERE is_active = true ORDER BY sort_order ASC, id ASC`,
   );
@@ -92,18 +94,21 @@ export async function getCategoryTree() {
 }
 
 export const getBrands = cache(async (): Promise<Brand[]> => {
+  if (site.storefrontPaused) return [];
   return query<Brand>(
     `SELECT * FROM public.brands WHERE is_active = true ORDER BY sort_order ASC, id ASC`,
   );
 });
 
 export async function getBanners(): Promise<Banner[]> {
+  if (site.storefrontPaused) return [];
   return query<Banner>(
     `SELECT * FROM public.banners WHERE is_active = true ORDER BY sort_order ASC, id ASC`,
   );
 }
 
 export async function getCities() {
+  if (site.storefrontPaused) return [];
   return query<{ id: number; name: string; delivery_fee: number; delivery_days: string | null }>(
     `SELECT id, name, delivery_fee, delivery_days FROM public.cities WHERE is_active = true ORDER BY sort_order ASC, id ASC`,
   );
@@ -113,6 +118,7 @@ export async function getProductCards(
   kind: "featured" | "latest" | "offers" | "bestsellers",
   limit = 8,
 ): Promise<ProductCardData[]> {
+  if (site.storefrontPaused) return [];
   let where = `WHERE p.is_active = true`;
   let order = `ORDER BY p.created_at DESC`;
   if (kind === "featured") {
@@ -130,6 +136,7 @@ export async function getProductCards(
 
 /** The earliest offer end date among discounted products, for the home page countdown. */
 export async function getNextOfferEnd(): Promise<string | null> {
+  if (site.storefrontPaused) return null;
   const row = await queryOne<{ offer_ends_at: string }>(
     `SELECT offer_ends_at
      FROM public.products
@@ -199,6 +206,9 @@ export function parseListingParams(sp: SearchParams, categorySlug?: string): Lis
 }
 
 export async function getListing(params: ListingParams) {
+  if (site.storefrontPaused) {
+    return { category: null, products: [], total: 0, pages: 0 };
+  }
   const [categories, brands] = await Promise.all([getCategories(), getBrands()]);
 
   const conditions: string[] = [`p.is_active = true`];
@@ -281,6 +291,7 @@ export async function getListing(params: ListingParams) {
 
 /** Filter options for a listing: brands present and spec values with a small number of choices. */
 export async function getListingFacets(categorySlug?: string) {
+  if (site.storefrontPaused) return { brands: [], specs: [], priceMax: 0 };
   const [categories, brands] = await Promise.all([getCategories(), getBrands()]);
   const category = categorySlug ? categories.find((c) => c.slug === categorySlug) : undefined;
   let rows: { brand_id: number | null; specs: Record<string, unknown>; sale_price: number }[];
@@ -327,6 +338,7 @@ export async function getListingFacets(categorySlug?: string) {
 // ───────────────────────── Product page ─────────────────────────
 
 export const getProduct = cache(async (slug: string) => {
+  if (site.storefrontPaused) return null;
   const row = await queryOne<{
     id: number;
     category_id: number | null;
@@ -410,6 +422,7 @@ export const getProduct = cache(async (slug: string) => {
 export type ProductDetail = NonNullable<Awaited<ReturnType<typeof getProduct>>>;
 
 export async function getRelatedProducts(productId: number, categoryId: number | null, limit = 4) {
+  if (site.storefrontPaused) return [];
   if (!categoryId) return [];
   const rows = await query<CardRow>(
     `${CARD_SQL}
@@ -442,6 +455,7 @@ export async function getReviews(productId: number) {
 
 /** Cards for a list of ids (cart, wishlist), keeping current price and stock from the database. */
 export async function getProductCardsByIds(ids: number[]): Promise<ProductCardData[]> {
+  if (site.storefrontPaused) return [];
   if (!ids.length) return [];
   const rows = await query<CardRow>(
     `${CARD_SQL} WHERE p.is_active = true AND p.id = ANY($1::bigint[])`,

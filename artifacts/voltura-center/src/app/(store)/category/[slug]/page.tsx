@@ -10,7 +10,7 @@ export async function generateMetadata({ params }: PageProps<"/category/[slug]">
   if (!category) return { title: "القسم غير موجود" };
   return {
     title: category.name,
-    description: category.description ?? `تسوّق ${category.name} من ${site.nameAr} بأفضل الأسعار في ليبيا، مع ضمان وتوصيل لكل المدن.`,
+    description: category.description ?? `تصفح قسم ${category.name} من ${site.nameAr}.`,
     alternates: { canonical: `/category/${slug}` },
   };
 }

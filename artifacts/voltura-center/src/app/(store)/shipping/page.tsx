@@ -5,16 +5,22 @@ import { ProsePage } from "@/components/ui/prose-page";
 
 export const metadata: Metadata = {
   title: "الشحن والتوصيل",
-  description: "رسوم ومدة التوصيل إلى كل المدن الليبية من فولتورا سنتر.",
+  description: "معلومات المدن ورسوم التوصيل في فولتورا سنتر.",
   alternates: { canonical: "/shipping" },
 };
 
 export default async function ShippingPage() {
   const cities = await getCities();
   return (
-    <ProsePage title="الشحن والتوصيل" intro="نوصل إلى كل المدن الليبية. الرسوم تُضاف للطلب وتظهر قبل التأكيد.">
+    <ProsePage
+      title="الشحن والتوصيل"
+      intro={cities.length
+        ? "المدن المتاحة ورسوم التوصيل تظهر أدناه."
+        : "بيانات المدن ورسوم التوصيل قيد المراجعة. لن تُقبل الطلبات حتى اعتمادها."}
+    >
       <section>
-        <h2>رسوم ومدة التوصيل</h2>
+        <h2>{cities.length ? "رسوم ومدة التوصيل" : "المدن المتاحة"}</h2>
+        {cities.length > 0 ? (
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
@@ -35,15 +41,20 @@ export default async function ShippingPage() {
             </tbody>
           </table>
         </div>
+        ) : (
+          <p>ستُحدّث هذه الصفحة عند اعتماد المدن ورسوم التوصيل.</p>
+        )}
       </section>
-      <section>
-        <h2>كيف يتم التوصيل؟</h2>
-        <ul>
-          <li>بعد تأكيد الطلب على واتساب، نجهّزه ونسلّمه لشركة التوصيل.</li>
-          <li>يتصل بك المندوب قبل الوصول. ادفع له إذا اخترت الدفع عند الاستلام.</li>
-          <li>تابع حالة طلبك في أي وقت من صفحة «تتبع طلبك».</li>
-        </ul>
-      </section>
+      {cities.length > 0 && (
+        <section>
+          <h2>كيف يتم التوصيل؟</h2>
+          <ul>
+            <li>بعد تأكيد الطلب على واتساب، نجهّزه ونسلّمه لشركة التوصيل.</li>
+            <li>يتصل بك المندوب قبل الوصول. ادفع له إذا اخترت الدفع عند الاستلام.</li>
+            <li>تابع حالة طلبك في أي وقت من صفحة «تتبع طلبك».</li>
+          </ul>
+        </section>
+      )}
     </ProsePage>
   );
 }

@@ -5,10 +5,12 @@ import { site } from "@/lib/site";
 export const revalidate = 3600;
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const [products, categories] = await Promise.all([
-    query<{ slug: string; updated_at: string }>(`SELECT slug, updated_at FROM public.products WHERE is_active = true`),
-    query<{ slug: string }>(`SELECT slug FROM public.categories WHERE is_active = true`),
-  ]);
+  const [products, categories] = site.storefrontPaused
+    ? [[], []]
+    : await Promise.all([
+        query<{ slug: string; updated_at: string }>(`SELECT slug, updated_at FROM public.products WHERE is_active = true`),
+        query<{ slug: string }>(`SELECT slug FROM public.categories WHERE is_active = true`),
+      ]);
   const url = (path: string) => `${site.url}${path}`;
   const alt = (path: string) => ({ languages: { ar: url(path) } });
 

@@ -1,7 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { Mail, MapPin, Phone } from "lucide-react";
-import { site, paymentMethods } from "@/lib/site";
+import { site, availablePaymentMethods, paymentMethods } from "@/lib/site";
 import { getCategoryTree } from "@/lib/queries";
 import { FacebookIcon, InstagramIcon, WhatsAppIcon } from "@/components/ui/brand-icons";
 import { whatsappLink } from "@/lib/whatsapp";
@@ -95,9 +95,9 @@ export async function Footer() {
           </ul>
           <h2 className="mb-3 mt-6 text-sm font-semibold text-primary">طرق الدفع</h2>
           <ul className="flex flex-wrap gap-2">
-            {Object.values(paymentMethods).map((m) => (
-              <li key={m.short} className="rounded-lg border border-white/15 bg-white/5 px-2.5 py-1 text-xs text-ink-foreground">
-                {m.short}
+            {availablePaymentMethods.map((key) => (
+              <li key={key} className="rounded-lg border border-white/15 bg-white/5 px-2.5 py-1 text-xs text-ink-foreground">
+                {paymentMethods[key].short}
               </li>
             ))}
           </ul>

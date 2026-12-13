@@ -8,6 +8,8 @@ import { BrandStrip } from "@/components/home/brand-strip";
 import { ProductGrid } from "@/components/store/product-card";
 import { SectionHeader } from "@/components/ui/section-header";
 import { Countdown } from "@/components/ui/countdown";
+import { LinkButton } from "@/components/ui/button";
+import { whatsappLink } from "@/lib/whatsapp";
 import { site } from "@/lib/site";
 
 export default async function HomePage() {
@@ -33,6 +35,22 @@ export default async function HomePage() {
     address: { "@type": "PostalAddress", addressLocality: "مصراتة", addressCountry: "LY" },
     sameAs: [site.social.instagram, site.social.facebook],
   };
+
+  if (!featured.length && !latest.length && !offers.length) {
+    return (
+      <div className="mx-auto flex max-w-3xl flex-col items-center gap-5 px-4 py-20 text-center lg:px-6">
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(storeJsonLd) }} />
+        <p className="text-sm font-semibold text-primary-strong">{site.nameAr}</p>
+        <h1 className="text-3xl font-bold sm:text-4xl">نعيد تجهيز المتجر</h1>
+        <p className="max-w-xl leading-7 text-muted">
+          نراجع بيانات المنتجات والمدن ورسوم التوصيل قبل استقبال الطلبات. تواصل معنا عبر واتساب للاستفسار.
+        </p>
+        <LinkButton href={whatsappLink("مرحباً، أود الاستفسار عن المتجر")} variant="whatsapp" size="lg">
+          تواصل عبر واتساب
+        </LinkButton>
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto flex max-w-7xl flex-col gap-12 px-4 pt-4 sm:gap-14 sm:pt-6 lg:px-6">

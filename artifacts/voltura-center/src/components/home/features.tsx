@@ -1,9 +1,9 @@
 import { Banknote, MessageCircle, ShieldCheck, Truck } from "lucide-react";
 
 const features = [
-  { icon: Truck, title: "توصيل لكل ليبيا", text: "من مصراتة إلى كل المدن، والرسوم تظهر قبل الطلب" },
+  { icon: Truck, title: "بيانات التوصيل قيد التحديث", text: "سنعلن المدن والرسوم بعد مراجعتها" },
   { icon: ShieldCheck, title: "ضمان حقيقي", text: "منتجات أصلية مع ضمان مكتوب على كل جهاز" },
-  { icon: Banknote, title: "ادفع كما يناسبك", text: "كاش عند الاستلام، حوالة مصرفية، ون باي أو LyPay" },
+  { icon: Banknote, title: "الدفع عند الاستلام", text: "ادفع نقداً للمندوب عند استلام طلبك" },
   { icon: MessageCircle, title: "تأكيد على واتساب", text: "نؤكد كل طلب معك مباشرة قبل الشحن" },
 ];
 

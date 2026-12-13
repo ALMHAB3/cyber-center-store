@@ -2,8 +2,10 @@ import { NextResponse } from "next/server";
 import { query } from "@/lib/db";
 import { normalizeSearch } from "@/lib/format";
 import { imageUrl } from "@/lib/images";
+import { site } from "@/lib/site";
 
 export async function GET(request: Request) {
+  if (site.storefrontPaused) return NextResponse.json({ results: [] });
   const q = new URL(request.url).searchParams.get("q")?.trim() ?? "";
   const term = normalizeSearch(q).replace(/[%_,()*\\]/g, " ").trim();
   if (term.length < 2) return NextResponse.json({ results: [] });

@@ -46,7 +46,9 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/or
       {order.payment_method !== "cash" && (
         <div className="mt-6 rounded-2xl border border-warning/30 bg-warning/10 p-4 text-sm leading-6">
           <strong>{paymentMethods[order.payment_method].label}: </strong>
-          {paymentMethods[order.payment_method].instructions}
+          {paymentMethods[order.payment_method].enabled
+            ? paymentMethods[order.payment_method].instructions
+            : "هذه الطريقة غير متاحة حالياً. تواصل معنا عبر واتساب لتأكيد تفاصيل الدفع."}
         </div>
       )}
 

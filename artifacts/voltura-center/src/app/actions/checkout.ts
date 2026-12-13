@@ -3,6 +3,7 @@
 import { queryOne, withTransaction, type Coupon } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { checkoutSchema, type CheckoutInput } from "@/lib/validation";
+import { paymentMethods, site } from "@/lib/site";
 import type { CartLine } from "./cart";
 
 type Result = { ok: true; orderId: string; orderNumber: string } | { ok: false; message: string; field?: string };
@@ -18,6 +19,9 @@ function computeCouponDiscount(coupon: Pick<Coupon, "type" | "value" | "max_disc
 
 /** Creates the order inside a PostgreSQL transaction. Prices, stock, coupon and delivery fee are all re-checked on the server. */
 export async function placeOrder(input: CheckoutInput, lines: CartLine[]): Promise<Result> {
+  if (site.storefrontPaused) {
+    return { ok: false, message: "المتجر قيد تحديث بياناته ولا يستقبل الطلبات حالياً" };
+  }
   const parsed = checkoutSchema.safeParse(input);
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
@@ -35,6 +39,9 @@ export async function placeOrder(input: CheckoutInput, lines: CartLine[]): Promi
   if (items.length > 50) return { ok: false, message: "عدد المنتجات في الطلب كبير جداً" };
 
   const d = parsed.data;
+  if (!paymentMethods[d.paymentMethod].enabled) {
+    return { ok: false, message: "طريقة الدفع المحددة غير متاحة حالياً" };
+  }
   const current = await getCurrentUser();
   const userId = current?.user.id ?? null;
 
@@ -209,6 +216,9 @@ export async function placeOrder(input: CheckoutInput, lines: CartLine[]): Promi
 }
 
 export async function checkCoupon(code: string, subtotal: number) {
+  if (site.storefrontPaused) {
+    return { valid: false, message: "المتجر قيد تحديث بياناته ولا يقبل كوبونات حالياً" };
+  }
   const cleanCode = code.trim().toUpperCase();
   const safeSubtotal = Math.max(0, Math.floor(subtotal));
   if (!cleanCode) return { valid: false, message: "كود الخصم غير صحيح" };

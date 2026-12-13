@@ -7,7 +7,7 @@ import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Banknote, Building2, Loader2, Smartphone, Ticket, Wallet } from "lucide-react";
 import { checkoutSchema, type CheckoutInput } from "@/lib/validation";
-import { paymentMethods, type PaymentMethod } from "@/lib/site";
+import { availablePaymentMethods, paymentMethods, type PaymentMethod } from "@/lib/site";
 import { formatPrice } from "@/lib/format";
 import { imageUrl } from "@/lib/images";
 import { useCart } from "@/components/store/cart-provider";
@@ -111,6 +111,11 @@ export function CheckoutForm({
       <div className="flex flex-col gap-6">
         <section className="rounded-2xl border border-border bg-surface p-5">
           <h2 className="mb-4 text-lg font-bold">بيانات التوصيل</h2>
+          {!cities.length && (
+            <p role="status" className="mb-4 rounded-xl bg-warning/10 px-3.5 py-2.5 text-sm text-warning">
+              لا يمكن تأكيد الطلب حالياً؛ بيانات المدن ورسوم التوصيل قيد المراجعة.
+            </p>
+          )}
           {addresses.length > 0 && (
             <div className="mb-4 flex flex-wrap gap-2">
               {addresses.map((a) => (
@@ -164,7 +169,7 @@ export function CheckoutForm({
         <section className="rounded-2xl border border-border bg-surface p-5">
           <h2 className="mb-4 text-lg font-bold">طريقة الدفع</h2>
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2" role="radiogroup" aria-label="طريقة الدفع">
-            {(Object.keys(paymentMethods) as PaymentMethod[]).map((key) => {
+            {availablePaymentMethods.map((key) => {
               const Icon = paymentIcons[key];
               const active = payment === key;
               return (
@@ -266,7 +271,7 @@ export function CheckoutForm({
 
         <FormMessage>{serverError}</FormMessage>
         {stockIssues.length > 0 && <FormMessage>بعض الكميات غير متوفرة. عدّلها من السلة.</FormMessage>}
-        <Button type="submit" size="lg" disabled={pending || loading || stockIssues.length > 0 || !items.length}>
+        <Button type="submit" size="lg" disabled={pending || loading || stockIssues.length > 0 || !items.length || !cities.length}>
           {pending ? <Loader2 size={18} className="animate-spin" aria-hidden /> : null}
           تأكيد الطلب
         </Button>
