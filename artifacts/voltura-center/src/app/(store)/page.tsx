@@ -1,10 +1,11 @@
 import { Flame } from "lucide-react";
-import { getBanners, getBrands, getCategories, getNextOfferEnd, getProductCards } from "@/lib/queries";
+import { getBanners, getBrands, getCategories, getCatalogPreview, getNextOfferEnd, getProductCards } from "@/lib/queries";
 import { getWishlistIds } from "@/app/actions/wishlist";
 import { HeroSlider } from "@/components/home/hero-slider";
 import { CategoryGrid } from "@/components/home/category-grid";
 import { Features } from "@/components/home/features";
 import { BrandStrip } from "@/components/home/brand-strip";
+import { PausedCatalog } from "@/components/home/paused-catalog";
 import { ProductGrid } from "@/components/store/product-card";
 import { SectionHeader } from "@/components/ui/section-header";
 import { Countdown } from "@/components/ui/countdown";
@@ -13,7 +14,7 @@ import { whatsappLink } from "@/lib/whatsapp";
 import { site } from "@/lib/site";
 
 export default async function HomePage() {
-  const [banners, categories, brands, featured, latest, offers, offerEnd, wished] = await Promise.all([
+  const [banners, categories, brands, featured, latest, offers, offerEnd, previewProducts, wished] = await Promise.all([
     getBanners(),
     getCategories(),
     getBrands(),
@@ -21,6 +22,7 @@ export default async function HomePage() {
     getProductCards("latest", 8),
     getProductCards("offers", 4),
     getNextOfferEnd(),
+    site.storefrontPaused ? getCatalogPreview(24) : Promise.resolve([]),
     getWishlistIds(),
   ]);
 
@@ -38,16 +40,19 @@ export default async function HomePage() {
 
   if (!featured.length && !latest.length && !offers.length) {
     return (
-      <div className="mx-auto flex max-w-3xl flex-col items-center gap-5 px-4 py-20 text-center lg:px-6">
-        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(storeJsonLd) }} />
-        <p className="text-sm font-semibold text-primary-strong">{site.nameAr}</p>
-        <h1 className="text-3xl font-bold sm:text-4xl">نعيد تجهيز المتجر</h1>
-        <p className="max-w-xl leading-7 text-muted">
-          نراجع بيانات المنتجات والمدن ورسوم التوصيل قبل استقبال الطلبات. تواصل معنا عبر واتساب للاستفسار.
-        </p>
-        <LinkButton href={whatsappLink("مرحباً، أود الاستفسار عن المتجر")} variant="whatsapp" size="lg">
-          تواصل عبر واتساب
-        </LinkButton>
+      <div className="mx-auto flex w-full max-w-7xl flex-col items-center gap-10 px-4 py-12 lg:px-6">
+        <div className="flex max-w-3xl flex-col items-center gap-5 text-center">
+          <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(storeJsonLd) }} />
+          <p className="text-sm font-semibold text-primary-strong">{site.nameAr}</p>
+          <h1 className="text-3xl font-bold sm:text-4xl">نعيد تجهيز المتجر</h1>
+          <p className="max-w-xl leading-7 text-muted">
+            نراجع بيانات المدن ورسوم التوصيل قبل استقبال الطلبات. يمكنك تصفح المنتجات المتوفرة أدناه.
+          </p>
+          <LinkButton href={whatsappLink("مرحباً، أود الاستفسار عن المتجر")} variant="whatsapp" size="lg">
+            تواصل عبر واتساب
+          </LinkButton>
+        </div>
+        <PausedCatalog products={previewProducts} />
       </div>
     );
   }

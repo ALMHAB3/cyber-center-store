@@ -134,6 +134,15 @@ export async function getProductCards(
   return rows.map(toCard);
 }
 
+/** Keep the public catalog visible while the order flow remains paused. */
+export async function getCatalogPreview(limit = 24): Promise<ProductCardData[]> {
+  const rows = await query<CardRow>(
+    `${CARD_SQL} WHERE p.is_active = true ORDER BY p.is_featured DESC, p.created_at DESC, p.id DESC LIMIT $1`,
+    [limit],
+  );
+  return rows.map(toCard);
+}
+
 /** The earliest offer end date among discounted products, for the home page countdown. */
 export async function getNextOfferEnd(): Promise<string | null> {
   if (site.storefrontPaused) return null;
