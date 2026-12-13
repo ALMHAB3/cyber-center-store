@@ -59,10 +59,8 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
 
   return (
     <html lang="ar" dir="rtl" className={`${body.variable} ${heading.variable}`} suppressHydrationWarning>
-      <head>
-        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
-      </head>
       <body className="min-h-dvh antialiased">
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
         <CartProvider key={current?.user.id ?? "guest"} isSignedIn={Boolean(current)} initialItems={serverCart}>
           {children}
           <Toaster />
