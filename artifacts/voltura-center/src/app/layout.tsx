@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import Script from "next/script";
 import { IBM_Plex_Sans_Arabic, Readex_Pro } from "next/font/google";
 import { site } from "@/lib/site";
 import { getCurrentUser } from "@/lib/auth";
@@ -61,15 +62,13 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
 
   return (
     <html lang="ar" dir="rtl" className={`${body.variable} ${heading.variable}`} suppressHydrationWarning>
-      <head>
-        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
-      </head>
       <body className="min-h-dvh antialiased">
+        <Script id="theme-init" strategy="afterInteractive" dangerouslySetInnerHTML={{ __html: themeScript }} />
         <CurrencyProvider currency={currency} rate={rate}>
-        <CartProvider key={current?.user.id ?? "guest"} isSignedIn={Boolean(current)} initialItems={serverCart}>
-          {children}
-          <Toaster />
-        </CartProvider>
+          <CartProvider key={current?.user.id ?? "guest"} isSignedIn={Boolean(current)} initialItems={serverCart}>
+            {children}
+            <Toaster />
+          </CartProvider>
         </CurrencyProvider>
       </body>
     </html>
