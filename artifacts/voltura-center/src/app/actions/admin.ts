@@ -12,6 +12,8 @@ import {
   expensePaymentSchema,
   inventoryReceiptSchema,
   recurringMonthSchema,
+  salaryExpenseSchema,
+  salaryTemplateSchema,
   supplierPaymentSchema,
   treasuryExternalIncomeSchema,
   zakatAssessmentSchema,
@@ -291,6 +293,8 @@ export async function saveAccountingExpense(_: ActionResult | null, fd: FormData
   revalidatePath("/admin/accounting/expenses");
   revalidatePath("/admin/accounting");
   revalidatePath("/admin/zakat");
+  revalidatePath("/admin/treasury");
+  revalidatePath("/admin/reports");
   return { ok: true, message: "تم تسجيل المصروف" };
 }
 
@@ -328,6 +332,67 @@ export async function saveAccountingExpenseTemplate(_: ActionResult | null, fd: 
   return { ok: true, message: "تم حفظ المصروف الشهري المتكرر" };
 }
 
+export async function saveSalaryExpense(_: ActionResult | null, fd: FormData): Promise<ActionResult> {
+  const { user } = await requireAdmin();
+  const parsed = salaryExpenseSchema.safeParse({
+    description: str(fd, "description"),
+    amount: fd.get("amount"),
+    incurredOn: str(fd, "incurredOn"),
+  });
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
+  const d = parsed.data;
+  const supabase = await createClient();
+  const { error } = await supabase.from("accounting_expenses").insert({
+    expense_type: "salary",
+    category: "راتب الإدارة",
+    description: d.description,
+    amount_lyd: 1,
+    amount_original: d.amount,
+    currency: "LYD",
+    exchange_rate_lyd: 1,
+    incurred_on: d.incurredOn,
+    created_by: user.id,
+  });
+  if (error) return dbError(error);
+  revalidatePath("/admin/accounting/salaries");
+  revalidatePath("/admin/accounting");
+  revalidatePath("/admin/zakat");
+  revalidatePath("/admin/treasury");
+  revalidatePath("/admin/reports");
+  return { ok: true, message: "تم تسجيل الراتب بالدينار" };
+}
+
+export async function saveSalaryTemplate(_: ActionResult | null, fd: FormData): Promise<ActionResult> {
+  const { user } = await requireAdmin();
+  const parsed = salaryTemplateSchema.safeParse({
+    title: str(fd, "title"),
+    amount: fd.get("amount"),
+    startsOn: str(fd, "startsOn"),
+    endsOn: str(fd, "endsOn"),
+  });
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
+  const d = parsed.data;
+  if (d.endsOn && d.endsOn < d.startsOn) return { ok: false, message: "تاريخ الانتهاء يسبق تاريخ البداية" };
+  const supabase = await createClient();
+  const { error } = await supabase.from("accounting_expense_templates").insert({
+    title: d.title,
+    expense_type: "salary",
+    category: "رواتب الإدارة",
+    amount_lyd: 1,
+    amount_original: d.amount,
+    currency: "LYD",
+    exchange_rate_lyd: 1,
+    day_of_month: 1,
+    starts_on: d.startsOn,
+    ends_on: d.endsOn || null,
+    created_by: user.id,
+  });
+  if (error) return dbError(error);
+  revalidatePath("/admin/accounting/salaries");
+  revalidatePath("/admin/accounting");
+  return { ok: true, message: "تم حفظ الراتب المتكرر؛ يبدأ في أول الشهر المحدد" };
+}
+
 export async function generateAccountingExpenses(_: ActionResult | null, fd: FormData): Promise<ActionResult> {
   await requireAdmin();
   const parsed = recurringMonthSchema.safeParse({ month: str(fd, "month") });
@@ -337,7 +402,9 @@ export async function generateAccountingExpenses(_: ActionResult | null, fd: For
   if (error) return dbError(error);
   revalidatePath("/admin/accounting/expenses");
   revalidatePath("/admin/accounting");
-  return { ok: true, message: `تم إنشاء ${data} مصروفاً للشهر المختار` };
+  revalidatePath("/admin/treasury");
+  revalidatePath("/admin/reports");
+  return { ok: true, message: `تم إنشاء ${data} مصروف تشغيل للشهر المختار` };
 }
 
 export async function saveTreasuryExternalIncome(_: ActionResult | null, fd: FormData): Promise<ActionResult> {
@@ -392,8 +459,11 @@ export async function recordAccountingExpensePayment(_: ActionResult | null, fd:
   });
   if (error) return dbError(error);
   revalidatePath("/admin/accounting/expenses");
+  revalidatePath("/admin/accounting/salaries");
   revalidatePath("/admin/accounting");
   revalidatePath("/admin/zakat");
+  revalidatePath("/admin/treasury");
+  revalidatePath("/admin/reports");
   return { ok: true, message: "تم تسجيل دفعة المصروف" };
 }
 

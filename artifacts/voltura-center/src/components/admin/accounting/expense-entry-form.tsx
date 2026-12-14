@@ -5,7 +5,6 @@ import type { ActionResult } from "@/app/actions/admin";
 import { Button } from "@/components/ui/button";
 import { Field, FormMessage, Input, Select } from "@/components/ui/form";
 
-type ExpenseType = "operating" | "salary";
 type Currency = "LYD" | "USD";
 
 export function ExpenseEntryForm({
@@ -18,7 +17,6 @@ export function ExpenseEntryForm({
   today: string;
 }) {
   const [state, formAction, pending] = useActionState(action, null);
-  const [expenseType, setExpenseType] = useState<ExpenseType>(mode === "single" ? "operating" : "salary");
   const [currency, setCurrency] = useState<Currency>("LYD");
   const formRef = useRef<HTMLFormElement>(null);
   const isTemplate = mode === "template";
@@ -26,34 +24,22 @@ export function ExpenseEntryForm({
   useEffect(() => {
     if (!state?.ok) return;
     formRef.current?.reset();
-    setExpenseType(isTemplate ? "salary" : "operating");
-    setCurrency("LYD");
   }, [state, isTemplate]);
 
-  function changeType(value: ExpenseType) {
-    setExpenseType(value);
-    if (value === "salary") setCurrency("LYD");
-  }
-
   return (
-    <form ref={formRef} action={formAction} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+    <form
+      ref={formRef}
+      action={formAction}
+      onReset={() => setCurrency("LYD")}
+      className="grid grid-cols-1 gap-4 sm:grid-cols-2"
+    >
+      <input type="hidden" name="expenseType" value="operating" />
       {isTemplate && (
-        <Field label="اسم القالب" htmlFor="expense-template-title">
+        <Field label="اسم المصروف المتكرر" htmlFor="expense-template-title">
           <Input id="expense-template-title" name="title" minLength={2} maxLength={160} required />
         </Field>
       )}
-      <Field label="نوع المصروف" htmlFor={`expense-${mode}-type`}>
-        <Select
-          id={`expense-${mode}-type`}
-          name="expenseType"
-          value={expenseType}
-          onChange={(event) => changeType(event.target.value as ExpenseType)}
-        >
-          <option value="operating">مصروف تشغيلي</option>
-          <option value="salary">راتب</option>
-        </Select>
-      </Field>
-      <Field label="التصنيف" htmlFor={`expense-${mode}-category`} hint="مثال: إنترنت، إيجار، راتب المدير">
+      <Field label="التصنيف" htmlFor={`expense-${mode}-category`} hint="مثال: إنترنت، إيجار، صيانة">
         <Input id={`expense-${mode}-category`} name="category" minLength={2} maxLength={80} required />
       </Field>
       {!isTemplate && (
@@ -77,24 +63,17 @@ export function ExpenseEntryForm({
           dir="ltr"
         />
       </Field>
-      {expenseType === "salary" ? (
-        <Field label="عملة الراتب" htmlFor={`expense-${mode}-salary-currency`}>
-          <Input id={`expense-${mode}-salary-currency`} value="دينار ليبي · LYD" readOnly />
-          <input type="hidden" name="currency" value="LYD" />
-        </Field>
-      ) : (
-        <Field label="عملة المصروف" htmlFor={`expense-${mode}-currency`}>
-          <Select
-            id={`expense-${mode}-currency`}
-            name="currency"
-            value={currency}
-            onChange={(event) => setCurrency(event.target.value as Currency)}
-          >
-            <option value="LYD">دينار ليبي · LYD</option>
-            <option value="USD">دولار أمريكي · USD</option>
-          </Select>
-        </Field>
-      )}
+      <Field label="عملة المصروف" htmlFor={`expense-${mode}-currency`}>
+        <Select
+          id={`expense-${mode}-currency`}
+          name="currency"
+          value={currency}
+          onChange={(event) => setCurrency(event.target.value as Currency)}
+        >
+          <option value="LYD">دينار ليبي · LYD</option>
+          <option value="USD">دولار أمريكي · USD</option>
+        </Select>
+      </Field>
       {isTemplate ? (
         <>
           <Field label="يوم الاستحقاق من الشهر" htmlFor="expense-template-day">
@@ -118,7 +97,7 @@ export function ExpenseEntryForm({
         </div>
       )}
       <Button type="submit" disabled={pending} className="justify-self-start">
-        {pending ? "جارِ الحفظ…" : isTemplate ? "حفظ القالب" : "حفظ المصروف"}
+        {pending ? "جارِ الحفظ…" : isTemplate ? "حفظ المصروف المتكرر" : "حفظ المصروف"}
       </Button>
     </form>
   );

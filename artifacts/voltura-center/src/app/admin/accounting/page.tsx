@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowDownToLine, ArrowUpFromLine, Coins, ReceiptText, Truck } from "lucide-react";
+import { ArrowDownToLine, ArrowUpFromLine, BriefcaseBusiness, Coins, ReceiptText, Truck } from "lucide-react";
 import { saveAccountingOpeningBalances } from "@/app/actions/admin";
 import { MonthlyFinanceCharts } from "@/components/admin/accounting/monthly-finance-charts";
 import { EntityForm } from "@/components/admin/entity-form";
@@ -53,7 +53,8 @@ function lastSixMonthRanges(today: string) {
 
 const modules = [
   { href: "/admin/accounting/purchases", title: "الموردون والشحنات", description: "فواتير الشراء، تكلفة الوصول، المخزون، وأرصدة الموردين.", icon: Truck },
-  { href: "/admin/accounting/expenses", title: "المصاريف والرواتب", description: "مصروفات التشغيل، رواتب الإدارة، وجدولة الدفعات الشهرية.", icon: ReceiptText },
+  { href: "/admin/accounting/expenses", title: "مصروفات التشغيل", description: "تسجيل المصروفات بالدينار أو الدولار وجدولة المتكرر منها.", icon: ReceiptText },
+  { href: "/admin/accounting/salaries", title: "رواتب الإدارة", description: "تسجيل الراتب وجدولته تلقائياً في أول كل شهر.", icon: BriefcaseBusiness },
   { href: "/admin/treasury", title: "الخزنة", description: "النقد التقديري، المبيعات، المدخولات الخارجية، المخزون والالتزامات.", icon: Coins },
 ];
 
@@ -138,7 +139,7 @@ export default async function AccountingPage() {
         </p>
       </Panel>
 
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {modules.map(({ href, title, description, icon: Icon }) => (
           <Link key={href} href={href} className="group rounded-2xl border border-border bg-surface p-5 transition hover:border-primary-strong">
             <div className="mb-3 flex size-10 items-center justify-center rounded-xl bg-primary/15 text-primary-strong">
@@ -169,7 +170,8 @@ export default async function AccountingPage() {
 
       <div className="flex flex-wrap gap-2">
         <LinkButton href="/admin/accounting/purchases" variant="outline" size="sm"><ArrowDownToLine size={16} aria-hidden /> تسجيل شحنة</LinkButton>
-        <LinkButton href="/admin/accounting/expenses" variant="outline" size="sm"><ArrowUpFromLine size={16} aria-hidden /> تسجيل مصروف</LinkButton>
+        <LinkButton href="/admin/accounting/expenses" variant="outline" size="sm"><ArrowUpFromLine size={16} aria-hidden /> تسجيل مصروف تشغيل</LinkButton>
+        <LinkButton href="/admin/accounting/salaries" variant="outline" size="sm"><BriefcaseBusiness size={16} aria-hidden /> الرواتب</LinkButton>
       </div>
     </div>
   );

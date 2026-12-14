@@ -9,10 +9,11 @@ import { ExpenseEntryForm } from "@/components/admin/accounting/expense-entry-fo
 import { AdminPageHeader, Panel, StatCard, Table } from "@/components/admin/ui";
 import { EntityForm } from "@/components/admin/entity-form";
 import { TextField } from "@/components/admin/fields";
+import { LinkButton } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/server";
 import { formatDate, formatPrice } from "@/lib/format";
 
-export const metadata = { title: "المصاريف والرواتب" };
+export const metadata = { title: "مصروفات التشغيل" };
 
 const todayInTripoli = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Tripoli" }).format(new Date());
 const formatUsd = (value: number) => new Intl.NumberFormat("en-US", {
@@ -27,8 +28,8 @@ export default async function ExpensesPage() {
   const today = todayInTripoli();
   const monthStart = `${today.slice(0, 7)}-01`;
   const [{ data: expenses, error: expenseError }, { data: templates, error: templateError }] = await Promise.all([
-    supabase.from("accounting_expenses").select("*").order("incurred_on", { ascending: false }).limit(60),
-    supabase.from("accounting_expense_templates").select("*").order("is_active", { ascending: false }).order("title"),
+    supabase.from("accounting_expenses").select("*").eq("expense_type", "operating").order("incurred_on", { ascending: false }).limit(60),
+    supabase.from("accounting_expense_templates").select("*").eq("expense_type", "operating").order("is_active", { ascending: false }).order("title"),
   ]);
   const expenseIds = (expenses ?? []).map((expense) => expense.id);
   const paymentsResponse = expenseIds.length
@@ -42,14 +43,14 @@ export default async function ExpensesPage() {
     paidByExpense.set(payment.expense_id, (paidByExpense.get(payment.expense_id) ?? 0) + Number(payment.amount_lyd));
   }
   const outstanding = (expenses ?? []).reduce((sum, expense) => sum + Math.max(0, Number(expense.amount_lyd) - (paidByExpense.get(expense.id) ?? 0)), 0);
-  const salaries = (expenses ?? []).filter((expense) => expense.expense_type === "salary").reduce((sum, expense) => sum + Number(expense.amount_lyd), 0);
-  const operating = (expenses ?? []).filter((expense) => expense.expense_type === "operating").reduce((sum, expense) => sum + Number(expense.amount_lyd), 0);
+  const operating = (expenses ?? []).reduce((sum, expense) => sum + Number(expense.amount_lyd), 0);
 
   return (
     <div className="flex flex-col gap-6">
       <AdminPageHeader
-        title="المصاريف والرواتب"
-        description="المصروف التشغيلي يُسجل بالدينار أو الدولار ويُثبت مقابله بالدينار بسعر اليوم. الرواتب بالدينار فقط."
+        title="مصروفات التشغيل"
+        description="سجّل مصروفات التشغيل بالدينار أو الدولار؛ تُحوّل قيمة الدولار إلى الدينار بسعر الصرف وقت التسجيل."
+        actions={<LinkButton href="/admin/accounting/salaries" variant="outline">رواتب الإدارة</LinkButton>}
       />
 
       {loadError && (
@@ -58,27 +59,26 @@ export default async function ExpensesPage() {
         </Panel>
       )}
 
-      <div className="grid gap-3 sm:grid-cols-3">
-        <StatCard label="المصاريف المسجلة · مكافئ بالدينار" value={formatPrice(salaries + operating)} />
-        <StatCard label="الرواتب المسجلة" value={formatPrice(salaries)} />
+      <div className="grid gap-3 sm:grid-cols-2">
+        <StatCard label="مصروفات التشغيل · مكافئ بالدينار" value={formatPrice(operating)} />
         <StatCard label="المتبقي غير المدفوع" value={formatPrice(outstanding)} tone={outstanding > 0 ? "warning" : "success"} />
       </div>
 
       <div className="grid gap-6 xl:grid-cols-2">
-        <Panel title="تسجيل مصروف أو راتب">
+        <Panel title="تسجيل مصروف تشغيلي">
           <div className="p-4">
             <ExpenseEntryForm action={saveAccountingExpense} mode="single" today={today} />
           </div>
         </Panel>
 
-        <Panel title="جدولة راتب أو مصروف شهري">
+        <Panel title="مصروف تشغيلي متكرر">
           <div className="flex flex-col gap-5 p-4">
             <div>
-              <h3 className="mb-3 text-sm font-semibold">قالب شهري متكرر</h3>
+              <h3 className="mb-3 text-sm font-semibold">قالب مصروف شهري</h3>
               <ExpenseEntryForm action={saveAccountingExpenseTemplate} mode="template" today={today} />
             </div>
             <div className="border-t border-border pt-4">
-              <h3 className="mb-3 text-sm font-semibold">إنشاء مصروفات الشهر</h3>
+              <h3 className="mb-3 text-sm font-semibold">إنشاء مصروفات التشغيل لهذا الشهر</h3>
               <EntityForm action={generateAccountingExpenses} submitLabel="إنشاء هذا الشهر">
                 <TextField
                   prefix="accounting-generate"
@@ -89,7 +89,7 @@ export default async function ExpensesPage() {
                   className="sm:col-span-2"
                 />
               </EntityForm>
-              <p className="mt-3 text-xs leading-5 text-muted">لن تتكرر المصروفات إذا ضغطت الزر أكثر من مرة للشهر نفسه.</p>
+              <p className="mt-3 text-xs leading-5 text-muted">يقتصر الإنشاء اليدوي هنا على قوالب مصروفات التشغيل، ولا ينشئ الرواتب.</p>
             </div>
           </div>
           {templates?.length ? (
@@ -98,7 +98,7 @@ export default async function ExpensesPage() {
               <ul className="divide-y divide-border text-sm">
                 {templates.map((template) => (
                   <li key={template.id} className="flex flex-wrap justify-between gap-2 py-2">
-                    <span>{template.title} · {template.expense_type === "salary" ? "راتب" : "تشغيلي"}</span>
+                    <span>{template.title}</span>
                     <span className="num text-muted">{formatExpenseAmount(Number(template.amount_original), template.currency)} / شهر · يوم {template.day_of_month}</span>
                   </li>
                 ))}
@@ -108,13 +108,12 @@ export default async function ExpensesPage() {
         </Panel>
       </div>
 
-      <Panel title="المصروفات المسجلة والدفعات">
+      <Panel title="مصروفات التشغيل المسجلة والدفعات">
         {(expenses ?? []).length ? (
           <Table>
             <thead>
               <tr>
-                <th>البيان / التصنيف</th>
-                <th>النوع</th>
+                <th>البيان والتصنيف</th>
                 <th>التاريخ</th>
                 <th>المبلغ الأصلي / المكافئ بالدينار</th>
                 <th>المدفوع · د.ل</th>
@@ -131,7 +130,6 @@ export default async function ExpensesPage() {
                       <p className="font-semibold">{expense.description}</p>
                       <p className="text-xs text-muted">{expense.category}</p>
                     </td>
-                    <td>{expense.expense_type === "salary" ? "راتب" : "تشغيلي"}</td>
                     <td className="whitespace-nowrap">{formatDate(expense.incurred_on)}</td>
                     <td>
                       <p className="num font-semibold">{formatExpenseAmount(Number(expense.amount_original), expense.currency)}</p>
