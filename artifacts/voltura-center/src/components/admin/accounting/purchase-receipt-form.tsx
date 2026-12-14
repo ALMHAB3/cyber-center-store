@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { receiveInventoryShipment } from "@/app/actions/admin";
 import { formatUsd } from "@/lib/currency";
 import { Button } from "@/components/ui/button";
@@ -37,14 +37,17 @@ export function PurchaseReceiptForm({
   categories,
   today,
   rate,
+  initialIdempotencyKey,
 }: {
   suppliers: SupplierOption[];
   products: ProductOption[];
   categories: CategoryOption[];
   today: string;
   rate: number;
+  initialIdempotencyKey: string;
 }) {
   const [state, formAction, pending] = useActionState(receiveInventoryShipment, null);
+  const formRef = useRef<HTMLFormElement>(null);
   const initialMode = products.length ? "existing" : "new";
   const [lines, setLines] = useState<ReceiptLine[]>([
     emptyLine(initialMode, categories[0] ? String(categories[0].id) : ""),
@@ -53,6 +56,15 @@ export function PurchaseReceiptForm({
   const [customsCostUsd, setCustomsCostUsd] = useState("0");
 
   function updateLine(index: number, key: keyof ReceiptLine, value: string) {
+    if (key === "sku") {
+      const match = products.find((product) => product.sku === value.trim());
+      if (match) {
+        setLines((current) => current.map((line, i) => i === index
+          ? { ...line, mode: "existing", productId: String(match.id), sku: value }
+          : line));
+        return;
+      }
+    }
     setLines((current) => current.map((line, i) => (i === index ? { ...line, [key]: value } : line)));
   }
 
@@ -80,8 +92,29 @@ export function PurchaseReceiptForm({
   }, 0);
   const totalUsd = itemsTotalUsd + (Number(shippingCostUsd) || 0) + (Number(customsCostUsd) || 0);
 
+  useEffect(() => {
+    const keyInput = formRef.current?.elements.namedItem("idempotencyKey");
+    if (!(keyInput instanceof HTMLInputElement)) return;
+    const storedKey = sessionStorage.getItem("voltura:shipment-idempotency-key");
+    if (storedKey) {
+      keyInput.value = storedKey;
+    } else {
+      sessionStorage.setItem("voltura:shipment-idempotency-key", keyInput.value);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!state?.ok) return;
+    const keyInput = formRef.current?.elements.namedItem("idempotencyKey");
+    if (!(keyInput instanceof HTMLInputElement)) return;
+    const nextKey = crypto.randomUUID();
+    keyInput.value = nextKey;
+    sessionStorage.setItem("voltura:shipment-idempotency-key", nextKey);
+  }, [state]);
+
   return (
-    <form action={formAction} className="flex flex-col gap-4 p-4">
+    <form ref={formRef} action={formAction} className="flex flex-col gap-4 p-4">
+      <input type="hidden" name="idempotencyKey" defaultValue={initialIdempotencyKey} />
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="المورد" htmlFor="receipt-supplier">
           <Select id="receipt-supplier" name="supplierId" required defaultValue={suppliers[0]?.id ?? ""}>
@@ -132,7 +165,7 @@ export function PurchaseReceiptForm({
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border p-3">
           <div>
             <h3 className="text-sm font-semibold">أصناف الشحنة</h3>
-            <p className="mt-1 text-xs text-muted">يمكنك اختيار منتج موجود أو إنشاء منتج جديد من بيانات الشحنة.</p>
+            <p className="mt-1 text-xs text-muted">الكميات تُسجل بالقطع فقط. اختر منتجاً موجوداً أو أنشئ منتجاً جديداً من بيانات الشحنة.</p>
           </div>
           <Button
             type="button"
@@ -159,21 +192,26 @@ export function PurchaseReceiptForm({
                   </Select>
                 </Field>
                 {line.mode === "existing" ? (
-                  <Field label="المنتج" htmlFor={`receipt-product-${index}`}>
-                    <Select
-                      id={`receipt-product-${index}`}
-                      value={line.productId}
-                      onChange={(event) => updateLine(index, "productId", event.target.value)}
-                      required
-                    >
-                      <option value="">اختر المنتج</option>
-                      {products.map((product) => (
-                        <option key={product.id} value={product.id}>
-                          {product.name}{product.sku ? ` · ${product.sku}` : ""} · مخزون ${product.stock}
-                        </option>
-                      ))}
-                    </Select>
-                  </Field>
+                  <>
+                    <Field label="المنتج" htmlFor={`receipt-product-${index}`}>
+                      <Select
+                        id={`receipt-product-${index}`}
+                        value={line.productId}
+                        onChange={(event) => updateLine(index, "productId", event.target.value)}
+                        required
+                      >
+                        <option value="">اختر المنتج</option>
+                        {products.map((product) => (
+                          <option key={product.id} value={product.id}>
+                            {product.name}{product.sku ? ` · ${product.sku}` : ""} · متاح ${product.stock} قطعة
+                          </option>
+                        ))}
+                      </Select>
+                    </Field>
+                    <p className="text-xs text-muted sm:col-span-2">
+                      سيضاف عدد القطع إلى مخزون المنتج وتُحدّث تكلفته؛ يبقى سعر البيع كما هو.
+                    </p>
+                  </>
                 ) : (
                   <Field label="اسم المنتج الجديد" htmlFor={`receipt-product-name-${index}`}>
                     <Input
@@ -226,11 +264,14 @@ export function PurchaseReceiptForm({
                       dir="ltr"
                     />
                   </Field>
+                  <p className="text-xs text-muted sm:col-span-3">
+                    عند تطابق SKU مع منتج نشط، تُضاف القطع إليه وتُحدّث تكلفته؛ سعر البيع لا يتغير.
+                  </p>
                 </div>
               )}
 
               <div className="grid gap-3 sm:grid-cols-[1fr_1fr_auto]">
-                <Field label="الكمية" htmlFor={`receipt-quantity-${index}`}>
+                <Field label="عدد القطع" htmlFor={`receipt-quantity-${index}`}>
                   <Input
                     id={`receipt-quantity-${index}`}
                     type="number"

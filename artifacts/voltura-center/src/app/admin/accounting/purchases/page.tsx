@@ -1,4 +1,5 @@
 import { saveAccountingSupplier, recordSupplierPayment } from "@/app/actions/admin";
+import { randomUUID } from "node:crypto";
 import { AccountingPaymentForm } from "@/components/admin/accounting/accounting-payment-form";
 import { PurchaseReceiptForm } from "@/components/admin/accounting/purchase-receipt-form";
 import { AdminPageHeader, Panel, StatCard, Table } from "@/components/admin/ui";
@@ -7,7 +8,7 @@ import { TextField } from "@/components/admin/fields";
 import { getUsdRate } from "@/lib/currency-server";
 import { formatUsd } from "@/lib/currency";
 import { createClient } from "@/lib/supabase/server";
-import { formatDate, formatPrice } from "@/lib/format";
+import { formatDate, formatNumber, formatPrice } from "@/lib/format";
 
 export const metadata = { title: "الموردون والشحنات" };
 
@@ -37,7 +38,12 @@ export default async function PurchasesPage() {
     : [null, null];
   const items = itemsResponse?.data ?? [];
   const payments = paymentsResponse?.data ?? [];
-  const loadError = supplierError ?? productError ?? categoryError ?? receiptError ?? itemsResponse?.error ?? paymentsResponse?.error;
+  const productIds = [...new Set(items.map((item) => item.product_id))];
+  const stockResponse = productIds.length
+    ? await supabase.from("products").select("id,stock").in("id", productIds)
+    : { data: [], error: null };
+  const currentStockByProduct = new Map((stockResponse.data ?? []).map((product) => [product.id, Number(product.stock)]));
+  const loadError = supplierError ?? productError ?? categoryError ?? receiptError ?? itemsResponse?.error ?? paymentsResponse?.error ?? stockResponse.error;
   const supplierNames = new Map((suppliers ?? []).map((supplier) => [supplier.id, supplier.name]));
   const itemsByReceipt = new Map<string, typeof items>();
   for (const item of items) {
@@ -57,7 +63,7 @@ export default async function PurchasesPage() {
     <div className="flex flex-col gap-6">
       <AdminPageHeader
         title="الموردون والشحنات"
-        description="سجّل قيمة البضاعة والشحن والجمارك بالدولار. تتحول القيم إلى الدينار بسعر الصرف المحفوظ وقت الاستلام."
+        description="سجّل كميات البضائع بالقطع فقط، وقيمة البضاعة والشحن والجمارك بالدولار. تتحول القيم إلى الدينار بسعر الصرف المحفوظ وقت الاستلام."
       />
 
       {loadError && (
@@ -85,6 +91,7 @@ export default async function PurchasesPage() {
             categories={(categories ?? []).map(({ id, name, parent_id }) => ({ id, name, parentId: parent_id }))}
             today={todayInTripoli()}
             rate={rate}
+            initialIdempotencyKey={randomUUID()}
           />
         </Panel>
 
@@ -120,7 +127,7 @@ export default async function PurchasesPage() {
               <tr>
                 <th>الفاتورة / المورد</th>
                 <th>تاريخ الاستلام</th>
-                <th>المنتجات</th>
+                <th>القطع المستلمة / المتاحة</th>
                 <th>الإجمالي بالدولار والدينار</th>
                 <th>المدفوع بالدولار والدينار</th>
                 <th>المتبقي / تسجيل دفعة</th>
@@ -143,9 +150,16 @@ export default async function PurchasesPage() {
                     <td className="min-w-48">
                       {receiptItems.map((item) => (
                         <p key={item.id} className="text-xs leading-5">
-                          {item.product_name} × {item.quantity}{" "}
+                          {item.product_name} × {formatNumber(item.quantity)} قطعة
                           <span className="text-muted">
-                            ({item.landed_cost_usd !== null ? formatUsd(Number(item.landed_cost_usd)) : "—"} · {formatPrice(Number(item.landed_cost_lyd))})
+                            {" "}· متاح الآن {currentStockByProduct.has(item.product_id)
+                              ? `${formatNumber(currentStockByProduct.get(item.product_id))} قطعة`
+                              : "—"}
+                          </span>
+                          <span className="block text-muted">
+                            تكلفة القطعة بعد التوزيع: {item.landed_cost_usd !== null
+                              ? formatUsd(Number(item.landed_cost_usd) / item.quantity)
+                              : "—"} · {formatPrice(Number(item.landed_cost_lyd) / item.quantity)}
                           </span>
                         </p>
                       ))}

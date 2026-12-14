@@ -303,14 +303,14 @@ isOneToOne: false
                   Relationships: []
                 },"inventory_receipt_items": {
                   Row: {
-                    "id": number,"landed_cost_lyd": number,"landed_cost_usd": number | null,"product_id": number,"product_name": string,"quantity": number,"receipt_id": string,"unit_cost_lyd": number,"unit_cost_usd": number | null
+                    "id": number,"landed_cost_lyd": number,"landed_cost_usd": number | null,"product_id": number,"product_name": string,"quantity": number,"quantity_unit": "piece","receipt_id": string,"unit_cost_lyd": number,"unit_cost_usd": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "id"?: never,"landed_cost_lyd": number,"landed_cost_usd"?: number | null,"product_id": number,"product_name": string,"quantity": number,"receipt_id": string,"unit_cost_lyd": number,"unit_cost_usd"?: number | null
+                    "id"?: never,"landed_cost_lyd": number,"landed_cost_usd"?: number | null,"product_id": number,"product_name": string,"quantity": number,"quantity_unit"?: "piece","receipt_id": string,"unit_cost_lyd": number,"unit_cost_usd"?: number | null
                   }
                   Update: {
-                    "id"?: never,"landed_cost_lyd"?: number,"landed_cost_usd"?: number | null,"product_id"?: number,"product_name"?: string,"quantity"?: number,"receipt_id"?: string,"unit_cost_lyd"?: number,"unit_cost_usd"?: number | null
+                    "id"?: never,"landed_cost_lyd"?: number,"landed_cost_usd"?: number | null,"product_id"?: number,"product_name"?: string,"quantity"?: number,"quantity_unit"?: "piece","receipt_id"?: string,"unit_cost_lyd"?: number,"unit_cost_usd"?: number | null
                   }
                   Relationships: []
                 },"inventory_receipts": {
@@ -695,6 +695,9 @@ isOneToOne: false
                            },
              "receive_inventory_shipment_usd":
 { Args: { "p_customs_cost_usd": number,"p_invoice_ref": string,"p_items": Json,"p_notes": string,"p_received_on": string,"p_shipping_cost_usd": number,"p_supplier_id": number }; Returns: string
+                           },
+"receive_inventory_shipment_usd_idempotent":
+{ Args: { "p_customs_cost_usd": number,"p_idempotency_key": string,"p_invoice_ref": string,"p_items": Json,"p_notes": string,"p_received_on": string,"p_shipping_cost_usd": number,"p_supplier_id": number }; Returns: Json
                            },
 "record_accounting_expense_payment":
 { Args: { "p_amount_lyd": number,"p_expense_id": number,"p_notes"?: string,"p_paid_on": string,"p_payment_method": Database["public"]['Enums']["payment_method"] }; Returns: number

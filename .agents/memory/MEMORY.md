@@ -1,1 +1,2 @@
 - [Treasury inventory valuation](treasury-inventory-valuation.md) — show cost and retail totals separately; count recorded cost in net assets.
+- [Shipment SKU matching](shipment-sku-matching.md) — exact active SKU matches reuse stock and cost; never update the sale price during receipt.

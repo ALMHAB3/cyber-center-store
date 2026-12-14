@@ -80,6 +80,7 @@ export const accountingSupplierSchema = z.object({
 
 export const inventoryReceiptSchema = z.object({
   supplierId: z.coerce.number().int().positive("اختر المورد"),
+  idempotencyKey: z.string().uuid("معرّف طلب الشحنة غير صحيح"),
   invoiceRef: z.string().trim().max(120).optional().or(z.literal("")),
   receivedOn: accountingDate,
   shippingCostUsd: z.coerce.number().min(0).max(1_000_000_000_000).refine((v) => Math.round(v * 100) === v * 100, "سنتان كحد أقصى بعد الفاصلة"),

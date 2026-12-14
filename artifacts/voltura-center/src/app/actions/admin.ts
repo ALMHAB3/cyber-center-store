@@ -208,18 +208,20 @@ export async function receiveInventoryShipment(_: ActionResult | null, fd: FormD
     shippingCostUsd: fd.get("shippingCostUsd") || 0,
     customsCostUsd: fd.get("customsCostUsd") || 0,
     notes: str(fd, "notes"),
+    idempotencyKey: str(fd, "idempotencyKey"),
     items,
   });
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
   const d = parsed.data;
   const supabase = await createClient();
-  const { error } = await supabase.rpc("receive_inventory_shipment_usd", {
+  const { data, error } = await supabase.rpc("receive_inventory_shipment_usd_idempotent", {
     p_supplier_id: d.supplierId,
     p_invoice_ref: d.invoiceRef || "",
     p_received_on: d.receivedOn,
     p_shipping_cost_usd: d.shippingCostUsd,
     p_customs_cost_usd: d.customsCostUsd,
     p_notes: d.notes || "",
+    p_idempotency_key: d.idempotencyKey,
     p_items: d.items.map((item) => ({
       product_id: item.productId,
       new_product: item.newProduct ? {
@@ -233,12 +235,18 @@ export async function receiveInventoryShipment(_: ActionResult | null, fd: FormD
     })),
   });
   if (error) return dbError(error);
+  const result = data && typeof data === "object" && !Array.isArray(data) ? data as Record<string, unknown> : {};
   revalidatePath("/admin/accounting/purchases");
   revalidatePath("/admin/accounting");
   revalidatePath("/admin/products");
   revalidatePath("/admin/reports");
   refreshStore();
-  return { ok: true, message: "تم تسجيل الشحنة بالدولار وتحديث المخزون؛ أُضيفت المنتجات الجديدة للمتجر" };
+  return {
+    ok: true,
+    message: result.already_processed
+      ? "هذه الشحنة مسجلة مسبقاً؛ لم يُضف المخزون مرة أخرى"
+      : "تم تسجيل الشحنة بالقطع وتوزيع الشحن والجمارك على تكلفة القطعة وتحديث المخزون",
+  };
 }
 
 export async function recordSupplierPayment(_: ActionResult | null, fd: FormData): Promise<ActionResult> {
