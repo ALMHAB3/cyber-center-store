@@ -5,15 +5,22 @@ import {
   saveAccountingExpenseTemplate,
 } from "@/app/actions/admin";
 import { AccountingPaymentForm } from "@/components/admin/accounting/accounting-payment-form";
+import { ExpenseEntryForm } from "@/components/admin/accounting/expense-entry-form";
 import { AdminPageHeader, Panel, StatCard, Table } from "@/components/admin/ui";
 import { EntityForm } from "@/components/admin/entity-form";
-import { SelectField, TextField } from "@/components/admin/fields";
+import { TextField } from "@/components/admin/fields";
 import { createClient } from "@/lib/supabase/server";
 import { formatDate, formatPrice } from "@/lib/format";
 
 export const metadata = { title: "المصاريف والرواتب" };
 
 const todayInTripoli = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Tripoli" }).format(new Date());
+const formatUsd = (value: number) => new Intl.NumberFormat("en-US", {
+  style: "currency",
+  currency: "USD",
+  maximumFractionDigits: 2,
+}).format(value);
+const formatExpenseAmount = (amount: number, currency: string) => currency === "USD" ? formatUsd(amount) : formatPrice(amount);
 
 export default async function ExpensesPage() {
   const supabase = await createClient();
@@ -42,7 +49,7 @@ export default async function ExpensesPage() {
     <div className="flex flex-col gap-6">
       <AdminPageHeader
         title="المصاريف والرواتب"
-        description="سجّل الرواتب ومصاريف التشغيل، ووزّع الدفعات أو أنشئ مصروفات شهرية متكررة."
+        description="المصروف التشغيلي يُسجل بالدينار أو الدولار ويُثبت مقابله بالدينار بسعر اليوم. الرواتب بالدينار فقط."
       />
 
       {loadError && (
@@ -52,7 +59,7 @@ export default async function ExpensesPage() {
       )}
 
       <div className="grid gap-3 sm:grid-cols-3">
-        <StatCard label="المصاريف المسجلة" value={formatPrice(salaries + operating)} />
+        <StatCard label="المصاريف المسجلة · مكافئ بالدينار" value={formatPrice(salaries + operating)} />
         <StatCard label="الرواتب المسجلة" value={formatPrice(salaries)} />
         <StatCard label="المتبقي غير المدفوع" value={formatPrice(outstanding)} tone={outstanding > 0 ? "warning" : "success"} />
       </div>
@@ -60,16 +67,7 @@ export default async function ExpensesPage() {
       <div className="grid gap-6 xl:grid-cols-2">
         <Panel title="تسجيل مصروف أو راتب">
           <div className="p-4">
-            <EntityForm action={saveAccountingExpense} submitLabel="حفظ المصروف" resetOnSuccess>
-              <SelectField prefix="accounting-expense" name="expenseType" label="نوع المصروف" defaultValue="operating">
-                <option value="operating">مصروف تشغيلي</option>
-                <option value="salary">راتب</option>
-              </SelectField>
-              <TextField prefix="accounting-expense" name="category" label="التصنيف" hint="مثال: إنترنت، إيجار، راتب المدير" />
-              <TextField prefix="accounting-expense" name="description" label="البيان" />
-              <TextField prefix="accounting-expense" name="amountLyd" label="المبلغ · د.ل" type="number" step="1" ltr />
-              <TextField prefix="accounting-expense" name="incurredOn" label="تاريخ الاستحقاق" type="date" defaultValue={today} />
-            </EntityForm>
+            <ExpenseEntryForm action={saveAccountingExpense} mode="single" today={today} />
           </div>
         </Panel>
 
@@ -77,18 +75,7 @@ export default async function ExpensesPage() {
           <div className="flex flex-col gap-5 p-4">
             <div>
               <h3 className="mb-3 text-sm font-semibold">قالب شهري متكرر</h3>
-              <EntityForm action={saveAccountingExpenseTemplate} submitLabel="حفظ القالب" resetOnSuccess>
-                <TextField prefix="accounting-template" name="title" label="اسم القالب" hint="مثال: راتب المدير" />
-                <SelectField prefix="accounting-template" name="expenseType" label="نوع المصروف" defaultValue="salary">
-                  <option value="salary">راتب</option>
-                  <option value="operating">تشغيلي</option>
-                </SelectField>
-                <TextField prefix="accounting-template" name="category" label="التصنيف" />
-                <TextField prefix="accounting-template" name="amountLyd" label="المبلغ الشهري · د.ل" type="number" step="1" ltr />
-                <TextField prefix="accounting-template" name="dayOfMonth" label="يوم الاستحقاق من الشهر" type="number" step="1" defaultValue={1} />
-                <TextField prefix="accounting-template" name="startsOn" label="يبدأ من" type="date" defaultValue={today} />
-                <TextField prefix="accounting-template" name="endsOn" label="ينتهي في (اختياري)" type="date" />
-              </EntityForm>
+              <ExpenseEntryForm action={saveAccountingExpenseTemplate} mode="template" today={today} />
             </div>
             <div className="border-t border-border pt-4">
               <h3 className="mb-3 text-sm font-semibold">إنشاء مصروفات الشهر</h3>
@@ -112,7 +99,7 @@ export default async function ExpensesPage() {
                 {templates.map((template) => (
                   <li key={template.id} className="flex flex-wrap justify-between gap-2 py-2">
                     <span>{template.title} · {template.expense_type === "salary" ? "راتب" : "تشغيلي"}</span>
-                    <span className="num text-muted">{formatPrice(Number(template.amount_lyd))} / شهر · يوم {template.day_of_month}</span>
+                    <span className="num text-muted">{formatExpenseAmount(Number(template.amount_original), template.currency)} / شهر · يوم {template.day_of_month}</span>
                   </li>
                 ))}
               </ul>
@@ -129,9 +116,9 @@ export default async function ExpensesPage() {
                 <th>البيان / التصنيف</th>
                 <th>النوع</th>
                 <th>التاريخ</th>
-                <th>المبلغ</th>
-                <th>المدفوع</th>
-                <th>المتبقي / تسجيل دفعة</th>
+                <th>المبلغ الأصلي / المكافئ بالدينار</th>
+                <th>المدفوع · د.ل</th>
+                <th>المتبقي · د.ل / تسجيل دفعة</th>
               </tr>
             </thead>
             <tbody>
@@ -146,7 +133,14 @@ export default async function ExpensesPage() {
                     </td>
                     <td>{expense.expense_type === "salary" ? "راتب" : "تشغيلي"}</td>
                     <td className="whitespace-nowrap">{formatDate(expense.incurred_on)}</td>
-                    <td className="num font-semibold">{formatPrice(Number(expense.amount_lyd))}</td>
+                    <td>
+                      <p className="num font-semibold">{formatExpenseAmount(Number(expense.amount_original), expense.currency)}</p>
+                      {expense.currency === "USD" && (
+                        <p className="num text-xs text-muted">
+                          {formatPrice(Number(expense.amount_lyd))} · سعر التحويل {Number(expense.exchange_rate_lyd)}
+                        </p>
+                      )}
+                    </td>
                     <td className="num">{formatPrice(paid)}</td>
                     <td className="min-w-56">
                       {due > 0 ? (

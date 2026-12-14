@@ -1,6 +1,7 @@
 import Link from "next/link";
-import { ArrowDownToLine, ArrowUpFromLine, Boxes, ReceiptText, Truck, Wallet } from "lucide-react";
+import { ArrowDownToLine, ArrowUpFromLine, ReceiptText, Truck } from "lucide-react";
 import { saveAccountingOpeningBalances } from "@/app/actions/admin";
+import { MonthlyFinanceCharts } from "@/components/admin/accounting/monthly-finance-charts";
 import { EntityForm } from "@/components/admin/entity-form";
 import { TextField } from "@/components/admin/fields";
 import { AdminPageHeader, Panel, StatCard } from "@/components/admin/ui";
@@ -8,7 +9,7 @@ import { LinkButton } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/server";
 import { formatDate, formatPrice } from "@/lib/format";
 
-export const metadata = { title: "المحاسبة والزكاة" };
+export const metadata = { title: "المحاسبة" };
 
 type AccountingReport = {
   sales: number;
@@ -31,35 +32,73 @@ type AccountingReport = {
 };
 
 const todayInTripoli = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Tripoli" }).format(new Date());
+const formatUsd = (value: number) => new Intl.NumberFormat("en-US", {
+  style: "currency",
+  currency: "USD",
+  maximumFractionDigits: 2,
+}).format(value);
+
+function lastSixMonthRanges(today: string) {
+  const [year, month] = today.split("-").map(Number);
+  return Array.from({ length: 6 }, (_, index) => {
+    const startDate = new Date(Date.UTC(year, month - 1 + index - 5, 1));
+    const nextMonth = new Date(Date.UTC(startDate.getUTCFullYear(), startDate.getUTCMonth() + 1, 1));
+    const endDate = new Date(nextMonth.getTime() - 86400000);
+    const from = startDate.toISOString().slice(0, 10);
+    const to = index === 5 ? today : endDate.toISOString().slice(0, 10);
+    const label = new Intl.DateTimeFormat("ar-LY", { month: "short", year: "2-digit", timeZone: "UTC" }).format(startDate);
+    return { from, to, label };
+  });
+}
 
 const modules = [
   { href: "/admin/accounting/purchases", title: "الموردون والشحنات", description: "فواتير الشراء، تكلفة الوصول، المخزون، وأرصدة الموردين.", icon: Truck },
   { href: "/admin/accounting/expenses", title: "المصاريف والرواتب", description: "مصروفات التشغيل، رواتب الإدارة، وجدولة الدفعات الشهرية.", icon: ReceiptText },
-  { href: "/admin/accounting/zakat", title: "تقدير زكاة المال", description: "تقدير النصاب والحول والأصول والالتزامات المسجلة.", icon: Wallet },
 ];
 
 export default async function AccountingPage() {
   const supabase = await createClient();
   const today = todayInTripoli();
-  const from = `${today.slice(0, 7)}-01`;
-  const [{ data: reportData, error: reportError }, { data: opening, error: openingError }] = await Promise.all([
-    supabase.rpc("admin_accounting_report", { p_from: from, p_to: today }),
+  const ranges = lastSixMonthRanges(today);
+  const [openingResult, settingsResult, reports] = await Promise.all([
     supabase.from("accounting_opening_balances").select("*").eq("id", 1).maybeSingle(),
+    supabase.from("store_settings").select("usd_to_lyd").eq("id", 1).single(),
+    Promise.all(ranges.map((range) => supabase.rpc("admin_accounting_report", { p_from: range.from, p_to: range.to }))),
   ]);
-  const report = reportData as unknown as AccountingReport | null;
+  const opening = openingResult.data;
+  const currentRate = Number(settingsResult.data?.usd_to_lyd ?? 0);
+  const report = reports[5]?.data as unknown as AccountingReport | null;
+  const reportError = reports.find((result) => result.error)?.error ?? settingsResult.error;
+  const openingError = openingResult.error;
+  const chartMonths = reports.map((result, index) => {
+    const month = result.data as unknown as AccountingReport | null;
+    const divisor = currentRate > 0 ? currentRate : 1;
+    return {
+      label: ranges[index].label,
+      salesUsd: Number(month?.sales ?? 0) / divisor,
+      costUsd: Number(month?.cost_of_goods ?? 0) / divisor,
+      expensesUsd: Number(month?.expenses ?? 0) / divisor,
+      profitUsd: Number(month?.net_profit ?? 0) / divisor,
+    };
+  });
 
   return (
     <div className="flex flex-col gap-6">
       <AdminPageHeader
-        title="المحاسبة والزكاة"
-        description="ملخص مالي شهري للمبيعات والتكلفة والمصروفات والمخزون والالتزامات المسجلة."
+        title="المحاسبة"
+        description="ملخص مالي شهري للمبيعات والتكلفة والمصروفات والمخزون والالتزامات المسجلة. تظهر الأرباح بالدولار بسعر الصرف الحالي."
       />
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="صافي المبيعات هذا الشهر" value={formatPrice(Number(report?.sales ?? 0))} hint={`${Number(report?.orders ?? 0)} طلب غير ملغى`} />
-        <StatCard label="صافي الربح بعد المصاريف" value={formatPrice(Number(report?.net_profit ?? 0))} tone={Number(report?.net_profit ?? 0) >= 0 ? "success" : "danger"} hint="بعد تكلفة البضائع والمصروفات المسجلة" />
-        <StatCard label="قيمة المخزون الحالية" value={formatPrice(Number(report?.inventory_value_current ?? 0))} hint="محسوبة بتكلفة البضاعة المسجلة" />
-        <StatCard label="التدفق النقدي التقديري" value={formatPrice(Number(report?.estimated_net_cash_flow ?? 0))} hint="تقدير بحسب الطلبات المسلّمة والدفعات المسجلة" />
+        <StatCard label="صافي المبيعات هذا الشهر" value={reportError ? "—" : formatPrice(Number(report?.sales ?? 0))} hint={reportError ? "تعذر تحميل البيانات" : `${Number(report?.orders ?? 0)} طلب غير ملغى`} />
+        <StatCard
+          label="صافي الربح بعد المصاريف · USD"
+          value={reportError ? "—" : formatUsd(currentRate > 0 ? Number(report?.net_profit ?? 0) / currentRate : 0)}
+          tone={!reportError && Number(report?.net_profit ?? 0) < 0 ? "danger" : "success"}
+          hint={reportError ? "تعذر تحميل البيانات" : currentRate > 0 ? `${formatPrice(Number(report?.net_profit ?? 0))} ÷ ${currentRate} د.ل لكل دولار` : "سعر الصرف غير مضبوط"}
+        />
+        <StatCard label="قيمة المخزون الحالية" value={reportError ? "—" : formatPrice(Number(report?.inventory_value_current ?? 0))} hint={reportError ? "تعذر تحميل البيانات" : "محسوبة بتكلفة البضاعة المسجلة"} />
+        <StatCard label="التدفق النقدي التقديري" value={reportError ? "—" : formatPrice(Number(report?.estimated_net_cash_flow ?? 0))} hint={reportError ? "تعذر تحميل البيانات" : "تقدير بحسب الطلبات المسلّمة والدفعات المسجلة"} />
       </div>
 
       {reportError && (
@@ -73,11 +112,13 @@ export default async function AccountingPage() {
         </Panel>
       )}
 
+      {!reportError && currentRate > 0 && <MonthlyFinanceCharts months={chartMonths} currentRate={currentRate} />}
+
       <Panel title="نتائج الشهر">
         <div className="grid gap-px bg-border sm:grid-cols-2 xl:grid-cols-4">
           {[
             ["تكلفة البضائع المباعة", report?.cost_of_goods],
-            ["إجمالي الربح قبل المصروفات", report?.gross_profit],
+            ["إجمالي الربح قبل المصروفات · د.ل", report?.gross_profit],
             ["المشتريات المستلمة", report?.purchases],
             ["إجمالي المصروفات", report?.expenses],
             ["الرواتب", report?.salaries],
@@ -110,7 +151,7 @@ export default async function AccountingPage() {
 
       <Panel title="الأرصدة الافتتاحية">
         <div className="p-4">
-            <p className="mb-4 text-sm leading-6 text-muted">
+          <p className="mb-4 text-sm leading-6 text-muted">
             سجّل النقدية والبنك والذمم المدينة ومستحقات الموردين والالتزامات الموجودة عند بدء استخدام النظام. حدّثها عند وجود أرصدة افتتاحية فعلية؛ لا تُدخل قيمة تقديرية غير مؤكدة.
           </p>
           <EntityForm action={saveAccountingOpeningBalances} submitLabel="حفظ الأرصدة">
@@ -128,7 +169,6 @@ export default async function AccountingPage() {
       <div className="flex flex-wrap gap-2">
         <LinkButton href="/admin/accounting/purchases" variant="outline" size="sm"><ArrowDownToLine size={16} aria-hidden /> تسجيل شحنة</LinkButton>
         <LinkButton href="/admin/accounting/expenses" variant="outline" size="sm"><ArrowUpFromLine size={16} aria-hidden /> تسجيل مصروف</LinkButton>
-        <LinkButton href="/admin/accounting/zakat" variant="outline" size="sm"><Boxes size={16} aria-hidden /> تقدير الزكاة</LinkButton>
       </div>
     </div>
   );

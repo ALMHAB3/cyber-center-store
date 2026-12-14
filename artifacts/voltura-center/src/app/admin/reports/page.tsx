@@ -28,6 +28,11 @@ type Report = {
 };
 
 const fmt = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Tripoli" }).format(d);
+const formatUsd = (value: number) => new Intl.NumberFormat("en-US", {
+  style: "currency",
+  currency: "USD",
+  maximumFractionDigits: 2,
+}).format(value);
 const isDate = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v);
 const isYear = (v: unknown): v is string => typeof v === "string" && /^\d{4}$/.test(v) && Number(v) >= 2000 && Number(v) <= 2200;
 
@@ -103,10 +108,11 @@ export default async function ReportsPage({ searchParams }: PageProps<"/admin/re
   const goalYearEnd = goalYear === currentYear ? today : `${goalYear}-12-31`;
 
   const supabase = await createClient();
-  const [{ data, error: reportError }, { data: annualData, error: annualReportError }, { data: goal, error: goalsError }] = await Promise.all([
+  const [{ data, error: reportError }, { data: annualData, error: annualReportError }, { data: goal, error: goalsError }, { data: settings }] = await Promise.all([
     supabase.rpc("admin_report", { p_from: from, p_to: to }),
     supabase.rpc("admin_report", { p_from: `${goalYear}-01-01`, p_to: goalYearEnd }),
     supabase.from("annual_goals").select("year, revenue_target, profit_target, orders_target").eq("year", goalYear).maybeSingle(),
+    supabase.from("store_settings").select("usd_to_lyd").eq("id", 1).maybeSingle(),
   ]);
 
   if (reportError || !data) {
@@ -126,6 +132,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/admin/re
   const annual = annualData as unknown as Report | null;
   const annualGoal = goal;
   const annualGoalError = annualReportError ?? goalsError;
+  const currentRate = Number(settings?.usd_to_lyd ?? 0);
   const maxDay = Math.max(1, ...r.by_day.map((d) => d.net_sales));
   const margin = r.net_sales ? Math.round((r.profit / r.net_sales) * 100) : 0;
 
@@ -178,7 +185,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/admin/re
                 format={formatPrice}
               />
               <GoalCard
-                label="صافي الأرباح"
+                label="صافي الأرباح · د.ل"
                 actual={annual.profit}
                 target={Number(annualGoal?.profit_target ?? 0)}
                 format={formatPrice}
@@ -205,7 +212,12 @@ export default async function ReportsPage({ searchParams }: PageProps<"/admin/re
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard label="صافي المبيعات" value={formatPrice(r.net_sales)} hint={`${formatNumber(r.orders_count)} طلب · ${formatNumber(r.items_sold)} قطعة`} />
-        <StatCard label="صافي الربح" value={formatPrice(r.profit)} tone={r.profit >= 0 ? "success" : "danger"} hint={`هامش ${margin}%`} />
+        <StatCard
+          label="صافي الربح · USD"
+          value={currentRate > 0 ? formatUsd(r.profit / currentRate) : "—"}
+          tone={r.profit >= 0 ? "success" : "danger"}
+          hint={`${formatPrice(r.profit)} · بسعر الصرف الحالي ${currentRate || "غير مضبوط"} د.ل لكل دولار · هامش ${margin}%`}
+        />
         <StatCard label="تكلفة المنتجات المباعة" value={formatPrice(r.cost)} />
         <StatCard label="متوسط قيمة الطلب" value={formatPrice(r.orders_count ? Math.round(r.net_sales / r.orders_count) : 0)} />
         <StatCard label="المبيعات قبل الخصومات" value={formatPrice(r.gross_sales)} />

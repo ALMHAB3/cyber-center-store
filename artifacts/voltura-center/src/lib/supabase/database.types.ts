@@ -64,27 +64,27 @@ export type Database = {
                 },
             "accounting_expense_templates": {
                   Row: {
-                    "amount_lyd": number,"category": string,"created_at": string,"created_by": string | null,"day_of_month": number,"ends_on": string | null,"expense_type": Database["public"]['Enums']["accounting_expense_type"],"id": number,"is_active": boolean,"starts_on": string,"title": string,"updated_at": string
+                    "amount_lyd": number,"amount_original": number,"category": string,"created_at": string,"created_by": string | null,"currency": string,"day_of_month": number,"ends_on": string | null,"exchange_rate_lyd": number,"expense_type": Database["public"]['Enums']["accounting_expense_type"],"id": number,"is_active": boolean,"starts_on": string,"title": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "amount_lyd": number,"category": string,"created_at"?: string,"created_by"?: string | null,"day_of_month"?: number,"ends_on"?: string | null,"expense_type"?: Database["public"]['Enums']["accounting_expense_type"],"id"?: never,"is_active"?: boolean,"starts_on": string,"title": string,"updated_at"?: string
+                    "amount_lyd": number,"amount_original"?: number,"category": string,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"day_of_month"?: number,"ends_on"?: string | null,"exchange_rate_lyd"?: number,"expense_type"?: Database["public"]['Enums']["accounting_expense_type"],"id"?: never,"is_active"?: boolean,"starts_on": string,"title": string,"updated_at"?: string
                   }
                   Update: {
-                    "amount_lyd"?: number,"category"?: string,"created_at"?: string,"created_by"?: string | null,"day_of_month"?: number,"ends_on"?: string | null,"expense_type"?: Database["public"]['Enums']["accounting_expense_type"],"id"?: never,"is_active"?: boolean,"starts_on"?: string,"title"?: string,"updated_at"?: string
+                    "amount_lyd"?: number,"amount_original"?: number,"category"?: string,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"day_of_month"?: number,"ends_on"?: string | null,"exchange_rate_lyd"?: number,"expense_type"?: Database["public"]['Enums']["accounting_expense_type"],"id"?: never,"is_active"?: boolean,"starts_on"?: string,"title"?: string,"updated_at"?: string
                   }
                   Relationships: []
                 },
             "accounting_expenses": {
                   Row: {
-                    "amount_lyd": number,"category": string,"created_at": string,"created_by": string | null,"description": string,"expense_type": Database["public"]['Enums']["accounting_expense_type"],"id": number,"incurred_on": string,"period_month": string | null,"template_id": number | null
+                    "amount_lyd": number,"amount_original": number,"category": string,"created_at": string,"created_by": string | null,"currency": string,"description": string,"exchange_rate_lyd": number,"expense_type": Database["public"]['Enums']["accounting_expense_type"],"id": number,"incurred_on": string,"period_month": string | null,"template_id": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "amount_lyd": number,"category": string,"created_at"?: string,"created_by"?: string | null,"description": string,"expense_type"?: Database["public"]['Enums']["accounting_expense_type"],"id"?: never,"incurred_on": string,"period_month"?: string | null,"template_id"?: number | null
+                    "amount_lyd": number,"amount_original"?: number,"category": string,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"description": string,"exchange_rate_lyd"?: number,"expense_type"?: Database["public"]['Enums']["accounting_expense_type"],"id"?: never,"incurred_on": string,"period_month"?: string | null,"template_id"?: number | null
                   }
                   Update: {
-                    "amount_lyd"?: number,"category"?: string,"created_at"?: string,"created_by"?: string | null,"description"?: string,"expense_type"?: Database["public"]['Enums']["accounting_expense_type"],"id"?: never,"incurred_on"?: string,"period_month"?: string | null,"template_id"?: number | null
+                    "amount_lyd"?: number,"amount_original"?: number,"category"?: string,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"description"?: string,"exchange_rate_lyd"?: number,"expense_type"?: Database["public"]['Enums']["accounting_expense_type"],"id"?: never,"incurred_on"?: string,"period_month"?: string | null,"template_id"?: number | null
                   }
                   Relationships: []
                 },

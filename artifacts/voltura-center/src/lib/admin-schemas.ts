@@ -94,18 +94,26 @@ export const accountingExpenseSchema = z.object({
   expenseType: z.enum(["operating", "salary"]),
   category: z.string().trim().min(2).max(80),
   description: z.string().trim().min(2).max(240),
-  amountLyd: z.coerce.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+  amount: z.coerce.number().positive().max(1_000_000_000_000),
+  currency: z.enum(["LYD", "USD"]),
   incurredOn: accountingDate,
+}).refine((expense) => expense.expenseType !== "salary" || expense.currency === "LYD", {
+  message: "تُسجل الرواتب بالدينار الليبي فقط",
+  path: ["currency"],
 });
 
 export const accountingExpenseTemplateSchema = z.object({
   title: z.string().trim().min(2).max(160),
   expenseType: z.enum(["operating", "salary"]),
   category: z.string().trim().min(2).max(80),
-  amountLyd: z.coerce.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+  amount: z.coerce.number().positive().max(1_000_000_000_000),
+  currency: z.enum(["LYD", "USD"]),
   dayOfMonth: z.coerce.number().int().min(1).max(31),
   startsOn: accountingDate,
   endsOn: z.string().optional().or(z.literal("")),
+}).refine((template) => template.expenseType !== "salary" || template.currency === "LYD", {
+  message: "تُسجل الرواتب بالدينار الليبي فقط",
+  path: ["currency"],
 });
 
 export const expensePaymentSchema = z.object({

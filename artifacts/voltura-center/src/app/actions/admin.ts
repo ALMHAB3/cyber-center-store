@@ -234,7 +234,7 @@ export async function recordSupplierPayment(_: ActionResult | null, fd: FormData
   if (error) return dbError(error);
   revalidatePath("/admin/accounting/purchases");
   revalidatePath("/admin/accounting");
-  revalidatePath("/admin/accounting/zakat");
+  revalidatePath("/admin/zakat");
   return { ok: true, message: "تم تسجيل دفعة المورد" };
 }
 
@@ -244,7 +244,8 @@ export async function saveAccountingExpense(_: ActionResult | null, fd: FormData
     expenseType: str(fd, "expenseType"),
     category: str(fd, "category"),
     description: str(fd, "description"),
-    amountLyd: fd.get("amountLyd"),
+    amount: fd.get("amount"),
+    currency: str(fd, "currency"),
     incurredOn: str(fd, "incurredOn"),
   });
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
@@ -254,14 +255,17 @@ export async function saveAccountingExpense(_: ActionResult | null, fd: FormData
     expense_type: d.expenseType,
     category: d.category,
     description: d.description,
-    amount_lyd: d.amountLyd,
+    amount_lyd: 1,
+    amount_original: d.amount,
+    currency: d.currency,
+    exchange_rate_lyd: 1,
     incurred_on: d.incurredOn,
     created_by: user.id,
   });
   if (error) return dbError(error);
   revalidatePath("/admin/accounting/expenses");
   revalidatePath("/admin/accounting");
-  revalidatePath("/admin/accounting/zakat");
+  revalidatePath("/admin/zakat");
   return { ok: true, message: "تم تسجيل المصروف" };
 }
 
@@ -271,7 +275,8 @@ export async function saveAccountingExpenseTemplate(_: ActionResult | null, fd: 
     title: str(fd, "title"),
     expenseType: str(fd, "expenseType"),
     category: str(fd, "category"),
-    amountLyd: fd.get("amountLyd"),
+    amount: fd.get("amount"),
+    currency: str(fd, "currency"),
     dayOfMonth: fd.get("dayOfMonth"),
     startsOn: str(fd, "startsOn"),
     endsOn: str(fd, "endsOn"),
@@ -284,7 +289,10 @@ export async function saveAccountingExpenseTemplate(_: ActionResult | null, fd: 
     title: d.title,
     expense_type: d.expenseType,
     category: d.category,
-    amount_lyd: d.amountLyd,
+    amount_lyd: 1,
+    amount_original: d.amount,
+    currency: d.currency,
+    exchange_rate_lyd: 1,
     day_of_month: d.dayOfMonth,
     starts_on: d.startsOn,
     ends_on: d.endsOn || null,
@@ -329,7 +337,7 @@ export async function recordAccountingExpensePayment(_: ActionResult | null, fd:
   if (error) return dbError(error);
   revalidatePath("/admin/accounting/expenses");
   revalidatePath("/admin/accounting");
-  revalidatePath("/admin/accounting/zakat");
+  revalidatePath("/admin/zakat");
   return { ok: true, message: "تم تسجيل دفعة المصروف" };
 }
 
@@ -359,7 +367,7 @@ export async function saveAccountingOpeningBalances(_: ActionResult | null, fd: 
   });
   if (error) return dbError(error);
   revalidatePath("/admin/accounting");
-  revalidatePath("/admin/accounting/zakat");
+  revalidatePath("/admin/zakat");
   return { ok: true, message: "تم حفظ الأرصدة الافتتاحية" };
 }
 
@@ -390,7 +398,7 @@ export async function saveZakatAssessment(_: ActionResult | null, fd: FormData):
   const result = data && typeof data === "object" && !Array.isArray(data) ? data as Record<string, unknown> : {};
   const amount = Number(result.zakat_due_lyd ?? 0);
   const formattedAmount = new Intl.NumberFormat("ar-LY", { maximumFractionDigits: 0 }).format(amount);
-  revalidatePath("/admin/accounting/zakat");
+  revalidatePath("/admin/zakat");
   return { ok: true, message: `تم حفظ التقدير · الزكاة التقديرية ${formattedAmount} د.ل` };
 }
 
