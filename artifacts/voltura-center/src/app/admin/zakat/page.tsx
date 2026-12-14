@@ -1,7 +1,9 @@
 import { saveZakatAssessment } from "@/app/actions/admin";
 import { AdminPageHeader, Panel, Table } from "@/components/admin/ui";
+import { ZakatDateFields } from "@/components/admin/zakat-date-fields";
 import { EntityForm } from "@/components/admin/entity-form";
 import { TextField } from "@/components/admin/fields";
+import { formatHijriDate, ZAKAT_HIJRI_CALENDAR_LABEL } from "@/lib/hijri-calendar";
 import { createClient } from "@/lib/supabase/server";
 import { formatDate, formatPrice } from "@/lib/format";
 
@@ -27,7 +29,8 @@ export default async function ZakatPage() {
       <Panel title="تنبيه مهم">
         <div className="space-y-2 p-4 text-sm leading-6 text-muted">
           <p>هذا تقدير حسابي وليس فتوى شرعية أو استشارة محاسبية. طريقة احتساب النصاب والديون والأصول التجارية قد تختلف بحسب الرأي الشرعي وحالة المتجر.</p>
-          <p>أدخل قيمة النصاب بالدينار وفق المعيار الذي تتبعه وتأكد من تاريخ بداية الحول. يستخدم النظام مدة 354 يوماً لتقدير الحول القمري، ويعرض صفراً مستحقاً إذا لم يكتمل الحول أو لم يبلغ صافي المال النصاب.</p>
+          <p>يعرض النظام التاريخ الهجري وفق تقويم {ZAKAT_HIJRI_CALENDAR_LABEL}، ويحسب اكتمال الحول عند الذكرى الهجرية السنوية. أدخل قيمة النصاب بالدينار وفق المعيار الذي تتبعه؛ وتظهر الزكاة صفراً إذا لم يكتمل الحول أو لم يبلغ صافي المال النصاب.</p>
+          <p>قد تختلف الرؤية المحلية بيوم؛ يحتفظ النظام بالتاريخ الميلادي لتراجعه وتعديله وفق المعيار الذي تتبعه.</p>
           <p>قيمة المخزون تعتمد على حركات المخزون المسجلة منذ بدء النظام؛ لا تتوفر بيانات تاريخية موثوقة قبل ذلك التاريخ.</p>
         </div>
       </Panel>
@@ -46,8 +49,7 @@ export default async function ZakatPage() {
       <Panel title="إنشاء تقدير جديد">
         <div className="p-4">
           <EntityForm action={saveZakatAssessment} submitLabel="حساب وحفظ التقدير">
-            <TextField prefix="zakat" name="assessmentDate" label="تاريخ التقييم" type="date" defaultValue={today} />
-            <TextField prefix="zakat" name="haulStartDate" label="تاريخ بداية الحول القمري" type="date" />
+            <ZakatDateFields today={today} />
             <TextField prefix="zakat" name="nisabLyd" label="النصاب المعتمد · د.ل" type="number" step="1" ltr hint="أدخل قيمة النصاب بنفسك وفق السعر والمعيار الذي تتبعه." />
             <TextField prefix="zakat" name="cashLyd" label="النقدية بالصندوق · د.ل" type="number" step="1" defaultValue={opening?.cash_lyd ?? 0} ltr />
             <TextField prefix="zakat" name="bankLyd" label="الرصيد المصرفي · د.ل" type="number" step="1" defaultValue={opening?.bank_lyd ?? 0} ltr />
@@ -65,10 +67,10 @@ export default async function ZakatPage() {
           <Table>
             <thead>
               <tr>
-                <th>التاريخ</th>
+                <th>تاريخ التقييم (ميلادي / هجري)</th>
                 <th>صافي المال الزكوي</th>
                 <th>النصاب</th>
-                <th>الحول</th>
+                <th>الحول (بداية / نهاية)</th>
                 <th>الزكاة التقديرية</th>
                 <th>تفاصيل الأصول والالتزامات</th>
               </tr>
@@ -76,10 +78,25 @@ export default async function ZakatPage() {
             <tbody>
               {(assessments ?? []).map((assessment) => (
                 <tr key={assessment.id}>
-                  <td className="whitespace-nowrap">{formatDate(assessment.assessment_date)}</td>
+                  <td className="whitespace-nowrap">
+                    <div>{formatDate(assessment.assessment_date)} م</div>
+                    <div className="text-xs text-muted">{formatHijriDate(assessment.assessment_date)}</div>
+                  </td>
                   <td className="num font-semibold">{formatPrice(Number(assessment.net_zakatable_lyd))}</td>
                   <td className="num">{formatPrice(Number(assessment.nisab_lyd))}</td>
-                  <td>{assessment.haul_complete ? <span className="text-success">مكتمل</span> : <span className="text-warning">غير مكتمل</span>}</td>
+                  <td className="whitespace-nowrap text-xs leading-5">
+                    <div>
+                      <span className="text-muted">من:</span> {formatDate(assessment.haul_start_date)} م
+                    </div>
+                    <div className="text-muted">{formatHijriDate(assessment.haul_start_date)}</div>
+                    <div className="mt-1">
+                      <span className="text-muted">إلى:</span> {formatDate(assessment.haul_end_date)} م
+                    </div>
+                    <div className="text-muted">{formatHijriDate(assessment.haul_end_date)}</div>
+                    <div className={assessment.haul_complete ? "mt-1 text-success" : "mt-1 text-warning"}>
+                      {assessment.haul_complete ? "مكتمل" : "غير مكتمل"}
+                    </div>
+                  </td>
                   <td className="num font-bold">{formatPrice(Number(assessment.zakat_due_lyd))}</td>
                   <td className="min-w-56 text-xs leading-5 text-muted">
                     نقد {formatPrice(Number(assessment.cash_lyd))} · بنك {formatPrice(Number(assessment.bank_lyd))}<br />

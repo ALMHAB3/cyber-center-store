@@ -188,6 +188,9 @@ export const zakatAssessmentSchema = z.object({
   bankLyd: accountingAmount,
   receivablesLyd: accountingAmount,
   otherLiabilitiesLyd: accountingAmount,
+}).refine((value) => value.haulStartDate <= value.assessmentDate, {
+  message: "بداية الحول بعد تاريخ التقييم",
+  path: ["haulStartDate"],
 });
 
 export const categorySchema = z.object({

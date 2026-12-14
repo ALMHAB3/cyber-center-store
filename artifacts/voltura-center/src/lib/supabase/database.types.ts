@@ -623,14 +623,14 @@ isOneToOne: false
                   ]
                 },"zakat_assessments": {
                   Row: {
-                    "assessment_date": string,"bank_lyd": number,"cash_lyd": number,"created_at": string,"created_by": string | null,"haul_complete": boolean,"haul_start_date": string,"id": number,"inventory_value_lyd": number,"net_zakatable_lyd": number,"nisab_lyd": number,"other_liabilities_lyd": number,"receivables_lyd": number,"supplier_payables_lyd": number,"unpaid_expenses_lyd": number,"zakat_due_lyd": number
+                    "assessment_date": string,"bank_lyd": number,"cash_lyd": number,"created_at": string,"created_by": string | null,"haul_complete": boolean,"haul_end_date": string,"haul_start_date": string,"id": number,"inventory_value_lyd": number,"net_zakatable_lyd": number,"nisab_lyd": number,"other_liabilities_lyd": number,"receivables_lyd": number,"supplier_payables_lyd": number,"unpaid_expenses_lyd": number,"zakat_due_lyd": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "assessment_date": string,"bank_lyd": number,"cash_lyd": number,"created_at"?: string,"created_by"?: string | null,"haul_complete": boolean,"haul_start_date": string,"id"?: never,"inventory_value_lyd": number,"net_zakatable_lyd": number,"nisab_lyd": number,"other_liabilities_lyd": number,"receivables_lyd": number,"supplier_payables_lyd": number,"unpaid_expenses_lyd": number,"zakat_due_lyd": number
+                    "assessment_date": string,"bank_lyd": number,"cash_lyd": number,"created_at"?: string,"created_by"?: string | null,"haul_complete": boolean,"haul_end_date": string,"haul_start_date": string,"id"?: never,"inventory_value_lyd": number,"net_zakatable_lyd": number,"nisab_lyd": number,"other_liabilities_lyd": number,"receivables_lyd": number,"supplier_payables_lyd": number,"unpaid_expenses_lyd": number,"zakat_due_lyd": number
                   }
                   Update: {
-                    "assessment_date"?: string,"bank_lyd"?: number,"cash_lyd"?: number,"created_at"?: string,"created_by"?: string | null,"haul_complete"?: boolean,"haul_start_date"?: string,"id"?: never,"inventory_value_lyd"?: number,"net_zakatable_lyd"?: number,"nisab_lyd"?: number,"other_liabilities_lyd"?: number,"receivables_lyd"?: number,"supplier_payables_lyd"?: number,"unpaid_expenses_lyd"?: number,"zakat_due_lyd"?: number
+                    "assessment_date"?: string,"bank_lyd"?: number,"cash_lyd"?: number,"created_at"?: string,"created_by"?: string | null,"haul_complete"?: boolean,"haul_end_date"?: string,"haul_start_date"?: string,"id"?: never,"inventory_value_lyd"?: number,"net_zakatable_lyd"?: number,"nisab_lyd"?: number,"other_liabilities_lyd"?: number,"receivables_lyd"?: number,"supplier_payables_lyd"?: number,"unpaid_expenses_lyd"?: number,"zakat_due_lyd"?: number
                   }
                   Relationships: []
                 }
@@ -650,6 +650,9 @@ isOneToOne: false
                            },
 "calculate_zakat_estimate":
 { Args: { "p_assessment_date": string,"p_bank_lyd": number,"p_cash_lyd": number,"p_haul_start_date": string,"p_nisab_lyd": number,"p_other_liabilities_lyd": number,"p_receivables_lyd": number }; Returns: Json
+                           },
+"calculate_zakat_estimate_hijri":
+{ Args: { "p_assessment_date": string,"p_bank_lyd": number,"p_cash_lyd": number,"p_haul_end_date": string,"p_haul_start_date": string,"p_nisab_lyd": number,"p_other_liabilities_lyd": number,"p_receivables_lyd": number }; Returns: Json
                            },
 "ceil5":
 { Args: { "p_value": number }; Returns: number

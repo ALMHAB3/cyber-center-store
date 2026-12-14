@@ -27,6 +27,8 @@ import {
   type ProductFormValues,
 } from "@/lib/admin-schemas";
 import { createVanexShipment, vanexConfigured } from "@/lib/vanex";
+import { hijriYearAnniversary } from "@/lib/hijri-calendar";
+import { formatDate } from "@/lib/format";
 
 export type ActionResult = { ok: boolean; message: string; id?: number };
 
@@ -510,10 +512,17 @@ export async function saveZakatAssessment(_: ActionResult | null, fd: FormData):
   });
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
   const d = parsed.data;
+  let haulEndDate: string;
+  try {
+    haulEndDate = hijriYearAnniversary(d.haulStartDate);
+  } catch {
+    return { ok: false, message: "تعذر حساب نهاية الحول الهجري من التاريخ المحدد" };
+  }
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("calculate_zakat_estimate", {
+  const { data, error } = await supabase.rpc("calculate_zakat_estimate_hijri", {
     p_assessment_date: d.assessmentDate,
     p_haul_start_date: d.haulStartDate,
+    p_haul_end_date: haulEndDate,
     p_nisab_lyd: d.nisabLyd,
     p_cash_lyd: d.cashLyd,
     p_bank_lyd: d.bankLyd,
@@ -525,7 +534,7 @@ export async function saveZakatAssessment(_: ActionResult | null, fd: FormData):
   const amount = Number(result.zakat_due_lyd ?? 0);
   const formattedAmount = new Intl.NumberFormat("ar-LY", { maximumFractionDigits: 0 }).format(amount);
   revalidatePath("/admin/zakat");
-  return { ok: true, message: `تم حفظ التقدير · الزكاة التقديرية ${formattedAmount} د.ل` };
+  return { ok: true, message: `تم حفظ التقدير · الزكاة التقديرية ${formattedAmount} د.ل · نهاية الحول ${formatDate(haulEndDate)} م` };
 }
 
 // ───────────── Categories / brands / banners / coupons / cities (FormData forms) ─────────────
