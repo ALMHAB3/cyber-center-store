@@ -13,7 +13,10 @@ const PAGE = 20;
 export default async function AdminOrdersPage({ searchParams }: PageProps<"/admin/orders">) {
   const sp = await searchParams;
   const status = typeof sp.status === "string" && sp.status in orderStatuses ? (sp.status as keyof typeof orderStatuses) : undefined;
-  const q = typeof sp.q === "string" ? sp.q.trim().replace(/[%,()]/g, "") : "";
+  const q =
+    typeof sp.q === "string"
+      ? sp.q.normalize("NFKC").replace(/[^\p{L}\p{N}\s-]/gu, " ").replace(/\s+/g, " ").trim().slice(0, 80)
+      : "";
   const page = Math.max(1, Number(sp.page) || 1);
 
   const supabase = await createClient();
