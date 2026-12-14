@@ -5,6 +5,7 @@ import { requireAdmin } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import {
   bannerSchema,
+  annualGoalsSchema,
   settingsSchema,
   brandSchema,
   categorySchema,
@@ -110,6 +111,33 @@ export async function saveSettings(_: ActionResult | null, fd: FormData): Promis
   if (error) return dbError(error);
   refreshStore();
   return { ok: true, message: `تم حفظ سعر الصرف وتحديث أسعار كل المنتجات (1$ = ${parsed.data.usdToLyd} د.ل)` };
+}
+
+export async function saveAnnualGoals(_: ActionResult | null, fd: FormData): Promise<ActionResult> {
+  await requireAdmin();
+  const parsed = annualGoalsSchema.safeParse({
+    year: fd.get("year"),
+    revenueTarget: fd.get("revenueTarget"),
+    profitTarget: fd.get("profitTarget"),
+    ordersTarget: fd.get("ordersTarget"),
+  });
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
+
+  const supabase = await createClient();
+  const { error } = await supabase.from("annual_goals").upsert(
+    {
+      year: parsed.data.year,
+      revenue_target: parsed.data.revenueTarget,
+      profit_target: parsed.data.profitTarget,
+      orders_target: parsed.data.ordersTarget,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: "year" },
+  );
+  if (error) return dbError(error);
+
+  revalidatePath("/admin/reports");
+  return { ok: true, message: `تم حفظ أهداف سنة ${parsed.data.year}` };
 }
 
 // ───────────── Categories / brands / banners / coupons / cities (FormData forms) ─────────────

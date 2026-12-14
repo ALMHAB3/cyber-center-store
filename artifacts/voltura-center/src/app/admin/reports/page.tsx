@@ -4,6 +4,9 @@ import { formatNumber, formatPrice } from "@/lib/format";
 import { paymentMethods, type PaymentMethod } from "@/lib/site";
 import { AdminPageHeader, Panel, StatCard, Table } from "@/components/admin/ui";
 import { cn } from "@/lib/cn";
+import { EntityForm } from "@/components/admin/entity-form";
+import { TextField } from "@/components/admin/fields";
+import { saveAnnualGoals } from "@/app/actions/admin";
 
 export const metadata = { title: "التقارير" };
 
@@ -26,6 +29,54 @@ type Report = {
 
 const fmt = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Tripoli" }).format(d);
 const isDate = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v);
+const isYear = (v: unknown): v is string => typeof v === "string" && /^\d{4}$/.test(v) && Number(v) >= 2000 && Number(v) <= 2200;
+
+function GoalCard({
+  label,
+  actual,
+  target,
+  format,
+}: {
+  label: string;
+  actual: number;
+  target: number;
+  format: (value: number) => string;
+}) {
+  const hasTarget = target > 0;
+  const percentage = hasTarget ? Math.round((actual / target) * 100) : 0;
+  const progressWidth = Math.min(100, Math.max(0, percentage));
+
+  return (
+    <div className="rounded-xl border border-border bg-background p-4">
+      <p className="text-xs font-medium text-muted">{label}</p>
+      <p className="num mt-2 font-bold">
+        {format(actual)}
+        <span className="ms-1 text-xs font-normal text-muted">
+          من {hasTarget ? format(target) : "هدف غير محدد"}
+        </span>
+      </p>
+      {hasTarget ? (
+        <>
+          <div
+            className="mt-3 h-2 overflow-hidden rounded-full bg-surface-2"
+            role="progressbar"
+            aria-label={`إنجاز ${label}`}
+            aria-valuenow={progressWidth}
+            aria-valuemin={0}
+            aria-valuemax={100}
+          >
+            <div className="h-full rounded-full bg-primary-strong transition-[width]" style={{ width: `${progressWidth}%` }} />
+          </div>
+          <p className="mt-2 text-xs text-muted">
+            {Math.max(0, percentage)}% · {actual >= target ? "تم تحقيق الهدف" : `المتبقي ${format(target - actual)}`}
+          </p>
+        </>
+      ) : (
+        <p className="mt-2 text-xs text-muted">أدخل هدف السنة أدناه لعرض نسبة الإنجاز.</p>
+      )}
+    </div>
+  );
+}
 
 function presets() {
   const now = new Date();
@@ -46,10 +97,35 @@ export default async function ReportsPage({ searchParams }: PageProps<"/admin/re
   const ranges = presets();
   const from = isDate(sp.from) ? sp.from : ranges[2].from;
   const to = isDate(sp.to) ? sp.to : ranges[2].to;
+  const today = fmt(new Date());
+  const currentYear = Number(today.slice(0, 4));
+  const goalYear = isYear(sp.goalYear) ? Number(sp.goalYear) : currentYear;
+  const goalYearEnd = goalYear === currentYear ? today : `${goalYear}-12-31`;
 
   const supabase = await createClient();
-  const { data } = await supabase.rpc("admin_report", { p_from: from, p_to: to });
+  const [{ data, error: reportError }, { data: annualData, error: annualReportError }, { data: goal, error: goalsError }] = await Promise.all([
+    supabase.rpc("admin_report", { p_from: from, p_to: to }),
+    supabase.rpc("admin_report", { p_from: `${goalYear}-01-01`, p_to: goalYearEnd }),
+    supabase.from("annual_goals").select("year, revenue_target, profit_target, orders_target").eq("year", goalYear).maybeSingle(),
+  ]);
+
+  if (reportError || !data) {
+    return (
+      <div>
+        <AdminPageHeader title="تقرير المبيعات والأرباح" />
+        <Panel title="تعذر تحميل التقرير">
+          <p className="p-4 text-sm text-danger" role="alert">
+            {reportError?.message ?? "لم تصل بيانات التقرير. أعد تحميل الصفحة."}
+          </p>
+        </Panel>
+      </div>
+    );
+  }
+
   const r = data as unknown as Report;
+  const annual = annualData as unknown as Report | null;
+  const annualGoal = goal;
+  const annualGoalError = annualReportError ?? goalsError;
   const maxDay = Math.max(1, ...r.by_day.map((d) => d.net_sales));
   const margin = r.net_sales ? Math.round((r.profit / r.net_sales) * 100) : 0;
 
@@ -61,7 +137,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/admin/re
         {ranges.map((p) => (
           <Link
             key={p.label}
-            href={`/admin/reports?from=${p.from}&to=${p.to}`}
+            href={`/admin/reports?from=${p.from}&to=${p.to}&goalYear=${goalYear}`}
             className={cn("rounded-xl px-3 py-2 text-sm font-medium", p.from === from && p.to === to ? "bg-ink text-primary" : "bg-surface hover:bg-surface-2")}
           >
             {p.label}
@@ -76,9 +152,56 @@ export default async function ReportsPage({ searchParams }: PageProps<"/admin/re
             إلى
             <input type="date" name="to" defaultValue={to} className="h-9 rounded-xl border border-border bg-surface px-2 text-sm text-foreground" />
           </label>
+          <label className="flex flex-col gap-1 text-xs text-muted">
+            سنة الأهداف
+            <input type="number" name="goalYear" min={2000} max={2200} defaultValue={goalYear} className="h-9 w-28 rounded-xl border border-border bg-surface px-2 text-sm text-foreground" />
+          </label>
           <button type="submit" className="h-9 rounded-xl bg-ink px-4 text-sm font-semibold text-primary">عرض</button>
         </form>
       </div>
+
+      <Panel title={`الأهداف السنوية · ${goalYear}`} className="mb-6">
+        {annualGoalError || !annual ? (
+          <p className="p-4 text-sm text-danger" role="alert">
+            {annualGoalError?.message ?? "تعذر تحميل بيانات السنة."}
+          </p>
+        ) : (
+          <div className="p-4">
+            <p className="mb-4 text-sm text-muted">
+              الأداء الفعلي من بداية السنة حتى {goalYearEnd}. الطلبات الملغاة مستبعدة.
+            </p>
+            <div className="grid gap-3 md:grid-cols-3">
+              <GoalCard
+                label="صافي المبيعات"
+                actual={annual.net_sales}
+                target={Number(annualGoal?.revenue_target ?? 0)}
+                format={formatPrice}
+              />
+              <GoalCard
+                label="صافي الأرباح"
+                actual={annual.profit}
+                target={Number(annualGoal?.profit_target ?? 0)}
+                format={formatPrice}
+              />
+              <GoalCard
+                label="عدد الطلبات"
+                actual={annual.orders_count}
+                target={Number(annualGoal?.orders_target ?? 0)}
+                format={formatNumber}
+              />
+            </div>
+            <div className="mt-5 border-t border-border pt-5">
+              <h3 className="mb-3 text-sm font-semibold">تحديد أهداف السنة · القيم المالية بالدينار الليبي</h3>
+              <EntityForm action={saveAnnualGoals} submitLabel="حفظ الأهداف">
+                <input type="hidden" name="year" value={goalYear} />
+                <TextField prefix="annual-goals" name="revenueTarget" label="هدف صافي المبيعات" type="number" step="1" defaultValue={annualGoal?.revenue_target ?? 0} ltr />
+                <TextField prefix="annual-goals" name="profitTarget" label="هدف صافي الأرباح" type="number" step="1" defaultValue={annualGoal?.profit_target ?? 0} ltr />
+                <TextField prefix="annual-goals" name="ordersTarget" label="هدف عدد الطلبات" type="number" step="1" defaultValue={annualGoal?.orders_target ?? 0} ltr />
+              </EntityForm>
+            </div>
+          </div>
+        )}
+      </Panel>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard label="صافي المبيعات" value={formatPrice(r.net_sales)} hint={`${formatNumber(r.orders_count)} طلب · ${formatNumber(r.items_sold)} قطعة`} />

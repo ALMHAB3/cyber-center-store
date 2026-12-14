@@ -47,6 +47,13 @@ export const settingsSchema = z.object({
   usdToLyd: z.coerce.number({ message: "أدخل سعر الصرف" }).positive("سعر الصرف أكبر من صفر").max(1000),
 });
 
+export const annualGoalsSchema = z.object({
+  year: z.coerce.number().int().min(2000).max(2200),
+  revenueTarget: z.coerce.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
+  profitTarget: z.coerce.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
+  ordersTarget: z.coerce.number().int().min(0).max(1_000_000_000),
+});
+
 export const categorySchema = z.object({
   name: z.string().trim().min(2, "اكتب اسم القسم").max(80),
   slug,

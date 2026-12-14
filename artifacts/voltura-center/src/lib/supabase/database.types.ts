@@ -23,6 +23,19 @@ export type Database = {
           }
         },"public": {
           Tables: {
+            "annual_goals": {
+                  Row: {
+                    "created_at": string,"orders_target": number,"profit_target": number,"revenue_target": number,"updated_at": string,"year": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"orders_target"?: number,"profit_target"?: number,"revenue_target"?: number,"updated_at"?: string,"year": number
+                  }
+                  Update: {
+                    "created_at"?: string,"orders_target"?: number,"profit_target"?: number,"revenue_target"?: number,"updated_at"?: string,"year"?: number
+                  }
+                  Relationships: []
+                },
             "addresses": {
                   Row: {
                     "city_id": number,"created_at": string,"details": string,"id": number,"is_default": boolean,"label": string,"phone": string,"recipient_name": string,"user_id": string
