@@ -9,7 +9,7 @@ export type Category = Database["public"]["Tables"]["categories"]["Row"];
 export type Brand = Database["public"]["Tables"]["brands"]["Row"];
 
 const CARD_SELECT =
-  "id, name, slug, price, sale_price, price_usd, discount_percent, stock, rating_avg, rating_count, sold_count, is_featured, offer_ends_at, created_at, brand:brands(name, slug), product_images(path, sort_order)";
+  "id, name, slug, price, sale_price, price_usd, discount_percent, stock, unassigned_stock, rating_avg, rating_count, sold_count, is_featured, offer_ends_at, created_at, brand:brands(name, slug), product_images(path, sort_order), product_variants(id)";
 
 type CardRow = {
   id: number;
@@ -20,6 +20,7 @@ type CardRow = {
   price_usd: number;
   discount_percent: number;
   stock: number;
+  unassigned_stock: number;
   rating_avg: number;
   rating_count: number;
   sold_count: number;
@@ -28,14 +29,24 @@ type CardRow = {
   created_at: string;
   brand: { name: string; slug: string } | null;
   product_images: { path: string; sort_order: number }[];
+  product_variants: { id: number }[];
 };
 
-export type ProductCardData = Omit<CardRow, "product_images"> & { image: string | null };
+export type ProductCardData = Omit<CardRow, "product_images" | "product_variants"> & {
+  image: string | null;
+  has_variants: boolean;
+};
 
 function toCard(row: CardRow): ProductCardData {
-  const { product_images, ...rest } = row;
+  const { product_images, product_variants, ...rest } = row;
   const first = [...(product_images ?? [])].sort((a, b) => a.sort_order - b.sort_order)[0];
-  return { ...rest, rating_avg: Number(rest.rating_avg), price_usd: Number(rest.price_usd), image: first?.path ?? null };
+  return {
+    ...rest,
+    rating_avg: Number(rest.rating_avg),
+    price_usd: Number(rest.price_usd),
+    image: first?.path ?? null,
+    has_variants: Boolean(product_variants?.length),
+  };
 }
 
 export const getCategories = cache(async (): Promise<Category[]> => {
@@ -263,7 +274,7 @@ export const getProduct = cache(async (slug: string) => {
   const { data } = await supabase
     .from("products")
     .select(
-      "*, brand:brands(id, name, slug), category:categories(id, name, slug, parent_id), product_images(id, path, alt, sort_order)",
+      "*, brand:brands(id, name, slug), category:categories(id, name, slug, parent_id), product_images(id, path, alt, sort_order), product_variants(id, color_name, color_hex, image_path, stock, is_active)",
     )
     .eq("slug", slug)
     .eq("is_active", true)

@@ -15,8 +15,7 @@ import { Price, Savings } from "@/components/ui/price";
 import { Stars } from "@/components/ui/stars";
 import { Countdown } from "@/components/ui/countdown";
 import { SectionHeader } from "@/components/ui/section-header";
-import { Gallery } from "@/components/product/gallery";
-import { PurchasePanel } from "@/components/product/purchase-panel";
+import { ProductVariantExperience } from "@/components/product/product-variant-experience";
 import { ReviewForm } from "@/components/product/review-form";
 import { ProductGrid } from "@/components/store/product-card";
 
@@ -90,80 +89,76 @@ export default async function ProductPage({ params }: PageProps<"/product/[slug]
         ]}
       />
 
-      <div className="grid grid-cols-1 gap-8 lg:grid-cols-2 lg:gap-12">
-        <Gallery images={product.product_images} name={product.name} />
-
-        <div className="flex flex-col gap-5">
-          <div className="flex flex-wrap gap-2">
-            {product.category && (
-              <Link href={`/category/${product.category.slug}`} className="rounded-lg bg-surface-2 px-2.5 py-1 text-xs font-semibold text-primary-strong">
-                {product.category.name}
-              </Link>
-            )}
-            {product.brand && (
-              <Link href={`/products?brand=${product.brand.slug}`} className="rounded-lg border border-border px-2.5 py-1 text-xs font-semibold">
-                {product.brand.name}
-              </Link>
-            )}
-          </div>
-
-          <div>
-            <h1 className="text-2xl font-bold leading-snug sm:text-3xl">{product.name}</h1>
-            {product.rating_count > 0 && (
-              <a href="#reviews" className="mt-2 inline-flex items-center gap-2 text-sm text-muted">
-                <Stars value={product.rating_avg} />
-                <span className="num">
-                  {product.rating_avg} ({product.rating_count} تقييم)
-                </span>
-              </a>
-            )}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-3">
-            <Price price={product.price} salePrice={salePrice} priceUsd={product.price_usd} discountPercent={product.discount_percent} size="lg" />
-            {product.discount_percent > 0 && (
-              <Savings price={product.price} salePrice={salePrice} priceUsd={product.price_usd} discountPercent={product.discount_percent} />
-            )}
-          </div>
-
-          {offerActive && (
-            <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-sale/30 bg-sale/10 px-4 py-3 text-sm font-semibold text-sale">
-              <Flame size={18} aria-hidden />
-              العرض ينتهي خلال
-              <Countdown endsAt={product.offer_ends_at!} compact className="text-foreground" />
+      <ProductVariantExperience
+        productId={product.id}
+        productName={product.name}
+        images={product.product_images}
+        variants={product.product_variants.filter((variant) => variant.is_active)}
+        unassignedStock={product.unassigned_stock}
+        wished={wished.includes(product.id)}
+        details={
+          <>
+            <div className="flex flex-wrap gap-2">
+              {product.category && (
+                <Link href={`/category/${product.category.slug}`} className="rounded-lg bg-surface-2 px-2.5 py-1 text-xs font-semibold text-primary-strong">
+                  {product.category.name}
+                </Link>
+              )}
+              {product.brand && (
+                <Link href={`/products?brand=${product.brand.slug}`} className="rounded-lg border border-border px-2.5 py-1 text-xs font-semibold">
+                  {product.brand.name}
+                </Link>
+              )}
             </div>
-          )}
 
-          <p className="flex items-center gap-2 text-sm font-semibold">
-            <span className={inStock ? "size-2.5 rounded-full bg-success" : "size-2.5 rounded-full bg-danger"} aria-hidden />
-            {!inStock ? (
-              <span className="text-danger">غير متوفر حالياً</span>
-            ) : product.stock <= 3 ? (
-              <span className="text-warning">باقي {product.stock} قطع فقط، اطلب الآن</span>
-            ) : (
-              <span className="text-success">متوفر في المخزون</span>
+            <div>
+              <h1 className="text-2xl font-bold leading-snug sm:text-3xl">{product.name}</h1>
+              {product.rating_count > 0 && (
+                <a href="#reviews" className="mt-2 inline-flex items-center gap-2 text-sm text-muted">
+                  <Stars value={product.rating_avg} />
+                  <span className="num">
+                    {product.rating_avg} ({product.rating_count} تقييم)
+                  </span>
+                </a>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3">
+              <Price price={product.price} salePrice={salePrice} priceUsd={product.price_usd} discountPercent={product.discount_percent} size="lg" />
+              {product.discount_percent > 0 && (
+                <Savings price={product.price} salePrice={salePrice} priceUsd={product.price_usd} discountPercent={product.discount_percent} />
+              )}
+            </div>
+
+            {offerActive && (
+              <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-sale/30 bg-sale/10 px-4 py-3 text-sm font-semibold text-sale">
+                <Flame size={18} aria-hidden />
+                العرض ينتهي خلال
+                <Countdown endsAt={product.offer_ends_at!} compact className="text-foreground" />
+              </div>
             )}
-          </p>
-
-          <PurchasePanel productId={product.id} stock={product.stock} wished={wished.includes(product.id)} />
-
-          <ul className="grid grid-cols-3 gap-2 text-center text-xs">
-            <li className="flex flex-col items-center gap-1.5 rounded-xl border border-border bg-surface px-2 py-3">
-              <ShieldCheck size={20} className="text-primary-strong" aria-hidden />
-              {product.warranty_months > 0 ? `ضمان ${product.warranty_months} شهر` : "ضمان المتجر"}
-            </li>
-            <li className="flex flex-col items-center gap-1.5 rounded-xl border border-border bg-surface px-2 py-3">
-              <Truck size={20} className="text-primary-strong" aria-hidden />
-              توصيل لكل ليبيا
-            </li>
-            <li className="flex flex-col items-center gap-1.5 rounded-xl border border-border bg-surface px-2 py-3">
-              <BadgeCheck size={20} className="text-primary-strong" aria-hidden />
-              منتج أصلي
-            </li>
-          </ul>
-          {product.sku && <p className="num text-xs text-muted">رمز المنتج: {product.sku}</p>}
-        </div>
-      </div>
+          </>
+        }
+        footer={
+          <>
+            <ul className="grid grid-cols-3 gap-2 text-center text-xs">
+              <li className="flex flex-col items-center gap-1.5 rounded-xl border border-border bg-surface px-2 py-3">
+                <ShieldCheck size={20} className="text-primary-strong" aria-hidden />
+                {product.warranty_months > 0 ? `ضمان ${product.warranty_months} شهر` : "ضمان المتجر"}
+              </li>
+              <li className="flex flex-col items-center gap-1.5 rounded-xl border border-border bg-surface px-2 py-3">
+                <Truck size={20} className="text-primary-strong" aria-hidden />
+                توصيل لكل ليبيا
+              </li>
+              <li className="flex flex-col items-center gap-1.5 rounded-xl border border-border bg-surface px-2 py-3">
+                <BadgeCheck size={20} className="text-primary-strong" aria-hidden />
+                منتج أصلي
+              </li>
+            </ul>
+            {product.sku && <p className="num text-xs text-muted">رمز المنتج: {product.sku}</p>}
+          </>
+        }
+      />
 
       <div className="mt-12 grid grid-cols-1 gap-8 lg:grid-cols-[1.3fr_1fr]">
         <section className="rounded-3xl border border-border bg-surface p-5 sm:p-6">

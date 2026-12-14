@@ -23,6 +23,18 @@ const optionalInt = z.preprocess(
   z.number().int().min(0).nullable(),
 );
 
+const productVariantSchema = z.object({
+  variantId: z.preprocess(
+    (v) => (v === "" || v === undefined ? null : v === null ? null : Number(v)),
+    z.number().int().positive().nullable(),
+  ),
+  colorName: z.string().trim().min(1, "اكتب اسم اللون").max(60),
+  colorHex: z.string().regex(/^#[0-9A-Fa-f]{6}$/, "اختر لوناً صحيحاً"),
+  sku: z.string().trim().max(60).optional().or(z.literal("")),
+  imagePath: z.string().min(1, "ارفع صورة لهذا اللون").max(500),
+  stock: z.coerce.number().int().min(0).max(1_000_000, "المخزون أكبر من الحد المسموح"),
+});
+
 export const productSchema = z.object({
   name: z.string().trim().min(3, "اكتب اسم المنتج").max(200),
   slug,
@@ -34,6 +46,7 @@ export const productSchema = z.object({
   discountPercent: z.coerce.number().int().min(0).max(90, "أقصى خصم 90%"),
   costUsd: optionalUsd,
   stock: z.coerce.number().int().min(0, "المخزون لا يقل عن صفر"),
+  variants: z.array(productVariantSchema).max(24, "الحد الأقصى 24 لوناً"),
   warrantyMonths: z.coerce.number().int().min(0).max(120),
   offerEndsAt: z.string().optional().or(z.literal("")),
   isFeatured: z.boolean(),

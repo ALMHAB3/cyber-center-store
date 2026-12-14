@@ -1,12 +1,23 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { ShoppingCart, Zap } from "lucide-react";
 import { useCart } from "./cart-provider";
 import { buttonClass } from "@/components/ui/button";
 
 /** Card actions: add to cart, or buy now (adds and goes straight to checkout). */
-export function CardCartActions({ productId, inStock }: { productId: number; inStock: boolean }) {
+export function CardCartActions({
+  productId,
+  inStock,
+  hasVariants,
+  href,
+}: {
+  productId: number;
+  inStock: boolean;
+  hasVariants: boolean;
+  href: string;
+}) {
   const { add } = useCart();
   const router = useRouter();
   if (!inStock) {
@@ -14,6 +25,13 @@ export function CardCartActions({ productId, inStock }: { productId: number; inS
       <span className="flex h-10 items-center justify-center rounded-xl bg-surface-2 text-sm font-semibold text-muted">
         نفد المخزون
       </span>
+    );
+  }
+  if (hasVariants) {
+    return (
+      <Link href={href} className={buttonClass("primary", "sm", "flex h-10 w-full items-center justify-center whitespace-nowrap px-2 text-xs sm:text-sm")}>
+        اختر اللون
+      </Link>
     );
   }
   return (

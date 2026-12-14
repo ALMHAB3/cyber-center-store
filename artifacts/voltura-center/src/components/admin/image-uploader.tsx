@@ -105,7 +105,10 @@ export function ImageUploader({
       </ul>
       <input ref={input} type="file" accept={TYPES.join(",")} multiple={multiple} hidden onChange={(e) => upload(e.target.files)} />
       {error && <p className="text-xs text-danger">{error}</p>}
-      <p className="text-xs text-muted">JPG أو PNG أو WEBP، حتى 5 ميغابايت للصورة. الصورة الأولى تظهر في بطاقة المنتج.</p>
+      <p className="text-xs text-muted">
+        JPG أو PNG أو WEBP، حتى 5 ميغابايت للصورة.
+        {multiple ? " الصورة الأولى تظهر في بطاقة المنتج." : " تُستخدم الصورة عند اختيار هذا اللون في المتجر."}
+      </p>
     </div>
   );
 }

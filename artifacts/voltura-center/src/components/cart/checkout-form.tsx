@@ -200,13 +200,22 @@ export function CheckoutForm({
           </div>
         ) : (
           <ul className="flex max-h-64 flex-col gap-3 overflow-y-auto">
-            {items.map(({ product, quantity }) => (
-              <li key={product.id} className="flex items-center gap-3">
+            {items.map(({ product, quantity, variant, variantId }) => (
+              <li key={`${product.id}:${variantId ?? "none"}`} className="flex items-center gap-3">
                 <span className="relative size-14 shrink-0 overflow-hidden rounded-lg bg-surface-2">
-                  {product.image && <Image src={imageUrl(product.image)!} alt="" fill sizes="56px" className="object-cover" />}
+                  {(variant?.image_path ?? product.image) && (
+                    <Image src={imageUrl(variant?.image_path ?? product.image)!} alt="" fill sizes="56px" className="object-cover" />
+                  )}
                   <span className="num absolute -top-0 end-0 rounded-bl-lg bg-ink px-1.5 text-[11px] font-bold text-primary">{quantity}</span>
                 </span>
-                <span className="line-clamp-2 flex-1 text-sm">{product.name}</span>
+                <span className="min-w-0 flex-1 text-sm">
+                  <span className="line-clamp-2 block">{product.name}</span>
+                  {(variant?.color_name || (product.has_variants && variantId === null)) && (
+                    <span className="mt-0.5 block text-xs text-muted">
+                      {variant?.color_name ? `اللون: ${variant.color_name}` : "بدون لون محدد"}
+                    </span>
+                  )}
+                </span>
                 <span className="num text-sm font-semibold">{money.format(money.saleValue(product.sale_price, product.price_usd, product.discount_percent) * quantity)}</span>
               </li>
             ))}

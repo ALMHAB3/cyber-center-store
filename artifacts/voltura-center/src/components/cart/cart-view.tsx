@@ -20,7 +20,7 @@ export function CartView() {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_360px]" aria-busy="true">
         <div className="flex flex-col gap-3">
           {lines.map((l) => (
-            <Skeleton key={l.productId} className="h-32" />
+            <Skeleton key={`${l.productId}:${l.variantId ?? "none"}`} className="h-32" />
           ))}
         </div>
         <Skeleton className="h-64" />
@@ -44,19 +44,20 @@ export function CartView() {
   return (
     <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[1fr_360px]">
       <ul className="flex flex-col gap-3">
-        {items.map(({ product, quantity }) => {
-          const over = quantity > product.stock;
+        {items.map(({ product, quantity, variant, variantId, variantMissing, chooseColor, availableStock }) => {
+          const over = variantMissing || chooseColor || quantity > availableStock;
+          const image = variant?.image_path ?? product.image;
           return (
-            <li key={product.id} className="flex gap-3 rounded-2xl border border-border bg-surface p-3 sm:gap-4 sm:p-4">
+            <li key={`${product.id}:${variantId ?? "none"}`} className="flex gap-3 rounded-2xl border border-border bg-surface p-3 sm:gap-4 sm:p-4">
               <Link href={`/product/${product.slug}`} className="relative size-24 shrink-0 overflow-hidden rounded-xl bg-surface-2 sm:size-28">
-                {product.image && <Image src={imageUrl(product.image)!} alt="" fill sizes="112px" className="object-cover" />}
+                {image && <Image src={imageUrl(image)!} alt="" fill sizes="112px" className="object-cover" />}
               </Link>
               <div className="flex min-w-0 flex-1 flex-col gap-2">
                 <div className="flex items-start justify-between gap-2">
                   <Link href={`/product/${product.slug}`} className="line-clamp-2 text-sm font-semibold hover:text-primary-strong">
                     {product.name}
                   </Link>
-                  <button type="button" onClick={() => remove(product.id)} aria-label={`حذف ${product.name}`} className="shrink-0 rounded-lg p-1.5 text-muted hover:bg-danger/10 hover:text-danger">
+                  <button type="button" onClick={() => remove(product.id, variantId)} aria-label={`حذف ${product.name}`} className="shrink-0 rounded-lg p-1.5 text-muted hover:bg-danger/10 hover:text-danger">
                     <Trash2 size={18} aria-hidden />
                   </button>
                 </div>
@@ -64,13 +65,18 @@ export function CartView() {
                   <span className="font-bold">{money.sale(product.sale_price, product.price_usd, product.discount_percent)}</span>
                   {product.sale_price < product.price && <span className="ms-2 text-xs text-muted line-through">{money.list(product.price, product.price_usd)}</span>}
                 </div>
+                {(variant?.color_name || (product.has_variants && variantId === null)) && (
+                  <p className="text-xs font-semibold text-muted">
+                    {variant?.color_name ? `اللون: ${variant.color_name}` : "المخزون: بدون لون محدد"}
+                  </p>
+                )}
                 <div className="mt-auto flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center rounded-xl border border-border">
-                    <button type="button" aria-label="إنقاص" disabled={quantity <= 1} onClick={() => setQuantity(product.id, quantity - 1)} className="flex size-9 items-center justify-center disabled:opacity-40">
+                    <button type="button" aria-label="إنقاص" disabled={quantity <= 1} onClick={() => setQuantity(product.id, quantity - 1, variantId)} className="flex size-9 items-center justify-center disabled:opacity-40">
                       <Minus size={15} aria-hidden />
                     </button>
                     <span className="num w-8 text-center text-sm font-bold">{quantity}</span>
-                    <button type="button" aria-label="زيادة" disabled={quantity >= product.stock} onClick={() => setQuantity(product.id, quantity + 1)} className="flex size-9 items-center justify-center disabled:opacity-40">
+                    <button type="button" aria-label="زيادة" disabled={quantity >= availableStock} onClick={() => setQuantity(product.id, quantity + 1, variantId)} className="flex size-9 items-center justify-center disabled:opacity-40">
                       <Plus size={15} aria-hidden />
                     </button>
                   </div>
@@ -79,9 +85,18 @@ export function CartView() {
                 {over && (
                   <p className="flex items-center gap-1.5 text-xs font-semibold text-danger">
                     <AlertTriangle size={14} aria-hidden />
-                    {product.stock === 0 ? "نفد هذا المنتج، احذفه لإكمال الطلب" : `المتوفر ${product.stock} فقط`}
-                    {product.stock > 0 && (
-                      <button type="button" className="underline" onClick={() => setQuantity(product.id, product.stock)}>
+                    {chooseColor || variantMissing
+                      ? "اختر لوناً صالحاً من صفحة المنتج قبل إكمال الطلب."
+                      : availableStock === 0
+                        ? "نفد هذا اللون، احذفه لإكمال الطلب"
+                        : `المتوفر ${availableStock} فقط`}
+                    {(chooseColor || variantMissing) && (
+                      <Link href={`/product/${product.slug}`} className="underline">
+                        اختيار اللون
+                      </Link>
+                    )}
+                    {!chooseColor && !variantMissing && availableStock > 0 && (
+                      <button type="button" className="underline" onClick={() => setQuantity(product.id, availableStock, variantId)}>
                         تعديل
                       </button>
                     )}

@@ -10,7 +10,13 @@ function read(): CartLine[] {
   try {
     const parsed = JSON.parse(localStorage.getItem(KEY) ?? "[]") as CartLine[];
     return Array.isArray(parsed)
-      ? parsed.filter((l) => Number.isInteger(l?.productId) && Number.isInteger(l?.quantity) && l.quantity > 0)
+      ? parsed
+          .filter((l) => Number.isInteger(l?.productId) && Number.isInteger(l?.quantity) && l.quantity > 0)
+          .map((l) => ({
+            productId: l.productId,
+            variantId: Number.isInteger(l.variantId) && Number(l.variantId) > 0 ? Number(l.variantId) : null,
+            quantity: l.quantity,
+          }))
       : EMPTY;
   } catch {
     return EMPTY;

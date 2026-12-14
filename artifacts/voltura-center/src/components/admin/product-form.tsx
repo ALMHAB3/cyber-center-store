@@ -45,6 +45,10 @@ export function ProductForm({
   const form = useForm<ProductFormValues>({ resolver: zodResolver(productSchema), defaultValues: defaults });
   const { register, control, handleSubmit, formState, setValue, getValues } = form;
   const specs = useFieldArray({ control, name: "specs" });
+  const variants = useFieldArray({ control, name: "variants" });
+  const watchedVariants = useWatch({ control, name: "variants" }) ?? [];
+  const unassignedStock = Number(useWatch({ control, name: "stock" })) || 0;
+  const totalStock = unassignedStock + watchedVariants.reduce((sum, variant) => sum + (Number(variant.stock) || 0), 0);
   const priceUsd = Number(useWatch({ control, name: "priceUsd" })) || 0;
   const percent = Number(useWatch({ control, name: "discountPercent" })) || 0;
   const costUsd = Number(useWatch({ control, name: "costUsd" })) || 0;
@@ -133,6 +137,84 @@ export function ProductForm({
           </div>
         </Panel>
 
+        <Panel
+          title="ألوان المنتج"
+          actions={
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={variants.fields.length >= 24}
+              onClick={() => variants.append({ variantId: null, colorName: "", colorHex: "#000000", sku: "", imagePath: "", stock: 0 })}
+            >
+              <Plus size={14} aria-hidden /> إضافة لون
+            </Button>
+          }
+        >
+          <div className="flex flex-col gap-4 p-4">
+            <p className="text-sm text-muted">
+              أضف صورة ومخزوناً لكل لون. عند اختيار اللون في المتجر ستظهر صورته، ويُخصم الطلب من مخزون ذلك اللون.
+              المخزون الحالي والشحنات الجديدة محفوظة بدون لون؛ وزّعها هنا على الألوان عند معرفة كمياتها.
+            </p>
+            {variants.fields.length === 0 && (
+              <p className="rounded-xl bg-surface-2 p-3 text-sm">
+                لا توجد ألوان محددة. أضف لوناً إذا كان المنتج متوفراً بأكثر من لون.
+              </p>
+            )}
+            {variants.fields.map((variant, i) => (
+              <section key={variant.id} className="flex flex-col gap-4 rounded-2xl border border-border p-4">
+                <div className="flex items-center justify-between">
+                  <h3 className="font-semibold">اللون {i + 1}</h3>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-label={`حذف اللون ${i + 1}`}
+                    title={(Number(watchedVariants[i]?.stock) || 0) > 0 ? "انقل المخزون أولاً" : undefined}
+                    disabled={(Number(watchedVariants[i]?.stock) || 0) > 0}
+                    onClick={() => variants.remove(i)}
+                  >
+                    <X size={16} aria-hidden />
+                  </Button>
+                </div>
+                <input type="hidden" {...register(`variants.${i}.variantId`)} />
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <Field label="اسم اللون" htmlFor={`variant-name-${i}`} error={e.variants?.[i]?.colorName?.message}>
+                    <Input id={`variant-name-${i}`} placeholder="مثال: أسود" {...register(`variants.${i}.colorName`)} />
+                  </Field>
+                  <Field label="رمز اللون" htmlFor={`variant-color-${i}`} error={e.variants?.[i]?.colorHex?.message}>
+                    <Input id={`variant-color-${i}`} type="color" className="h-10 p-1" {...register(`variants.${i}.colorHex`)} />
+                  </Field>
+                  <Field label="SKU اللون (اختياري)" htmlFor={`variant-sku-${i}`} error={e.variants?.[i]?.sku?.message}>
+                    <Input id={`variant-sku-${i}`} dir="ltr" className="text-end" {...register(`variants.${i}.sku`)} />
+                  </Field>
+                  <Field label="المخزون" htmlFor={`variant-stock-${i}`} error={e.variants?.[i]?.stock?.message}>
+                    <Input id={`variant-stock-${i}`} inputMode="numeric" {...register(`variants.${i}.stock`)} />
+                  </Field>
+                </div>
+                <Field label="صورة هذا اللون" error={e.variants?.[i]?.imagePath?.message}>
+                  <Controller
+                    control={control}
+                    name={`variants.${i}.imagePath`}
+                    render={({ field }) => (
+                      <ImageUploader
+                        folder="products"
+                        multiple={false}
+                        value={field.value ? [field.value] : []}
+                        onChange={(paths) => field.onChange(paths[0] ?? "")}
+                      />
+                    )}
+                  />
+                </Field>
+              </section>
+            ))}
+            {e.variants?.message && <FormMessage>{e.variants.message}</FormMessage>}
+            <p className="num rounded-xl bg-surface-2 p-3 text-sm font-semibold">
+              إجمالي المخزون: {totalStock} قطعة
+            </p>
+          </div>
+        </Panel>
+
         <Panel title="المواصفات" actions={<Button size="sm" variant="outline" onClick={() => specs.append({ key: "", value: "" })}><Plus size={14} aria-hidden /> إضافة</Button>}>
           <div className="flex flex-col gap-2 p-4">
             {specs.fields.length === 0 && <p className="text-sm text-muted">مثال: المعالج = Core i5، الرام = 16GB. المواصفات تظهر كفلاتر في صفحة القسم.</p>}
@@ -181,7 +263,12 @@ export function ProductForm({
             <Field label="ينتهي العرض في (اختياري)" htmlFor="offerEndsAt" hint="يظهر عدّاد تنازلي في صفحة المنتج">
               <Input id="offerEndsAt" type="datetime-local" {...register("offerEndsAt")} />
             </Field>
-            <Field label="الكمية في المخزون" htmlFor="stock" error={e.stock?.message}>
+            <Field
+              label={watchedVariants.length ? "مخزون بدون لون محدد" : "الكمية في المخزون"}
+              htmlFor="stock"
+              error={e.stock?.message}
+              hint={watchedVariants.length ? "المخزون السابق محفوظ هنا؛ أعد توزيعه على الألوان عند معرفة كمياتها." : undefined}
+            >
               <Input id="stock" inputMode="numeric" className="num" {...register("stock")} />
             </Field>
             <Field label="الضمان (شهر)" htmlFor="warrantyMonths">

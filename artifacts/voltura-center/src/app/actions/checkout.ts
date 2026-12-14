@@ -15,7 +15,11 @@ export async function placeOrder(input: CheckoutInput, lines: CartLine[]): Promi
   }
   const items = lines
     .filter((l) => Number.isInteger(l.productId) && Number.isInteger(l.quantity) && l.quantity > 0)
-    .map((l) => ({ product_id: l.productId, quantity: Math.min(l.quantity, 99) }));
+    .map((l) => ({
+      product_id: l.productId,
+      variant_id: l.variantId,
+      quantity: Math.min(l.quantity, 99),
+    }));
   if (!items.length) return { ok: false, message: "السلة فارغة" };
 
   const d = parsed.data;

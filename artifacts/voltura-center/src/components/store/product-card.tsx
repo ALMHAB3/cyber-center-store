@@ -86,7 +86,7 @@ export function ProductCard({
         )}
         <Price price={product.price} salePrice={product.sale_price} priceUsd={product.price_usd} discountPercent={product.discount_percent} size="sm" className="mt-auto" />
         <div className="relative z-10 mt-1">
-          <CardCartActions productId={product.id} inStock={inStock} />
+          <CardCartActions productId={product.id} inStock={inStock} hasVariants={product.has_variants} href={`/product/${product.slug}`} />
         </div>
       </div>
     </article>

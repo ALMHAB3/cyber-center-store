@@ -7,17 +7,31 @@ import { useCart } from "@/components/store/cart-provider";
 import { Button } from "@/components/ui/button";
 import { WishlistButton } from "@/components/store/wishlist-button";
 
-export function PurchasePanel({ productId, stock, wished }: { productId: number; stock: number; wished: boolean }) {
+export function PurchasePanel({
+  productId,
+  stock,
+  wished,
+  variantId = null,
+  variantName,
+}: {
+  productId: number;
+  stock: number;
+  wished: boolean;
+  variantId?: number | null;
+  variantName?: string;
+}) {
   const [qty, setQty] = useState(1);
   const { add, lines } = useCart();
   const router = useRouter();
-  const inCart = lines.find((l) => l.productId === productId)?.quantity ?? 0;
+  const inCart = lines.find((l) => l.productId === productId && (l.variantId ?? null) === variantId)?.quantity ?? 0;
   const max = Math.max(0, Math.min(stock - inCart, 99));
 
   if (stock <= 0) {
     return (
       <div className="flex flex-col gap-3">
-        <div className="rounded-2xl bg-surface-2 px-4 py-3 text-center font-semibold text-muted">نفد المخزون حالياً</div>
+        <div className="rounded-2xl bg-surface-2 px-4 py-3 text-center font-semibold text-muted">
+          {variantName ? `نفد اللون ${variantName} حالياً` : "نفد المخزون حالياً"}
+        </div>
         <WishlistButton productId={productId} initial={wished} withLabel className="h-11 rounded-xl border border-border bg-surface text-sm font-semibold hover:border-primary-strong" />
       </div>
     );
@@ -48,14 +62,14 @@ export function PurchasePanel({ productId, stock, wished }: { productId: number;
           <Button
             size="lg"
             onClick={() => {
-              add(productId, qty, { silent: true });
+              add(productId, qty, { silent: true, variantId });
               router.push("/checkout");
             }}
           >
             <Zap size={18} aria-hidden />
             اشترِ الآن
           </Button>
-          <Button size="lg" variant="ink" onClick={() => add(productId, qty)}>
+          <Button size="lg" variant="ink" onClick={() => add(productId, qty, { variantId })}>
             <ShoppingCart size={18} aria-hidden />
             أضف للسلة
           </Button>

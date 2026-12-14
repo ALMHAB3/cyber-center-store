@@ -191,14 +191,14 @@ isOneToOne: false
                   ]
                 },"cart_items": {
                   Row: {
-                    "cart_id": string,"created_at": string,"product_id": number,"quantity": number
+                    "cart_id": string,"created_at": string,"id": number,"product_id": number,"quantity": number,"variant_id": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "cart_id": string,"created_at"?: string,"product_id": number,"quantity": number
+                    "cart_id": string,"created_at"?: string,"id"?: never,"product_id": number,"quantity": number,"variant_id"?: number | null
                   }
                   Update: {
-                    "cart_id"?: string,"created_at"?: string,"product_id"?: number,"quantity"?: number
+                    "cart_id"?: string,"created_at"?: string,"id"?: never,"product_id"?: number,"quantity"?: number,"variant_id"?: number | null
                   }
                   Relationships: [
                     {
@@ -213,6 +213,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "products"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "cart_items_product_variant_fkey"
+      columns: ["product_id","variant_id"]
+isOneToOne: false
+      referencedRelation: "product_variants"
+      referencedColumns: ["product_id","id"]
     }
                   ]
                 },"carts": {
@@ -361,14 +367,14 @@ isOneToOne: true
                   ]
                 },"order_items": {
                   Row: {
-                    "id": number,"image_path": string | null,"line_total": number,"order_id": string,"product_id": number | null,"product_name": string,"product_slug": string | null,"quantity": number,"unit_price": number,"unit_sale_price": number
+                    "id": number,"image_path": string | null,"line_total": number,"order_id": string,"product_id": number | null,"product_name": string,"product_slug": string | null,"quantity": number,"unit_price": number,"unit_sale_price": number,"variant_id": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "id"?: never,"image_path"?: string | null,"line_total": number,"order_id": string,"product_id"?: number | null,"product_name": string,"product_slug"?: string | null,"quantity": number,"unit_price": number,"unit_sale_price": number
+                    "id"?: never,"image_path"?: string | null,"line_total": number,"order_id": string,"product_id"?: number | null,"product_name": string,"product_slug"?: string | null,"quantity": number,"unit_price": number,"unit_sale_price": number,"variant_id"?: number | null
                   }
                   Update: {
-                    "id"?: never,"image_path"?: string | null,"line_total"?: number,"order_id"?: string,"product_id"?: number | null,"product_name"?: string,"product_slug"?: string | null,"quantity"?: number,"unit_price"?: number,"unit_sale_price"?: number
+                    "id"?: never,"image_path"?: string | null,"line_total"?: number,"order_id"?: string,"product_id"?: number | null,"product_name"?: string,"product_slug"?: string | null,"quantity"?: number,"unit_price"?: number,"unit_sale_price"?: number,"variant_id"?: number | null
                   }
                   Relationships: [
                     {
@@ -382,6 +388,12 @@ isOneToOne: false
       columns: ["product_id"]
 isOneToOne: false
       referencedRelation: "products"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "order_items_variant_id_fkey"
+      columns: ["variant_id"]
+isOneToOne: false
+      referencedRelation: "product_variants"
       referencedColumns: ["id"]
     }
                   ]
@@ -459,14 +471,14 @@ isOneToOne: false
                   ]
                 },"products": {
                   Row: {
-                    "brand_id": number | null,"category_id": number | null,"created_at": string,"description": string | null,"discount_percent": number,"id": number,"is_active": boolean,"is_featured": boolean,"name": string,"offer_ends_at": string | null,"price": number,"price_usd": number,"rating_avg": number,"rating_count": number,"sale_price": number | null,"search_text": string | null,"sku": string | null,"slug": string,"sold_count": number,"specs": NonNullable<Json>,"stock": number,"updated_at": string,"warranty_months": number
+                    "brand_id": number | null,"category_id": number | null,"created_at": string,"description": string | null,"discount_percent": number,"id": number,"is_active": boolean,"is_featured": boolean,"name": string,"offer_ends_at": string | null,"price": number,"price_usd": number,"rating_avg": number,"rating_count": number,"sale_price": number | null,"search_text": string | null,"sku": string | null,"slug": string,"sold_count": number,"specs": NonNullable<Json>,"stock": number,"unassigned_stock": number,"updated_at": string,"warranty_months": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "brand_id"?: number | null,"category_id"?: number | null,"created_at"?: string,"description"?: string | null,"discount_percent"?: number,"id"?: never,"is_active"?: boolean,"is_featured"?: boolean,"name": string,"offer_ends_at"?: string | null,"price"?: number,"price_usd": number,"rating_avg"?: number,"rating_count"?: number,"sale_price"?: never,"search_text"?: never,"sku"?: string | null,"slug": string,"sold_count"?: number,"specs"?: NonNullable<Json>,"stock"?: number,"updated_at"?: string,"warranty_months"?: number
+                    "brand_id"?: number | null,"category_id"?: number | null,"created_at"?: string,"description"?: string | null,"discount_percent"?: number,"id"?: never,"is_active"?: boolean,"is_featured"?: boolean,"name": string,"offer_ends_at"?: string | null,"price"?: number,"price_usd": number,"rating_avg"?: number,"rating_count"?: number,"sale_price"?: never,"search_text"?: never,"sku"?: string | null,"slug": string,"sold_count"?: number,"specs"?: NonNullable<Json>,"stock"?: number,"unassigned_stock"?: number,"updated_at"?: string,"warranty_months"?: number
                   }
                   Update: {
-                    "brand_id"?: number | null,"category_id"?: number | null,"created_at"?: string,"description"?: string | null,"discount_percent"?: number,"id"?: never,"is_active"?: boolean,"is_featured"?: boolean,"name"?: string,"offer_ends_at"?: string | null,"price"?: number,"price_usd"?: number,"rating_avg"?: number,"rating_count"?: number,"sale_price"?: never,"search_text"?: never,"sku"?: string | null,"slug"?: string,"sold_count"?: number,"specs"?: NonNullable<Json>,"stock"?: number,"updated_at"?: string,"warranty_months"?: number
+                    "brand_id"?: number | null,"category_id"?: number | null,"created_at"?: string,"description"?: string | null,"discount_percent"?: number,"id"?: never,"is_active"?: boolean,"is_featured"?: boolean,"name"?: string,"offer_ends_at"?: string | null,"price"?: number,"price_usd"?: number,"rating_avg"?: number,"rating_count"?: number,"sale_price"?: never,"search_text"?: never,"sku"?: string | null,"slug"?: string,"sold_count"?: number,"specs"?: NonNullable<Json>,"stock"?: number,"unassigned_stock"?: number,"updated_at"?: string,"warranty_months"?: number
                   }
                   Relationships: [
                     {
@@ -480,6 +492,26 @@ isOneToOne: false
       columns: ["category_id"]
 isOneToOne: false
       referencedRelation: "categories"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"product_variants": {
+                  Row: {
+                    "color_hex": string,"color_name": string,"created_at": string,"id": number,"image_path": string,"is_active": boolean,"product_id": number,"sku": string | null,"stock": number,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "color_hex": string,"color_name": string,"created_at"?: string,"id"?: never,"image_path": string,"is_active"?: boolean,"product_id": number,"sku"?: string | null,"stock"?: number,"updated_at"?: string
+                  }
+                  Update: {
+                    "color_hex"?: string,"color_name"?: string,"created_at"?: string,"id"?: never,"image_path"?: string,"is_active"?: boolean,"product_id"?: number,"sku"?: string | null,"stock"?: number,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "product_variants_product_id_fkey"
+      columns: ["product_id"]
+isOneToOne: false
+      referencedRelation: "products"
       referencedColumns: ["id"]
     }
                   ]
@@ -651,6 +683,9 @@ isOneToOne: false
                            },
 "place_order":
 { Args: { "p_address": string,"p_city_id": number,"p_coupon_code"?: string,"p_customer_name": string,"p_items": Json,"p_notes"?: string,"p_payment_method": Database["public"]['Enums']["payment_method"],"p_phone": string }; Returns: Json
+                           },
+"save_product_variants":
+{ Args: { "p_product_id": number,"p_variants": Json }; Returns: undefined
                            },
 "receive_inventory_shipment":
 { Args: { "p_customs_cost_lyd": number,"p_invoice_ref": string,"p_items": Json,"p_notes": string,"p_received_on": string,"p_shipping_cost_lyd": number,"p_supplier_id": number }; Returns: string

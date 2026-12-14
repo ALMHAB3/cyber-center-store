@@ -23,7 +23,11 @@ export default async function EditProductPage({ params }: PageProps<"/admin/prod
   if (!Number.isInteger(id)) notFound();
   const supabase = await createClient();
   const [{ data: p }, { data: cost }, options, rate] = await Promise.all([
-    supabase.from("products").select("*, product_images(path, sort_order)").eq("id", id).maybeSingle(),
+    supabase
+      .from("products")
+      .select("*, product_images(path, sort_order), product_variants(id, color_name, color_hex, sku, image_path, stock, is_active)")
+      .eq("id", id)
+      .maybeSingle(),
     supabase.from("product_costs").select("cost_usd").eq("product_id", id).maybeSingle(),
     getAdminOptions(),
     getUsdRate(),
@@ -58,7 +62,17 @@ export default async function EditProductPage({ params }: PageProps<"/admin/prod
           priceUsd: Number(p.price_usd),
           discountPercent: p.discount_percent,
           costUsd: cost ? Number(cost.cost_usd) : ("" as unknown as number),
-          stock: p.stock,
+          stock: p.unassigned_stock,
+          variants: (p.product_variants ?? [])
+            .filter((variant) => variant.is_active)
+            .map((variant) => ({
+              variantId: variant.id,
+              colorName: variant.color_name,
+              colorHex: variant.color_hex,
+              sku: variant.sku ?? "",
+              imagePath: variant.image_path,
+              stock: variant.stock,
+            })),
           warrantyMonths: p.warranty_months,
           offerEndsAt: toLocalInput(p.offer_ends_at),
           isFeatured: p.is_featured,

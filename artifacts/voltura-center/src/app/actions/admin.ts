@@ -59,7 +59,7 @@ export async function saveProduct(id: number | null, values: ProductFormValues):
     // The dinar price is calculated by the database from price_usd and the exchange rate.
     price_usd: d.priceUsd,
     discount_percent: d.discountPercent,
-    stock: d.stock,
+    unassigned_stock: d.stock,
     warranty_months: d.warrantyMonths,
     offer_ends_at: d.offerEndsAt ? new Date(d.offerEndsAt).toISOString() : null,
     is_featured: d.isFeatured,
@@ -72,7 +72,7 @@ export async function saveProduct(id: number | null, values: ProductFormValues):
     const { error } = await supabase.from("products").update(row).eq("id", id);
     if (error) return dbError(error);
   } else {
-    const { data, error } = await supabase.from("products").insert(row).select("id").single();
+    const { data, error } = await supabase.from("products").insert({ ...row, stock: d.stock }).select("id").single();
     if (error) return dbError(error);
     productId = data.id;
   }
@@ -92,6 +92,19 @@ export async function saveProduct(id: number | null, values: ProductFormValues):
       .insert(d.images.map((img, i) => ({ product_id: productId!, path: img.path, alt: d.name, sort_order: i })));
     if (error) return dbError(error);
   }
+
+  const { error: variantsError } = await supabase.rpc("save_product_variants", {
+    p_product_id: productId!,
+    p_variants: d.variants.map((variant) => ({
+      variant_id: variant.variantId,
+      color_name: variant.colorName,
+      color_hex: variant.colorHex,
+      sku: variant.sku || null,
+      image_path: variant.imagePath,
+      stock: variant.stock,
+    })),
+  });
+  if (variantsError) return dbError(variantsError);
 
   revalidatePath("/admin/products");
   refreshStore();

@@ -9,9 +9,9 @@ type CartContextValue = {
   lines: CartLine[];
   count: number;
   ready: boolean;
-  add: (productId: number, quantity?: number, options?: { silent?: boolean }) => void;
-  setQuantity: (productId: number, quantity: number) => void;
-  remove: (productId: number) => void;
+  add: (productId: number, quantity?: number, options?: { silent?: boolean; variantId?: number | null }) => void;
+  setQuantity: (productId: number, quantity: number, variantId?: number | null) => void;
+  remove: (productId: number, variantId?: number | null) => void;
   clear: () => void;
 };
 
@@ -19,12 +19,13 @@ const CartContext = createContext<CartContextValue | null>(null);
 
 const noopSubscribe = () => () => {};
 
-function upsert(lines: CartLine[], productId: number, quantity: number): CartLine[] {
+function upsert(lines: CartLine[], productId: number, variantId: number | null, quantity: number): CartLine[] {
   const q = Math.max(0, Math.min(99, Math.floor(quantity)));
-  if (!q) return lines.filter((l) => l.productId !== productId);
-  return lines.some((l) => l.productId === productId)
-    ? lines.map((l) => (l.productId === productId ? { ...l, quantity: q } : l))
-    : [...lines, { productId, quantity: q }];
+  const matches = (l: CartLine) => l.productId === productId && (l.variantId ?? null) === variantId;
+  if (!q) return lines.filter((l) => !matches(l));
+  return lines.some(matches)
+    ? lines.map((l) => (matches(l) ? { ...l, variantId, quantity: q } : l))
+    : [...lines, { productId, variantId, quantity: q }];
 }
 
 /**
@@ -56,12 +57,12 @@ export function CartProvider({ children, isSignedIn, initialItems }: { children:
   }, [lines]);
 
   const setQuantity = useCallback(
-    (productId: number, quantity: number) => {
-      const next = upsert(linesRef.current, productId, quantity);
+    (productId: number, quantity: number, variantId: number | null = null) => {
+      const next = upsert(linesRef.current, productId, variantId, quantity);
       linesRef.current = next;
       if (isSignedIn) {
         setServerLines(next);
-        void setCartQuantity(productId, Math.max(0, Math.min(99, Math.floor(quantity))));
+        void setCartQuantity(productId, Math.max(0, Math.min(99, Math.floor(quantity))), variantId);
       } else {
         guestCart.set(next);
       }
@@ -71,14 +72,15 @@ export function CartProvider({ children, isSignedIn, initialItems }: { children:
 
   const add = useCallback<CartContextValue["add"]>(
     (productId, quantity = 1, options) => {
-      const existing = linesRef.current.find((l) => l.productId === productId)?.quantity ?? 0;
-      setQuantity(productId, existing + quantity);
+      const variantId = options?.variantId ?? null;
+      const existing = linesRef.current.find((l) => l.productId === productId && (l.variantId ?? null) === variantId)?.quantity ?? 0;
+      setQuantity(productId, existing + quantity, variantId);
       if (!options?.silent) toast("تمت الإضافة إلى السلة");
     },
     [setQuantity],
   );
 
-  const remove = useCallback((productId: number) => setQuantity(productId, 0), [setQuantity]);
+  const remove = useCallback((productId: number, variantId: number | null = null) => setQuantity(productId, 0, variantId), [setQuantity]);
 
   // Called after an order is placed (the database already emptied the saved cart).
   const clear = useCallback(() => {
