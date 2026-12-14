@@ -69,16 +69,30 @@ export const inventoryReceiptSchema = z.object({
   supplierId: z.coerce.number().int().positive("اختر المورد"),
   invoiceRef: z.string().trim().max(120).optional().or(z.literal("")),
   receivedOn: accountingDate,
-  shippingCostLyd: accountingAmount,
-  customsCostLyd: accountingAmount,
+  shippingCostUsd: z.coerce.number().min(0).max(1_000_000_000_000).refine((v) => Math.round(v * 100) === v * 100, "سنتان كحد أقصى بعد الفاصلة"),
+  customsCostUsd: z.coerce.number().min(0).max(1_000_000_000_000).refine((v) => Math.round(v * 100) === v * 100, "سنتان كحد أقصى بعد الفاصلة"),
   notes: z.string().trim().max(1000).optional().or(z.literal("")),
   items: z.array(z.object({
-    productId: z.number().int().positive(),
+    productId: z.number().int().positive().nullable(),
+    newProduct: z.object({
+      name: z.string().trim().min(3, "اكتب اسم المنتج").max(200),
+      categoryId: z.number().int().positive("اختر فئة المنتج"),
+      priceUsd: usd,
+      sku: z.string().trim().max(60).optional().or(z.literal("")),
+    }).nullable(),
     quantity: z.number().int().positive().max(1_000_000),
-    unitCostLyd: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
-  })).min(1, "أضف منتجاً واحداً على الأقل").max(100),
-}).refine((d) => new Set(d.items.map((item) => item.productId)).size === d.items.length, {
-  message: "لا تكرر المنتج في الشحنة نفسها",
+    unitCostUsd: z.number().min(0).max(1_000_000).refine((v) => Math.round(v * 100) === v * 100, "سنتان كحد أقصى بعد الفاصلة"),
+  }).refine((item) => (item.productId !== null) !== (item.newProduct !== null), {
+    message: "اختر منتجاً موجوداً أو أدخل بيانات منتج جديد",
+  })).min(1, "أضف صنفاً واحداً على الأقل").max(100),
+}).refine((d) => new Set(d.items.map((item) => item.productId).filter((id): id is number => id !== null)).size === d.items.filter((item) => item.productId !== null).length, {
+  message: "لا تكرر المنتج الموجود في الشحنة نفسها",
+  path: ["items"],
+}).refine((d) => {
+  const totalUsd = d.shippingCostUsd + d.customsCostUsd + d.items.reduce((sum, item) => sum + item.quantity * item.unitCostUsd, 0);
+  return Number.isFinite(totalUsd) && totalUsd <= 1_000_000_000_000;
+}, {
+  message: "إجمالي الشحنة أكبر من الحد المسموح",
   path: ["items"],
 });
 

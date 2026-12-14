@@ -4,6 +4,8 @@ import { PurchaseReceiptForm } from "@/components/admin/accounting/purchase-rece
 import { AdminPageHeader, Panel, StatCard, Table } from "@/components/admin/ui";
 import { EntityForm } from "@/components/admin/entity-form";
 import { TextField } from "@/components/admin/fields";
+import { getUsdRate } from "@/lib/currency-server";
+import { formatUsd } from "@/lib/currency";
 import { createClient } from "@/lib/supabase/server";
 import { formatDate, formatPrice } from "@/lib/format";
 
@@ -13,10 +15,18 @@ const todayInTripoli = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Afric
 
 export default async function PurchasesPage() {
   const supabase = await createClient();
-  const [{ data: suppliers, error: supplierError }, { data: products, error: productError }, { data: receipts, error: receiptError }] = await Promise.all([
+  const [
+    { data: suppliers, error: supplierError },
+    { data: products, error: productError },
+    { data: categories, error: categoryError },
+    { data: receipts, error: receiptError },
+    rate,
+  ] = await Promise.all([
     supabase.from("accounting_suppliers").select("id,name,phone,email,is_active").order("name"),
     supabase.from("products").select("id,name,sku,stock").eq("is_active", true).order("name").limit(2000),
+    supabase.from("categories").select("id,name,parent_id").eq("is_active", true).order("sort_order").order("name"),
     supabase.from("inventory_receipts").select("*").order("received_on", { ascending: false }).limit(30),
+    getUsdRate(),
   ]);
   const receiptIds = (receipts ?? []).map((receipt) => receipt.id);
   const [itemsResponse, paymentsResponse] = receiptIds.length
@@ -27,7 +37,7 @@ export default async function PurchasesPage() {
     : [null, null];
   const items = itemsResponse?.data ?? [];
   const payments = paymentsResponse?.data ?? [];
-  const loadError = supplierError ?? productError ?? receiptError ?? itemsResponse?.error ?? paymentsResponse?.error;
+  const loadError = supplierError ?? productError ?? categoryError ?? receiptError ?? itemsResponse?.error ?? paymentsResponse?.error;
   const supplierNames = new Map((suppliers ?? []).map((supplier) => [supplier.id, supplier.name]));
   const itemsByReceipt = new Map<string, typeof items>();
   for (const item of items) {
@@ -43,7 +53,7 @@ export default async function PurchasesPage() {
     <div className="flex flex-col gap-6">
       <AdminPageHeader
         title="الموردون والشحنات"
-        description="سجّل فواتير البضاعة وتكاليف الشحن والجمارك. تُضاف الكميات للمخزون ويُحدّث متوسط تكلفة المنتج."
+        description="سجّل قيمة البضاعة والشحن والجمارك بالدولار. تتحول القيم إلى الدينار بسعر الصرف المحفوظ وقت الاستلام."
       />
 
       {loadError && (
@@ -63,7 +73,9 @@ export default async function PurchasesPage() {
           <PurchaseReceiptForm
             suppliers={(suppliers ?? []).filter((supplier) => supplier.is_active).map(({ id, name }) => ({ id, name }))}
             products={(products ?? []).map(({ id, name, sku, stock }) => ({ id, name, sku, stock }))}
+            categories={(categories ?? []).map(({ id, name, parent_id }) => ({ id, name, parentId: parent_id }))}
             today={todayInTripoli()}
+            rate={rate}
           />
         </Panel>
 
@@ -100,7 +112,7 @@ export default async function PurchasesPage() {
                 <th>الفاتورة / المورد</th>
                 <th>تاريخ الاستلام</th>
                 <th>المنتجات</th>
-                <th>إجمالي التكلفة</th>
+                <th>الإجمالي بالدولار والدينار</th>
                 <th>المدفوع</th>
                 <th>المتبقي / تسجيل دفعة</th>
               </tr>
@@ -120,16 +132,35 @@ export default async function PurchasesPage() {
                     <td className="min-w-48">
                       {receiptItems.map((item) => (
                         <p key={item.id} className="text-xs leading-5">
-                          {item.product_name} × {item.quantity} <span className="text-muted">({formatPrice(Number(item.landed_cost_lyd))})</span>
+                          {item.product_name} × {item.quantity}{" "}
+                          <span className="text-muted">
+                            ({item.landed_cost_usd !== null ? formatUsd(Number(item.landed_cost_usd)) : "—"} · {formatPrice(Number(item.landed_cost_lyd))})
+                          </span>
                         </p>
                       ))}
                     </td>
-                    <td className="num font-semibold">{formatPrice(Number(receipt.total_cost_lyd))}</td>
+                    <td className="num font-semibold">
+                      {receipt.total_cost_usd !== null ? (
+                        <>
+                          <p>{formatUsd(Number(receipt.total_cost_usd))}</p>
+                          <p className="mt-1 text-xs font-normal text-muted">
+                            {formatPrice(Number(receipt.total_cost_lyd))} · 1$ = {Number(receipt.exchange_rate ?? rate).toLocaleString("ar-LY")} د.ل
+                          </p>
+                        </>
+                      ) : (
+                        <>
+                          <p>{formatPrice(Number(receipt.total_cost_lyd))}</p>
+                          <p className="mt-1 text-xs font-normal text-muted">شحنة قديمة · ≈ {formatUsd(Number(receipt.total_cost_lyd) / rate)} بسعر اليوم</p>
+                        </>
+                      )}
+                    </td>
                     <td className="num">{formatPrice(paid)}</td>
                     <td className="min-w-56">
                       {due > 0 ? (
                         <div className="flex flex-col gap-2">
-                          <p className="num font-semibold text-warning">{formatPrice(due)}</p>
+                          <p className="num font-semibold text-warning">
+                            {formatPrice(due)} <span className="text-xs font-normal">({formatUsd(due / rate)} تقريباً)</span>
+                          </p>
                           <AccountingPaymentForm
                             action={recordSupplierPayment}
                             idName="receiptId"

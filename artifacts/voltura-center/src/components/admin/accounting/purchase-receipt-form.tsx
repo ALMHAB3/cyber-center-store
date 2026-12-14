@@ -1,37 +1,84 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { receiveInventoryShipment, type ActionResult } from "@/app/actions/admin";
+import { receiveInventoryShipment } from "@/app/actions/admin";
+import { formatUsd } from "@/lib/currency";
 import { Button } from "@/components/ui/button";
 import { Field, FormMessage, Input, Select } from "@/components/ui/form";
 
 type SupplierOption = { id: number; name: string };
 type ProductOption = { id: number; name: string; sku: string | null; stock: number };
-type ReceiptLine = { productId: string; quantity: string; unitCostLyd: string };
+type CategoryOption = { id: number; name: string; parentId: number | null };
+type ReceiptLine = {
+  mode: "existing" | "new";
+  productId: string;
+  name: string;
+  categoryId: string;
+  priceUsd: string;
+  sku: string;
+  quantity: string;
+  unitCostUsd: string;
+};
+
+const emptyLine = (mode: ReceiptLine["mode"], categoryId = ""): ReceiptLine => ({
+  mode,
+  productId: "",
+  name: "",
+  categoryId,
+  priceUsd: "",
+  sku: "",
+  quantity: "1",
+  unitCostUsd: "",
+});
 
 export function PurchaseReceiptForm({
   suppliers,
   products,
+  categories,
   today,
+  rate,
 }: {
   suppliers: SupplierOption[];
   products: ProductOption[];
+  categories: CategoryOption[];
   today: string;
+  rate: number;
 }) {
   const [state, formAction, pending] = useActionState(receiveInventoryShipment, null);
+  const initialMode = products.length ? "existing" : "new";
   const [lines, setLines] = useState<ReceiptLine[]>([
-    { productId: products[0] ? String(products[0].id) : "", quantity: "1", unitCostLyd: "" },
+    emptyLine(initialMode, categories[0] ? String(categories[0].id) : ""),
   ]);
+  const [shippingCostUsd, setShippingCostUsd] = useState("0");
+  const [customsCostUsd, setCustomsCostUsd] = useState("0");
 
   function updateLine(index: number, key: keyof ReceiptLine, value: string) {
     setLines((current) => current.map((line, i) => (i === index ? { ...line, [key]: value } : line)));
   }
 
+  function setLineMode(index: number, mode: ReceiptLine["mode"]) {
+    setLines((current) => current.map((line, i) => i === index
+      ? { ...emptyLine(mode, categories[0] ? String(categories[0].id) : ""), quantity: line.quantity, unitCostUsd: line.unitCostUsd }
+      : line));
+  }
+
   const itemsJson = JSON.stringify(lines.map((line) => ({
-    product_id: line.productId ? Number(line.productId) : null,
-    quantity: line.quantity ? Number(line.quantity) : null,
-    unit_cost_lyd: line.unitCostLyd.trim() ? Number(line.unitCostLyd) : null,
+    productId: line.mode === "existing" && line.productId ? Number(line.productId) : null,
+    newProduct: line.mode === "new" ? {
+      name: line.name.trim(),
+      categoryId: line.categoryId ? Number(line.categoryId) : null,
+      priceUsd: line.priceUsd.trim() ? Number(line.priceUsd) : null,
+      sku: line.sku.trim(),
+    } : null,
+    quantity: line.quantity.trim() ? Number(line.quantity) : null,
+    unitCostUsd: line.unitCostUsd.trim() ? Number(line.unitCostUsd) : null,
   })));
+  const itemsTotalUsd = lines.reduce((total, line) => {
+    const quantity = Number(line.quantity) || 0;
+    const cost = Number(line.unitCostUsd) || 0;
+    return total + quantity * cost;
+  }, 0);
+  const totalUsd = itemsTotalUsd + (Number(shippingCostUsd) || 0) + (Number(customsCostUsd) || 0);
 
   return (
     <form action={formAction} className="flex flex-col gap-4 p-4">
@@ -48,11 +95,33 @@ export function PurchaseReceiptForm({
         <Field label="رقم فاتورة المورد" htmlFor="receipt-invoice">
           <Input id="receipt-invoice" name="invoiceRef" maxLength={120} />
         </Field>
-        <Field label="تكلفة الشحن بالدينار" htmlFor="receipt-shipping">
-          <Input id="receipt-shipping" name="shippingCostLyd" type="number" min="0" step="1" defaultValue="0" dir="ltr" required />
+        <Field label="تكلفة الشحن بالدولار" htmlFor="receipt-shipping">
+          <Input
+            id="receipt-shipping"
+            name="shippingCostUsd"
+            type="number"
+            min="0"
+            max="1000000000000"
+            step="0.01"
+            value={shippingCostUsd}
+            onChange={(event) => setShippingCostUsd(event.target.value)}
+            dir="ltr"
+            required
+          />
         </Field>
-        <Field label="الجمارك والتخليص بالدينار" htmlFor="receipt-customs">
-          <Input id="receipt-customs" name="customsCostLyd" type="number" min="0" step="1" defaultValue="0" dir="ltr" required />
+        <Field label="الجمارك والتخليص بالدولار" htmlFor="receipt-customs">
+          <Input
+            id="receipt-customs"
+            name="customsCostUsd"
+            type="number"
+            min="0"
+            max="1000000000000"
+            step="0.01"
+            value={customsCostUsd}
+            onChange={(event) => setCustomsCostUsd(event.target.value)}
+            dir="ltr"
+            required
+          />
         </Field>
         <Field label="ملاحظات" htmlFor="receipt-notes">
           <Input id="receipt-notes" name="notes" maxLength={1000} />
@@ -60,88 +129,164 @@ export function PurchaseReceiptForm({
       </div>
 
       <div className="rounded-xl border border-border">
-        <div className="flex items-center justify-between gap-3 border-b border-border p-3">
-          <h3 className="text-sm font-semibold">المنتجات والكميات</h3>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border p-3">
+          <div>
+            <h3 className="text-sm font-semibold">أصناف الشحنة</h3>
+            <p className="mt-1 text-xs text-muted">يمكنك اختيار منتج موجود أو إنشاء منتج جديد من بيانات الشحنة.</p>
+          </div>
           <Button
             type="button"
             variant="outline"
             size="sm"
-            disabled={!products.length || lines.length >= 100}
-            onClick={() => setLines((current) => [...current, {
-              productId: products[0] ? String(products[0].id) : "",
-              quantity: "1",
-              unitCostLyd: "",
-            }])}
+            disabled={lines.length >= 100}
+            onClick={() => setLines((current) => [...current, emptyLine(products.length ? "existing" : "new", categories[0] ? String(categories[0].id) : "")])}
           >
-            إضافة منتج
+            إضافة صنف
           </Button>
         </div>
         <div className="flex flex-col gap-3 p-3">
           {lines.map((line, index) => (
-            <div key={index} className="grid gap-3 rounded-lg bg-background p-3 sm:grid-cols-[minmax(0,2fr)_1fr_1fr_auto]">
-              <Field label="المنتج" htmlFor={`receipt-product-${index}`}>
-                <Select
-                  id={`receipt-product-${index}`}
-                  value={line.productId}
-                  onChange={(event) => updateLine(index, "productId", event.target.value)}
-                  required
+            <div key={index} className="flex flex-col gap-3 rounded-lg bg-background p-3">
+              <div className="grid gap-3 sm:grid-cols-[minmax(0,2fr)_1fr]">
+                <Field label="نوع الصنف" htmlFor={`receipt-mode-${index}`}>
+                  <Select
+                    id={`receipt-mode-${index}`}
+                    value={line.mode}
+                    onChange={(event) => setLineMode(index, event.target.value as ReceiptLine["mode"])}
+                  >
+                    <option value="existing" disabled={!products.length}>اختيار منتج موجود</option>
+                    <option value="new" disabled={!categories.length}>إنشاء منتج جديد للمتجر</option>
+                  </Select>
+                </Field>
+                {line.mode === "existing" ? (
+                  <Field label="المنتج" htmlFor={`receipt-product-${index}`}>
+                    <Select
+                      id={`receipt-product-${index}`}
+                      value={line.productId}
+                      onChange={(event) => updateLine(index, "productId", event.target.value)}
+                      required
+                    >
+                      <option value="">اختر المنتج</option>
+                      {products.map((product) => (
+                        <option key={product.id} value={product.id}>
+                          {product.name}{product.sku ? ` · ${product.sku}` : ""} · مخزون ${product.stock}
+                        </option>
+                      ))}
+                    </Select>
+                  </Field>
+                ) : (
+                  <Field label="اسم المنتج الجديد" htmlFor={`receipt-product-name-${index}`}>
+                    <Input
+                      id={`receipt-product-name-${index}`}
+                      value={line.name}
+                      onChange={(event) => updateLine(index, "name", event.target.value)}
+                      minLength={3}
+                      maxLength={200}
+                      required
+                    />
+                  </Field>
+                )}
+              </div>
+
+              {line.mode === "new" && (
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <Field label="فئة المنتج" htmlFor={`receipt-category-${index}`}>
+                    <Select
+                      id={`receipt-category-${index}`}
+                      value={line.categoryId}
+                      onChange={(event) => updateLine(index, "categoryId", event.target.value)}
+                      required
+                    >
+                      <option value="">اختر الفئة</option>
+                      {categories.map((category) => {
+                        const parent = categories.find((candidate) => candidate.id === category.parentId);
+                        return <option key={category.id} value={category.id}>{parent ? `${parent.name} / ` : ""}{category.name}</option>;
+                      })}
+                    </Select>
+                  </Field>
+                  <Field label="سعر البيع بالدولار" htmlFor={`receipt-product-price-${index}`}>
+                    <Input
+                      id={`receipt-product-price-${index}`}
+                      type="number"
+                      min="0.01"
+                      max="1000000"
+                      step="0.01"
+                      value={line.priceUsd}
+                      onChange={(event) => updateLine(index, "priceUsd", event.target.value)}
+                      dir="ltr"
+                      required
+                    />
+                  </Field>
+                  <Field label="رمز المنتج SKU اختياري" htmlFor={`receipt-product-sku-${index}`}>
+                    <Input
+                      id={`receipt-product-sku-${index}`}
+                      value={line.sku}
+                      onChange={(event) => updateLine(index, "sku", event.target.value)}
+                      maxLength={60}
+                      dir="ltr"
+                    />
+                  </Field>
+                </div>
+              )}
+
+              <div className="grid gap-3 sm:grid-cols-[1fr_1fr_auto]">
+                <Field label="الكمية" htmlFor={`receipt-quantity-${index}`}>
+                  <Input
+                    id={`receipt-quantity-${index}`}
+                    type="number"
+                    min="1"
+                    max="1000000"
+                    step="1"
+                    value={line.quantity}
+                    onChange={(event) => updateLine(index, "quantity", event.target.value)}
+                    required
+                    dir="ltr"
+                  />
+                </Field>
+                <Field label="تكلفة القطعة بالدولار" htmlFor={`receipt-cost-${index}`}>
+                  <Input
+                    id={`receipt-cost-${index}`}
+                    type="number"
+                    min="0"
+                    max="1000000"
+                    step="0.01"
+                    value={line.unitCostUsd}
+                    onChange={(event) => updateLine(index, "unitCostUsd", event.target.value)}
+                    required
+                    dir="ltr"
+                  />
+                </Field>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={lines.length === 1}
+                  aria-label={`حذف الصنف ${index + 1}`}
+                  onClick={() => setLines((current) => current.filter((_, i) => i !== index))}
+                  className="self-end"
                 >
-                  <option value="">اختر المنتج</option>
-                  {products.map((product) => (
-                    <option key={product.id} value={product.id}>
-                      {product.name}{product.sku ? ` · ${product.sku}` : ""} · مخزون ${product.stock}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-              <Field label="الكمية" htmlFor={`receipt-quantity-${index}`}>
-                <Input
-                  id={`receipt-quantity-${index}`}
-                  type="number"
-                  min="1"
-                  max="1000000"
-                  step="1"
-                  value={line.quantity}
-                  onChange={(event) => updateLine(index, "quantity", event.target.value)}
-                  required
-                  dir="ltr"
-                />
-              </Field>
-              <Field label="تكلفة القطعة بالدينار" htmlFor={`receipt-cost-${index}`}>
-                <Input
-                  id={`receipt-cost-${index}`}
-                  type="number"
-                  min="0"
-                  step="1"
-                  value={line.unitCostLyd}
-                  onChange={(event) => updateLine(index, "unitCostLyd", event.target.value)}
-                  required
-                  dir="ltr"
-                />
-              </Field>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                disabled={lines.length === 1}
-                aria-label={`حذف المنتج ${index + 1}`}
-                onClick={() => setLines((current) => current.filter((_, i) => i !== index))}
-                className="self-end"
-              >
-                حذف
-              </Button>
+                  حذف
+                </Button>
+              </div>
             </div>
           ))}
         </div>
       </div>
 
+      <div className="rounded-xl bg-surface-2 p-4 text-sm">
+        <p className="font-semibold">إجمالي الشحنة: <span className="num">{formatUsd(totalUsd)}</span></p>
+        <p className="mt-1 text-xs text-muted">
+          يعادل تقريباً {(totalUsd * rate).toLocaleString("ar-LY")} د.ل بسعر الصرف الحالي (1$ = {rate} د.ل). يحفظ النظام سعر الصرف عند الاستلام.
+        </p>
+      </div>
+
       <input type="hidden" name="itemsJson" value={itemsJson} />
       {state && <FormMessage tone={state.ok ? "success" : "danger"}>{state.message}</FormMessage>}
-      <Button type="submit" disabled={pending || !suppliers.length || !products.length} className="self-start">
-        {pending ? "جارِ تسجيل الشحنة…" : "تسجيل الشحنة وتحديث المخزون"}
+      <Button type="submit" disabled={pending || !suppliers.length || (!products.length && !categories.length)} className="self-start">
+        {pending ? "جارِ تسجيل الشحنة…" : "تسجيل الشحنة بالدولار وتحديث المخزون"}
       </Button>
       {!suppliers.length && <p className="text-sm text-warning">أضف مورداً أولاً لتسجيل الشحنات.</p>}
-      {!products.length && <p className="text-sm text-warning">أضف منتجات إلى المتجر أولاً.</p>}
+      {!categories.length && <p className="text-sm text-warning">لا توجد فئات نشطة؛ أضف فئة قبل إنشاء منتجات جديدة.</p>}
     </form>
   );
 }

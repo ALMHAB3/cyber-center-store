@@ -188,29 +188,40 @@ export async function receiveInventoryShipment(_: ActionResult | null, fd: FormD
     supplierId: fd.get("supplierId"),
     invoiceRef: str(fd, "invoiceRef"),
     receivedOn: str(fd, "receivedOn"),
-    shippingCostLyd: fd.get("shippingCostLyd") || 0,
-    customsCostLyd: fd.get("customsCostLyd") || 0,
+    shippingCostUsd: fd.get("shippingCostUsd") || 0,
+    customsCostUsd: fd.get("customsCostUsd") || 0,
     notes: str(fd, "notes"),
     items,
   });
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
   const d = parsed.data;
   const supabase = await createClient();
-  const { error } = await supabase.rpc("receive_inventory_shipment", {
+  const { error } = await supabase.rpc("receive_inventory_shipment_usd", {
     p_supplier_id: d.supplierId,
     p_invoice_ref: d.invoiceRef || "",
     p_received_on: d.receivedOn,
-    p_shipping_cost_lyd: d.shippingCostLyd,
-    p_customs_cost_lyd: d.customsCostLyd,
+    p_shipping_cost_usd: d.shippingCostUsd,
+    p_customs_cost_usd: d.customsCostUsd,
     p_notes: d.notes || "",
-    p_items: d.items,
+    p_items: d.items.map((item) => ({
+      product_id: item.productId,
+      new_product: item.newProduct ? {
+        name: item.newProduct.name,
+        category_id: item.newProduct.categoryId,
+        price_usd: item.newProduct.priceUsd,
+        sku: item.newProduct.sku || null,
+      } : null,
+      quantity: item.quantity,
+      unit_cost_usd: item.unitCostUsd,
+    })),
   });
   if (error) return dbError(error);
   revalidatePath("/admin/accounting/purchases");
   revalidatePath("/admin/accounting");
   revalidatePath("/admin/products");
   revalidatePath("/admin/reports");
-  return { ok: true, message: "تم استلام الشحنة وتحديث المخزون ومتوسط التكلفة" };
+  refreshStore();
+  return { ok: true, message: "تم تسجيل الشحنة بالدولار وتحديث المخزون؛ أُضيفت المنتجات الجديدة للمتجر" };
 }
 
 export async function recordSupplierPayment(_: ActionResult | null, fd: FormData): Promise<ActionResult> {
