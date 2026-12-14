@@ -8,8 +8,8 @@ insert into public.categories (name, slug, icon, sort_order) values
   ('شاشات', 'monitors', 'monitor', 2),
   ('قطع الكمبيوتر', 'pc-parts', 'cpu', 3),
   ('سماعات', 'audio', 'headphones', 4),
-  ('إكسسوارات', 'accessories', 'mouse', 5),
-  ('ماوس باد', 'mouse-pads', 'mouse', 6),
+  ('إكسسوارات', 'accessories', 'cable', 5),
+  ('ماوس باد', 'mouse-pads', 'mouse-pad', 6),
   ('ديكورات', 'decorations', 'box', 7);
 insert into public.categories (name, slug, icon, sort_order, parent_id) values
   ('معالجات', 'processors', 'cpu', 6, (select id from public.categories where slug = 'pc-parts')),
