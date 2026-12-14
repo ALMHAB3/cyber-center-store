@@ -10,6 +10,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { saveTreasuryExternalIncome } from "@/app/actions/admin";
+import { TreasuryCharts } from "@/components/admin/treasury/treasury-charts";
 import { EntityForm } from "@/components/admin/entity-form";
 import { SelectField, TextField } from "@/components/admin/fields";
 import { AdminPageHeader, Panel, StatCard, Table } from "@/components/admin/ui";
@@ -58,6 +59,12 @@ type ExternalIncome = {
   created_at: string;
 };
 
+type TreasuryPeriodReport = {
+  estimated_sales_collected: number;
+  supplier_payments: number;
+  expense_payments: number;
+};
+
 const usd = (value: number, rate: number) =>
   new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 })
     .format(rate > 0 ? value / rate : 0);
@@ -65,6 +72,42 @@ const originalUsd = (value: number) =>
   new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 }).format(value);
 const num = (value: unknown) => Number(value ?? 0);
 const todayInTripoli = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Tripoli" }).format(new Date());
+
+function lastSixMonthRanges(today: string) {
+  const [year, month] = today.split("-").map(Number);
+  return Array.from({ length: 6 }, (_, index) => {
+    const startDate = new Date(Date.UTC(year, month - 1 + index - 5, 1));
+    const nextMonth = new Date(Date.UTC(startDate.getUTCFullYear(), startDate.getUTCMonth() + 1, 1));
+    const endDate = new Date(nextMonth.getTime() - 86400000);
+    return {
+      from: startDate.toISOString().slice(0, 10),
+      to: index === 5 ? today : endDate.toISOString().slice(0, 10),
+      label: new Intl.DateTimeFormat("ar-LY", { month: "short", year: "2-digit", timeZone: "UTC" }).format(startDate),
+    };
+  });
+}
+
+async function loadExternalIncomeForChart(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  from: string,
+  to: string,
+) {
+  const rows: { amount_lyd: number; received_on: string; id: number }[] = [];
+  const pageSize = 1000;
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error } = await supabase
+      .from("accounting_external_income")
+      .select("id,amount_lyd,received_on")
+      .gte("received_on", from)
+      .lte("received_on", to)
+      .order("received_on", { ascending: true })
+      .order("id", { ascending: true })
+      .range(offset, offset + pageSize - 1);
+    if (error) return { rows, error };
+    rows.push(...(data ?? []));
+    if ((data ?? []).length < pageSize) return { rows, error: null };
+  }
+}
 
 function DualAmount({ value, rate, prominent = false }: { value: number; rate: number; prominent?: boolean }) {
   return (
@@ -113,9 +156,13 @@ function paymentLabel(method: string) {
 
 export default async function TreasuryPage() {
   const supabase = await createClient();
-  const [reportResponse, incomeResponse] = await Promise.all([
+  const today = todayInTripoli();
+  const ranges = lastSixMonthRanges(today);
+  const [reportResponse, incomeResponse, periodResponses, externalIncomeForChart] = await Promise.all([
     supabase.rpc("admin_treasury_report"),
     supabase.from("accounting_external_income").select("*").order("received_on", { ascending: false }).order("created_at", { ascending: false }).limit(40),
+    Promise.all(ranges.map((range) => supabase.rpc("admin_accounting_report", { p_from: range.from, p_to: range.to }))),
+    loadExternalIncomeForChart(supabase, ranges[0].from, today),
   ]);
   const rawReport = reportResponse.data as unknown;
   const report = (Array.isArray(rawReport) ? rawReport[0] : rawReport) as TreasuryReport | null;
@@ -123,6 +170,22 @@ export default async function TreasuryPage() {
   const income = (incomeResponse.data ?? []) as ExternalIncome[];
   const incomeError = incomeResponse.error;
   const rate = num(report?.current_rate);
+  const chartError = periodResponses.find((response) => response.error)?.error ?? externalIncomeForChart.error;
+  const externalIncomeByMonth = new Map<string, number>();
+  for (const row of externalIncomeForChart.rows) {
+    const month = row.received_on.slice(0, 7);
+    externalIncomeByMonth.set(month, (externalIncomeByMonth.get(month) ?? 0) + Number(row.amount_lyd));
+  }
+  const monthlyFlow = periodResponses.map((response, index) => {
+    const period = response.data as unknown as TreasuryPeriodReport | null;
+    const divisor = rate > 0 ? rate : 1;
+    return {
+      label: ranges[index].label,
+      salesUsd: num(period?.estimated_sales_collected) / divisor,
+      externalIncomeUsd: (externalIncomeByMonth.get(ranges[index].from.slice(0, 7)) ?? 0) / divisor,
+      paidOutUsd: (num(period?.supplier_payments) + num(period?.expense_payments)) / divisor,
+    };
+  });
 
   return (
     <div className="flex flex-col gap-6">
@@ -143,6 +206,12 @@ export default async function TreasuryPage() {
       {!reportError && !report && (
         <Panel title="تقرير الخزنة غير متاح">
           <p className="p-4 text-sm text-danger" role="alert">لم تُرجع قاعدة البيانات ملخصاً للخزنة. أعد تحميل الصفحة أو تحقق من إعدادات المحاسبة.</p>
+        </Panel>
+      )}
+
+      {report && chartError && (
+        <Panel title="تعذر تحميل الرسوم البيانية">
+          <p className="p-4 text-sm text-danger" role="alert">{chartError.message}</p>
         </Panel>
       )}
 
@@ -198,6 +267,15 @@ export default async function TreasuryPage() {
             <StatCard label="قيمة المخزون بالتكلفة" value={formatPrice(num(report.inventory_cost_lyd))} hint="التكلفة المسجلة للبضاعة المتاحة" />
             <StatCard label="قيمة المخزون بسعر البيع" value={formatPrice(num(report.inventory_retail_lyd))} hint="قيمة البيع الحالية للمخزون المتاح" />
           </div>
+
+          {!chartError && rate > 0 && (
+            <TreasuryCharts
+              months={monthlyFlow}
+              inventoryCostUsd={num(report.inventory_cost_lyd) / rate}
+              inventoryRetailUsd={num(report.inventory_retail_lyd) / rate}
+              currentRate={rate}
+            />
+          )}
 
           <div className="grid gap-4 xl:grid-cols-2">
             <Panel title="المبيعات والتحصيل">
