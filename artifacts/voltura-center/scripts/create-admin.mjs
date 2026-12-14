@@ -3,7 +3,8 @@
 // Uses SUPABASE_SERVICE_ROLE_KEY, so run it only on your own machine or server.
 import { createClient } from "@supabase/supabase-js";
 
-const [email, password] = process.argv.slice(2);
+const [email, passwordArg] = process.argv.slice(2);
+const password = process.env.SUPABASE_ADMIN_PASSWORD ?? passwordArg;
 if (!email) {
   console.error("Usage: node --env-file=.env.local scripts/create-admin.mjs <email> [password]");
   process.exit(1);
@@ -29,7 +30,7 @@ async function findUser(target) {
 let user = await findUser(email);
 if (!user) {
   if (!password || password.length < 8) {
-    console.error("No account with that email. Pass a password (8+ characters) to create one.");
+    console.error("No account with that email. Set SUPABASE_ADMIN_PASSWORD (8+ characters) to create one.");
     process.exit(1);
   }
   const { data, error } = await supabase.auth.admin.createUser({
