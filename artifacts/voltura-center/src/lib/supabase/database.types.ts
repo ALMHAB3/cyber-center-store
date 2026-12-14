@@ -62,6 +62,27 @@ export type Database = {
                   }
                   Relationships: []
                 },
+            "accounting_external_income": {
+                  Row: {
+                    "amount_lyd": number,"amount_original": number,"category": string,"created_at": string,"created_by": string | null,"currency": string,"description": string,"exchange_rate_lyd": number,"id": number,"payment_method": Database["public"]['Enums']["payment_method"],"received_on": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount_lyd": number,"amount_original": number,"category": string,"created_at"?: string,"created_by"?: string | null,"currency": string,"description": string,"exchange_rate_lyd": number,"id"?: never,"payment_method": Database["public"]['Enums']["payment_method"],"received_on": string
+                  }
+                  Update: {
+                    "amount_lyd"?: number,"amount_original"?: number,"category"?: string,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"description"?: string,"exchange_rate_lyd"?: number,"id"?: never,"payment_method"?: Database["public"]['Enums']["payment_method"],"received_on"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "accounting_external_income_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },
             "accounting_expense_templates": {
                   Row: {
                     "amount_lyd": number,"amount_original": number,"category": string,"created_at": string,"created_by": string | null,"currency": string,"day_of_month": number,"ends_on": string | null,"exchange_rate_lyd": number,"expense_type": Database["public"]['Enums']["accounting_expense_type"],"id": number,"is_active": boolean,"starts_on": string,"title": string,"updated_at": string
@@ -588,6 +609,9 @@ isOneToOne: false
           Functions: {
             "admin_accounting_report":
 { Args: { "p_from": string,"p_to": string }; Returns: Json
+                           },
+            "admin_treasury_report":
+{ Args: Record<PropertyKey, never>; Returns: Json
                            },
             "admin_report":
 { Args: { "p_from": string,"p_to": string }; Returns: Json

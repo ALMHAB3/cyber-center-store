@@ -13,6 +13,7 @@ import {
   inventoryReceiptSchema,
   recurringMonthSchema,
   supplierPaymentSchema,
+  treasuryExternalIncomeSchema,
   zakatAssessmentSchema,
   annualGoalsSchema,
   settingsSchema,
@@ -313,6 +314,37 @@ export async function generateAccountingExpenses(_: ActionResult | null, fd: For
   revalidatePath("/admin/accounting/expenses");
   revalidatePath("/admin/accounting");
   return { ok: true, message: `تم إنشاء ${data} مصروفاً للشهر المختار` };
+}
+
+export async function saveTreasuryExternalIncome(_: ActionResult | null, fd: FormData): Promise<ActionResult> {
+  const { user } = await requireAdmin();
+  const parsed = treasuryExternalIncomeSchema.safeParse({
+    category: str(fd, "category"),
+    description: str(fd, "description"),
+    amount: fd.get("amount"),
+    currency: str(fd, "currency"),
+    receivedOn: str(fd, "receivedOn"),
+    paymentMethod: str(fd, "paymentMethod"),
+  });
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
+  const d = parsed.data;
+  const supabase = await createClient();
+  const { error } = await supabase.from("accounting_external_income").insert({
+    category: d.category,
+    description: d.description,
+    amount_original: d.amount,
+    currency: d.currency,
+    amount_lyd: 1,
+    exchange_rate_lyd: 1,
+    received_on: d.receivedOn,
+    payment_method: d.paymentMethod,
+    created_by: user.id,
+  });
+  if (error) return dbError(error);
+  revalidatePath("/admin/treasury");
+  revalidatePath("/admin/accounting");
+  revalidatePath("/admin/reports");
+  return { ok: true, message: "تم تسجيل المدخول الخارجي" };
 }
 
 export async function recordAccountingExpensePayment(_: ActionResult | null, fd: FormData): Promise<ActionResult> {

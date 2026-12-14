@@ -1,0 +1,1 @@
+- [Treasury inventory valuation](treasury-inventory-valuation.md) — show cost and retail totals separately; count recorded cost in net assets.

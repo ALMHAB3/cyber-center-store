@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowDownToLine, ArrowUpFromLine, ReceiptText, Truck } from "lucide-react";
+import { ArrowDownToLine, ArrowUpFromLine, Coins, ReceiptText, Truck } from "lucide-react";
 import { saveAccountingOpeningBalances } from "@/app/actions/admin";
 import { MonthlyFinanceCharts } from "@/components/admin/accounting/monthly-finance-charts";
 import { EntityForm } from "@/components/admin/entity-form";
@@ -54,6 +54,7 @@ function lastSixMonthRanges(today: string) {
 const modules = [
   { href: "/admin/accounting/purchases", title: "الموردون والشحنات", description: "فواتير الشراء، تكلفة الوصول، المخزون، وأرصدة الموردين.", icon: Truck },
   { href: "/admin/accounting/expenses", title: "المصاريف والرواتب", description: "مصروفات التشغيل، رواتب الإدارة، وجدولة الدفعات الشهرية.", icon: ReceiptText },
+  { href: "/admin/treasury", title: "الخزنة", description: "النقد التقديري، المبيعات، المدخولات الخارجية، المخزون والالتزامات.", icon: Coins },
 ];
 
 export default async function AccountingPage() {

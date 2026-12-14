@@ -1,0 +1,311 @@
+import {
+  ArrowDownLeft,
+  ArrowUpRight,
+  Banknote,
+  BriefcaseBusiness,
+  CircleDollarSign,
+  Landmark,
+  Package,
+  Scale,
+  Wallet,
+} from "lucide-react";
+import { saveTreasuryExternalIncome } from "@/app/actions/admin";
+import { EntityForm } from "@/components/admin/entity-form";
+import { SelectField, TextField } from "@/components/admin/fields";
+import { AdminPageHeader, Panel, StatCard, Table } from "@/components/admin/ui";
+import { createClient } from "@/lib/supabase/server";
+import { formatDate, formatPrice } from "@/lib/format";
+
+export const metadata = { title: "الخزنة" };
+
+type TreasuryReport = {
+  current_rate: number;
+  opening_date: string;
+  has_opening_balance: boolean;
+  sales_lyd: number;
+  delivered_sales_lyd: number;
+  external_income_lyd: number;
+  salary_expenses_lyd: number;
+  operating_expenses_lyd: number;
+  salary_paid_lyd: number;
+  expense_paid_lyd: number;
+  supplier_paid_lyd: number;
+  supplier_due_lyd: number;
+  expense_due_lyd: number;
+  opening_cash_lyd: number;
+  opening_bank_lyd: number;
+  receivables_lyd: number;
+  opening_supplier_payables_lyd: number;
+  other_liabilities_lyd: number;
+  cash_balance_lyd: number;
+  inventory_cost_lyd: number;
+  inventory_retail_lyd: number;
+  total_assets_lyd: number;
+  total_liabilities_lyd: number;
+  net_assets_lyd: number;
+};
+
+type ExternalIncome = {
+  id: number;
+  category: string;
+  description: string;
+  amount_original: number;
+  currency: string;
+  amount_lyd: number;
+  exchange_rate_lyd: number;
+  received_on: string;
+  payment_method: string;
+  created_at: string;
+};
+
+const usd = (value: number, rate: number) =>
+  new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 })
+    .format(rate > 0 ? value / rate : 0);
+const originalUsd = (value: number) =>
+  new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 }).format(value);
+const num = (value: unknown) => Number(value ?? 0);
+const todayInTripoli = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Tripoli" }).format(new Date());
+
+function DualAmount({ value, rate, prominent = false }: { value: number; rate: number; prominent?: boolean }) {
+  return (
+    <div className="text-end">
+      <p className={`num ${prominent ? "text-2xl font-bold tracking-tight sm:text-3xl" : "font-semibold"}`}>{formatPrice(value)}</p>
+      <p className="num mt-1 text-xs text-muted" dir="ltr">{usd(value, rate)}</p>
+    </div>
+  );
+}
+
+function LedgerLine({
+  label, value, rate, icon: Icon, note, tone,
+}: {
+  label: string;
+  value: number;
+  rate: number;
+  icon?: typeof Wallet;
+  note?: string;
+  tone?: "positive" | "negative";
+}) {
+  return (
+    <div className="flex items-center justify-between gap-3 border-b border-border/70 py-3 last:border-b-0">
+      <div className="flex min-w-0 items-start gap-3">
+        {Icon && <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-surface-2 text-primary-strong"><Icon size={16} aria-hidden /></span>}
+        <div className="min-w-0">
+          <p className="text-sm font-medium">{label}</p>
+          {note && <p className="mt-0.5 text-xs leading-5 text-muted">{note}</p>}
+        </div>
+      </div>
+      <div className={tone === "positive" ? "text-success" : tone === "negative" ? "text-warning" : ""}>
+        <DualAmount value={value} rate={rate} />
+      </div>
+    </div>
+  );
+}
+
+function paymentLabel(method: string) {
+  const labels: Record<string, string> = {
+    cash: "نقداً",
+    bank_transfer: "تحويل مصرفي",
+    onepay: "ون باي",
+    lypay: "لي باي",
+  };
+  return labels[method] ?? method;
+}
+
+export default async function TreasuryPage() {
+  const supabase = await createClient();
+  const [reportResponse, incomeResponse] = await Promise.all([
+    supabase.rpc("admin_treasury_report"),
+    supabase.from("accounting_external_income").select("*").order("received_on", { ascending: false }).order("created_at", { ascending: false }).limit(40),
+  ]);
+  const rawReport = reportResponse.data as unknown;
+  const report = (Array.isArray(rawReport) ? rawReport[0] : rawReport) as TreasuryReport | null;
+  const reportError = reportResponse.error;
+  const income = (incomeResponse.data ?? []) as ExternalIncome[];
+  const incomeError = incomeResponse.error;
+  const rate = num(report?.current_rate);
+
+  return (
+    <div className="flex flex-col gap-6">
+      <AdminPageHeader
+        title="الخزنة"
+        description="صورة مالية عملية للنقد والمبيعات والمخزون والالتزامات المسجلة."
+      />
+
+      {reportError && (
+        <Panel title="تعذر تحميل تقرير الخزنة">
+          <div className="p-4">
+            <p className="text-sm text-danger" role="alert">{reportError.message}</p>
+            <p className="mt-2 text-xs text-muted">حدّث الصفحة بعد التحقق من اتصال قاعدة البيانات وصلاحيات التقرير.</p>
+          </div>
+        </Panel>
+      )}
+
+      {!reportError && !report && (
+        <Panel title="تقرير الخزنة غير متاح">
+          <p className="p-4 text-sm text-danger" role="alert">لم تُرجع قاعدة البيانات ملخصاً للخزنة. أعد تحميل الصفحة أو تحقق من إعدادات المحاسبة.</p>
+        </Panel>
+      )}
+
+      {!reportError && report && (
+        <>
+          <section className="overflow-hidden rounded-2xl border border-border bg-surface">
+            <div className="grid gap-0 lg:grid-cols-[1.15fr_0.85fr]">
+              <div className="relative overflow-hidden bg-primary px-5 py-6 text-primary-foreground sm:px-7 sm:py-8">
+                <div className="absolute -left-12 -top-16 size-56 rounded-full border border-current/10" aria-hidden />
+                <div className="absolute -left-1 top-7 size-28 rounded-full border border-current/10" aria-hidden />
+                <div className="relative flex items-center gap-3 text-sm font-medium text-primary-foreground/75">
+                  <span className="flex size-9 items-center justify-center rounded-xl bg-primary-foreground/10"><Wallet size={18} aria-hidden /></span>
+                  الرصيد التقديري للخزنة
+                </div>
+                <div className="relative mt-5">
+                  <p className="num text-3xl font-bold tracking-tight sm:text-4xl">{formatPrice(num(report.cash_balance_lyd))}</p>
+                  <p className="num mt-2 text-sm text-primary-foreground/70" dir="ltr">{usd(num(report.cash_balance_lyd), rate)}</p>
+                </div>
+                <p className="relative mt-5 max-w-xl text-xs leading-6 text-primary-foreground/75">
+                  تقدير التحصيل من الطلبات يعتمد على الطلبات المسلّمة كبديل للتحصيل الفعلي؛ راجع الرصيد ميدانياً قبل التسوية.
+                </p>
+              </div>
+              <div className="grid grid-cols-2 gap-px bg-border">
+                <div className="bg-surface p-4 sm:p-5">
+                  <div className="flex items-center gap-2 text-xs text-muted"><Landmark size={15} aria-hidden /> النقدية الافتتاحية</div>
+                  <DualAmount value={num(report.opening_cash_lyd)} rate={rate} />
+                </div>
+                <div className="bg-surface p-4 sm:p-5">
+                  <div className="flex items-center gap-2 text-xs text-muted"><BriefcaseBusiness size={15} aria-hidden /> الرصيد المصرفي</div>
+                  <DualAmount value={num(report.opening_bank_lyd)} rate={rate} />
+                </div>
+                <div className="bg-surface p-4 sm:p-5">
+                  <div className="flex items-center gap-2 text-xs text-muted"><Scale size={15} aria-hidden /> إجمالي الأصول</div>
+                  <DualAmount value={num(report.total_assets_lyd)} rate={rate} />
+                </div>
+                <div className="bg-surface p-4 sm:p-5">
+                  <div className="flex items-center gap-2 text-xs text-muted"><CircleDollarSign size={15} aria-hidden /> صافي الأصول</div>
+                  <DualAmount value={num(report.net_assets_lyd)} rate={rate} />
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {!report.has_opening_balance && (
+            <div className="rounded-xl border border-warning/40 bg-warning/10 px-4 py-3 text-sm leading-6 text-warning" role="status">
+              لا توجد أرصدة افتتاحية مسجلة. النقد الافتتاحي والبنك والذمم قد لا يعكسان أرصدة بدء العمل؛ سجّل الأرصدة الفعلية من صفحة المحاسبة.
+            </div>
+          )}
+
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <StatCard label="المبيعات المسجلة" value={formatPrice(num(report.sales_lyd))} hint={`المسلّم: ${formatPrice(num(report.delivered_sales_lyd))} · أساس تقدير التحصيل`} />
+            <StatCard label="مدخولات خارجية" value={formatPrice(num(report.external_income_lyd))} hint={usd(num(report.external_income_lyd), rate)} />
+            <StatCard label="قيمة المخزون بالتكلفة" value={formatPrice(num(report.inventory_cost_lyd))} hint="التكلفة المسجلة للبضاعة المتاحة" />
+            <StatCard label="قيمة المخزون بسعر البيع" value={formatPrice(num(report.inventory_retail_lyd))} hint="قيمة البيع الحالية للمخزون المتاح" />
+          </div>
+
+          <div className="grid gap-4 xl:grid-cols-2">
+            <Panel title="المبيعات والتحصيل">
+              <div className="px-4 py-1">
+                <LedgerLine label="إجمالي المبيعات" value={num(report.sales_lyd)} rate={rate} icon={ArrowUpRight} tone="positive" />
+                <LedgerLine label="طلبات مسلّمة" value={num(report.delivered_sales_lyd)} rate={rate} icon={ArrowDownLeft} note="تُستخدم كوكيل تقديري للتحصيل النقدي، وليست سجل قبض فعلياً." />
+              </div>
+              <p className="border-t border-border px-4 py-3 text-xs leading-5 text-muted">تقدير المبيعات المحصّلة مبني على قيمة الطلبات المسلّمة. قد يختلف عن النقد المقبوض فعلياً.</p>
+            </Panel>
+            <Panel title="المخزون والأصول">
+              <div className="px-4 py-1">
+                <LedgerLine label="المخزون بالتكلفة" value={num(report.inventory_cost_lyd)} rate={rate} icon={Package} note="قيمة التكلفة المسجلة" />
+                <LedgerLine label="المخزون بسعر البيع الحالي" value={num(report.inventory_retail_lyd)} rate={rate} icon={CircleDollarSign} note="قيمة البيع الحالية، وليست ربحاً محققاً" />
+                <LedgerLine label="الذمم المدينة" value={num(report.receivables_lyd)} rate={rate} />
+                <LedgerLine label="إجمالي الأصول" value={num(report.total_assets_lyd)} rate={rate} tone="positive" />
+              </div>
+            </Panel>
+          </div>
+
+          <div className="grid gap-4 xl:grid-cols-3">
+            <Panel title="الإيرادات الخارجية">
+              <div className="px-4 py-1">
+                <LedgerLine label="إجمالي المدخول الخارجي" value={num(report.external_income_lyd)} rate={rate} icon={ArrowDownLeft} tone="positive" />
+              </div>
+              <div className="border-t border-border p-4">
+                <h3 className="mb-3 text-sm font-semibold">تسجيل مدخول جديد</h3>
+                <EntityForm action={saveTreasuryExternalIncome} submitLabel="حفظ المدخول" resetOnSuccess>
+                  <TextField prefix="treasury-income" name="category" label="التصنيف" />
+                  <TextField prefix="treasury-income" name="description" label="البيان" />
+                  <TextField prefix="treasury-income" name="amount" label="المبلغ" type="number" step="0.01" ltr />
+                  <SelectField prefix="treasury-income" name="currency" label="العملة" defaultValue="LYD">
+                    <option value="LYD">دينار ليبي · LYD</option>
+                    <option value="USD">دولار أمريكي · USD</option>
+                  </SelectField>
+                  <TextField prefix="treasury-income" name="receivedOn" label="تاريخ الاستلام" type="date" defaultValue={todayInTripoli()} />
+                  <SelectField prefix="treasury-income" name="paymentMethod" label="طريقة الاستلام" defaultValue="cash">
+                    <option value="cash">نقداً</option>
+                    <option value="bank_transfer">تحويل مصرفي</option>
+                    <option value="onepay">ون باي</option>
+                    <option value="lypay">لي باي</option>
+                  </SelectField>
+                </EntityForm>
+              </div>
+            </Panel>
+
+            <Panel title="المصاريف والرواتب">
+              <div className="px-4 py-1">
+                <LedgerLine label="مصروفات الرواتب" value={num(report.salary_expenses_lyd)} rate={rate} icon={BriefcaseBusiness} />
+                <LedgerLine label="الرواتب المدفوعة" value={num(report.salary_paid_lyd)} rate={rate} />
+                <LedgerLine label="المصاريف التشغيلية" value={num(report.operating_expenses_lyd)} rate={rate} icon={ArrowUpRight} />
+                <LedgerLine label="المصاريف المدفوعة" value={num(report.expense_paid_lyd)} rate={rate} />
+              </div>
+            </Panel>
+
+            <Panel title="الديون والالتزامات">
+              <div className="px-4 py-1">
+                <LedgerLine label="مستحقات الموردين الافتتاحية" value={num(report.opening_supplier_payables_lyd)} rate={rate} icon={Landmark} tone="negative" />
+                <LedgerLine label="مستحقات الموردين الحالية" value={num(report.supplier_due_lyd)} rate={rate} tone="negative" />
+                <LedgerLine label="المدفوع للموردين" value={num(report.supplier_paid_lyd)} rate={rate} />
+                <LedgerLine label="مصروفات مستحقة" value={num(report.expense_due_lyd)} rate={rate} tone="negative" />
+                <LedgerLine label="التزامات أخرى" value={num(report.other_liabilities_lyd)} rate={rate} tone="negative" />
+                <LedgerLine label="إجمالي الالتزامات" value={num(report.total_liabilities_lyd)} rate={rate} tone="negative" />
+              </div>
+            </Panel>
+          </div>
+        </>
+      )}
+
+      <Panel title="سجل المدخولات الخارجية" actions={<span className="text-xs text-muted">أحدث ٤٠ قيداً</span>}>
+        {incomeError ? (
+          <p className="p-4 text-sm text-danger" role="alert">تعذر تحميل سجل المدخولات: {incomeError.message}</p>
+        ) : income.length ? (
+          <Table>
+            <thead>
+              <tr>
+                <th>البيان / التصنيف</th>
+                <th>تاريخ الاستلام</th>
+                <th>المبلغ الأصلي</th>
+                <th>المكافئ بالدينار</th>
+                <th>طريقة الاستلام</th>
+              </tr>
+            </thead>
+            <tbody>
+              {income.map((row) => (
+                <tr key={row.id}>
+                  <td><p className="font-semibold">{row.description}</p><p className="text-xs text-muted">{row.category}</p></td>
+                  <td className="whitespace-nowrap">{formatDate(row.received_on)}</td>
+                  <td className="num whitespace-nowrap">{row.currency === "USD" ? originalUsd(num(row.amount_original)) : formatPrice(num(row.amount_original))}</td>
+                  <td className="num whitespace-nowrap"><p className="font-semibold">{formatPrice(num(row.amount_lyd))}</p><p className="text-xs text-muted">سعر التحويل {num(row.exchange_rate_lyd)}</p></td>
+                  <td>{paymentLabel(row.payment_method)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </Table>
+        ) : (
+          <div className="px-5 py-8 text-center">
+            <div className="mx-auto flex size-11 items-center justify-center rounded-2xl bg-surface-2 text-muted"><Banknote size={20} aria-hidden /></div>
+            <p className="mt-3 text-sm font-semibold">لا توجد مدخولات خارجية مسجلة</p>
+            <p className="mt-1 text-xs text-muted">ستظهر القيود الجديدة هنا بعد حفظها.</p>
+          </div>
+        )}
+      </Panel>
+
+      <div className="rounded-xl border border-border bg-surface-2/60 px-4 py-3 text-xs leading-6 text-muted">
+        <p className="font-semibold text-foreground">ملاحظة تحويل العملات</p>
+        <p>تُعرض مكافئات الدولار في ملخص اليوم باستخدام سعر الصرف الحالي {rate > 0 ? `(${rate} د.ل لكل دولار)` : ""}؛ لذلك قد تتغير المكافئات التاريخية بالدولار مع تغيّر السعر. القيود الأصلية تحتفظ بعملة ومبلغ وسعر التحويل المسجل عند الإدخال.</p>
+        {report?.opening_date && <p className="mt-1">تاريخ الأرصدة الافتتاحية: {formatDate(report.opening_date)}{report.has_opening_balance ? "" : " · غير مسجلة"}</p>}
+      </div>
+    </div>
+  );
+}
