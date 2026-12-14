@@ -5,6 +5,15 @@ import { requireAdmin } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import {
   bannerSchema,
+  accountingExpenseSchema,
+  accountingExpenseTemplateSchema,
+  accountingOpeningBalancesSchema,
+  accountingSupplierSchema,
+  expensePaymentSchema,
+  inventoryReceiptSchema,
+  recurringMonthSchema,
+  supplierPaymentSchema,
+  zakatAssessmentSchema,
   annualGoalsSchema,
   settingsSchema,
   brandSchema,
@@ -138,6 +147,251 @@ export async function saveAnnualGoals(_: ActionResult | null, fd: FormData): Pro
 
   revalidatePath("/admin/reports");
   return { ok: true, message: `تم حفظ أهداف سنة ${parsed.data.year}` };
+}
+
+export async function saveAccountingSupplier(_: ActionResult | null, fd: FormData): Promise<ActionResult> {
+  await requireAdmin();
+  const parsed = accountingSupplierSchema.safeParse({
+    name: str(fd, "name"),
+    phone: str(fd, "phone"),
+    email: str(fd, "email"),
+    notes: str(fd, "notes"),
+  });
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
+  const d = parsed.data;
+  const supabase = await createClient();
+  const { error } = await supabase.from("accounting_suppliers").insert({
+    name: d.name,
+    phone: d.phone || null,
+    email: d.email || null,
+    notes: d.notes || null,
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+  });
+  if (error?.code === "23505") return { ok: false, message: "اسم المورد مسجل مسبقاً" };
+  if (error) return dbError(error);
+  revalidatePath("/admin/accounting/purchases");
+  revalidatePath("/admin/accounting");
+  return { ok: true, message: `تم حفظ المورد ${d.name}` };
+}
+
+export async function receiveInventoryShipment(_: ActionResult | null, fd: FormData): Promise<ActionResult> {
+  await requireAdmin();
+  let items: unknown;
+  try {
+    items = JSON.parse(String(fd.get("itemsJson") ?? ""));
+  } catch {
+    return { ok: false, message: "تحقق من قائمة المنتجات في الشحنة" };
+  }
+  const parsed = inventoryReceiptSchema.safeParse({
+    supplierId: fd.get("supplierId"),
+    invoiceRef: str(fd, "invoiceRef"),
+    receivedOn: str(fd, "receivedOn"),
+    shippingCostLyd: fd.get("shippingCostLyd") || 0,
+    customsCostLyd: fd.get("customsCostLyd") || 0,
+    notes: str(fd, "notes"),
+    items,
+  });
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
+  const d = parsed.data;
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("receive_inventory_shipment", {
+    p_supplier_id: d.supplierId,
+    p_invoice_ref: d.invoiceRef || "",
+    p_received_on: d.receivedOn,
+    p_shipping_cost_lyd: d.shippingCostLyd,
+    p_customs_cost_lyd: d.customsCostLyd,
+    p_notes: d.notes || "",
+    p_items: d.items,
+  });
+  if (error) return dbError(error);
+  revalidatePath("/admin/accounting/purchases");
+  revalidatePath("/admin/accounting");
+  revalidatePath("/admin/products");
+  revalidatePath("/admin/reports");
+  return { ok: true, message: "تم استلام الشحنة وتحديث المخزون ومتوسط التكلفة" };
+}
+
+export async function recordSupplierPayment(_: ActionResult | null, fd: FormData): Promise<ActionResult> {
+  await requireAdmin();
+  const parsed = supplierPaymentSchema.safeParse({
+    receiptId: str(fd, "receiptId"),
+    amountLyd: fd.get("amountLyd"),
+    paidOn: str(fd, "paidOn"),
+    paymentMethod: str(fd, "paymentMethod"),
+    notes: str(fd, "notes"),
+  });
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
+  const d = parsed.data;
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("record_supplier_payment", {
+    p_receipt_id: d.receiptId,
+    p_amount_lyd: d.amountLyd,
+    p_paid_on: d.paidOn,
+    p_payment_method: d.paymentMethod,
+    p_notes: d.notes || "",
+  });
+  if (error) return dbError(error);
+  revalidatePath("/admin/accounting/purchases");
+  revalidatePath("/admin/accounting");
+  revalidatePath("/admin/accounting/zakat");
+  return { ok: true, message: "تم تسجيل دفعة المورد" };
+}
+
+export async function saveAccountingExpense(_: ActionResult | null, fd: FormData): Promise<ActionResult> {
+  const { user } = await requireAdmin();
+  const parsed = accountingExpenseSchema.safeParse({
+    expenseType: str(fd, "expenseType"),
+    category: str(fd, "category"),
+    description: str(fd, "description"),
+    amountLyd: fd.get("amountLyd"),
+    incurredOn: str(fd, "incurredOn"),
+  });
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
+  const d = parsed.data;
+  const supabase = await createClient();
+  const { error } = await supabase.from("accounting_expenses").insert({
+    expense_type: d.expenseType,
+    category: d.category,
+    description: d.description,
+    amount_lyd: d.amountLyd,
+    incurred_on: d.incurredOn,
+    created_by: user.id,
+  });
+  if (error) return dbError(error);
+  revalidatePath("/admin/accounting/expenses");
+  revalidatePath("/admin/accounting");
+  revalidatePath("/admin/accounting/zakat");
+  return { ok: true, message: "تم تسجيل المصروف" };
+}
+
+export async function saveAccountingExpenseTemplate(_: ActionResult | null, fd: FormData): Promise<ActionResult> {
+  const { user } = await requireAdmin();
+  const parsed = accountingExpenseTemplateSchema.safeParse({
+    title: str(fd, "title"),
+    expenseType: str(fd, "expenseType"),
+    category: str(fd, "category"),
+    amountLyd: fd.get("amountLyd"),
+    dayOfMonth: fd.get("dayOfMonth"),
+    startsOn: str(fd, "startsOn"),
+    endsOn: str(fd, "endsOn"),
+  });
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
+  const d = parsed.data;
+  if (d.endsOn && d.endsOn < d.startsOn) return { ok: false, message: "تاريخ الانتهاء يسبق تاريخ البداية" };
+  const supabase = await createClient();
+  const { error } = await supabase.from("accounting_expense_templates").insert({
+    title: d.title,
+    expense_type: d.expenseType,
+    category: d.category,
+    amount_lyd: d.amountLyd,
+    day_of_month: d.dayOfMonth,
+    starts_on: d.startsOn,
+    ends_on: d.endsOn || null,
+    created_by: user.id,
+  });
+  if (error) return dbError(error);
+  revalidatePath("/admin/accounting/expenses");
+  return { ok: true, message: "تم حفظ المصروف الشهري المتكرر" };
+}
+
+export async function generateAccountingExpenses(_: ActionResult | null, fd: FormData): Promise<ActionResult> {
+  await requireAdmin();
+  const parsed = recurringMonthSchema.safeParse({ month: str(fd, "month") });
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("generate_recurring_accounting_expenses", { p_month: parsed.data.month });
+  if (error) return dbError(error);
+  revalidatePath("/admin/accounting/expenses");
+  revalidatePath("/admin/accounting");
+  return { ok: true, message: `تم إنشاء ${data} مصروفاً للشهر المختار` };
+}
+
+export async function recordAccountingExpensePayment(_: ActionResult | null, fd: FormData): Promise<ActionResult> {
+  await requireAdmin();
+  const parsed = expensePaymentSchema.safeParse({
+    expenseId: fd.get("expenseId"),
+    amountLyd: fd.get("amountLyd"),
+    paidOn: str(fd, "paidOn"),
+    paymentMethod: str(fd, "paymentMethod"),
+    notes: str(fd, "notes"),
+  });
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
+  const d = parsed.data;
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("record_accounting_expense_payment", {
+    p_expense_id: d.expenseId,
+    p_amount_lyd: d.amountLyd,
+    p_paid_on: d.paidOn,
+    p_payment_method: d.paymentMethod,
+    p_notes: d.notes || "",
+  });
+  if (error) return dbError(error);
+  revalidatePath("/admin/accounting/expenses");
+  revalidatePath("/admin/accounting");
+  revalidatePath("/admin/accounting/zakat");
+  return { ok: true, message: "تم تسجيل دفعة المصروف" };
+}
+
+export async function saveAccountingOpeningBalances(_: ActionResult | null, fd: FormData): Promise<ActionResult> {
+  const { user } = await requireAdmin();
+  const parsed = accountingOpeningBalancesSchema.safeParse({
+    asOfDate: str(fd, "asOfDate"),
+    cashLyd: fd.get("cashLyd"),
+    bankLyd: fd.get("bankLyd"),
+    receivablesLyd: fd.get("receivablesLyd"),
+    supplierPayablesLyd: fd.get("supplierPayablesLyd"),
+    otherLiabilitiesLyd: fd.get("otherLiabilitiesLyd"),
+  });
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
+  const d = parsed.data;
+  const supabase = await createClient();
+  const { error } = await supabase.from("accounting_opening_balances").upsert({
+    id: 1,
+    as_of_date: d.asOfDate,
+    cash_lyd: d.cashLyd,
+    bank_lyd: d.bankLyd,
+    receivables_lyd: d.receivablesLyd,
+    supplier_payables_lyd: d.supplierPayablesLyd,
+    other_liabilities_lyd: d.otherLiabilitiesLyd,
+    updated_by: user.id,
+    updated_at: new Date().toISOString(),
+  });
+  if (error) return dbError(error);
+  revalidatePath("/admin/accounting");
+  revalidatePath("/admin/accounting/zakat");
+  return { ok: true, message: "تم حفظ الأرصدة الافتتاحية" };
+}
+
+export async function saveZakatAssessment(_: ActionResult | null, fd: FormData): Promise<ActionResult> {
+  await requireAdmin();
+  const parsed = zakatAssessmentSchema.safeParse({
+    assessmentDate: str(fd, "assessmentDate"),
+    haulStartDate: str(fd, "haulStartDate"),
+    nisabLyd: fd.get("nisabLyd"),
+    cashLyd: fd.get("cashLyd"),
+    bankLyd: fd.get("bankLyd"),
+    receivablesLyd: fd.get("receivablesLyd"),
+    otherLiabilitiesLyd: fd.get("otherLiabilitiesLyd"),
+  });
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
+  const d = parsed.data;
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("calculate_zakat_estimate", {
+    p_assessment_date: d.assessmentDate,
+    p_haul_start_date: d.haulStartDate,
+    p_nisab_lyd: d.nisabLyd,
+    p_cash_lyd: d.cashLyd,
+    p_bank_lyd: d.bankLyd,
+    p_receivables_lyd: d.receivablesLyd,
+    p_other_liabilities_lyd: d.otherLiabilitiesLyd,
+  });
+  if (error) return dbError(error);
+  const result = data && typeof data === "object" && !Array.isArray(data) ? data as Record<string, unknown> : {};
+  const amount = Number(result.zakat_due_lyd ?? 0);
+  const formattedAmount = new Intl.NumberFormat("ar-LY", { maximumFractionDigits: 0 }).format(amount);
+  revalidatePath("/admin/accounting/zakat");
+  return { ok: true, message: `تم حفظ التقدير · الزكاة التقديرية ${formattedAmount} د.ل` };
 }
 
 // ───────────── Categories / brands / banners / coupons / cities (FormData forms) ─────────────

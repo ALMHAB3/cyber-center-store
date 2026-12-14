@@ -36,6 +36,84 @@ export type Database = {
                   }
                   Relationships: []
                 },
+            "accounting_audit_log": {
+                  Row: {
+                    "action": string,"actor_id": string | null,"created_at": string,"entity_id": string,"entity_type": string,"id": number,"new_data": Json | null,"old_data": Json | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "action": string,"actor_id"?: string | null,"created_at"?: string,"entity_id": string,"entity_type": string,"id"?: never,"new_data"?: Json | null,"old_data"?: Json | null
+                  }
+                  Update: {
+                    "action"?: string,"actor_id"?: string | null,"created_at"?: string,"entity_id"?: string,"entity_type"?: string,"id"?: never,"new_data"?: Json | null,"old_data"?: Json | null
+                  }
+                  Relationships: []
+                },
+            "accounting_expense_payments": {
+                  Row: {
+                    "amount_lyd": number,"created_at": string,"created_by": string | null,"expense_id": number,"id": number,"notes": string | null,"paid_on": string,"payment_method": Database["public"]['Enums']["payment_method"]
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount_lyd": number,"created_at"?: string,"created_by"?: string | null,"expense_id": number,"id"?: never,"notes"?: string | null,"paid_on": string,"payment_method": Database["public"]['Enums']["payment_method"]
+                  }
+                  Update: {
+                    "amount_lyd"?: number,"created_at"?: string,"created_by"?: string | null,"expense_id"?: number,"id"?: never,"notes"?: string | null,"paid_on"?: string,"payment_method"?: Database["public"]['Enums']["payment_method"]
+                  }
+                  Relationships: []
+                },
+            "accounting_expense_templates": {
+                  Row: {
+                    "amount_lyd": number,"category": string,"created_at": string,"created_by": string | null,"day_of_month": number,"ends_on": string | null,"expense_type": Database["public"]['Enums']["accounting_expense_type"],"id": number,"is_active": boolean,"starts_on": string,"title": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount_lyd": number,"category": string,"created_at"?: string,"created_by"?: string | null,"day_of_month"?: number,"ends_on"?: string | null,"expense_type"?: Database["public"]['Enums']["accounting_expense_type"],"id"?: never,"is_active"?: boolean,"starts_on": string,"title": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "amount_lyd"?: number,"category"?: string,"created_at"?: string,"created_by"?: string | null,"day_of_month"?: number,"ends_on"?: string | null,"expense_type"?: Database["public"]['Enums']["accounting_expense_type"],"id"?: never,"is_active"?: boolean,"starts_on"?: string,"title"?: string,"updated_at"?: string
+                  }
+                  Relationships: []
+                },
+            "accounting_expenses": {
+                  Row: {
+                    "amount_lyd": number,"category": string,"created_at": string,"created_by": string | null,"description": string,"expense_type": Database["public"]['Enums']["accounting_expense_type"],"id": number,"incurred_on": string,"period_month": string | null,"template_id": number | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount_lyd": number,"category": string,"created_at"?: string,"created_by"?: string | null,"description": string,"expense_type"?: Database["public"]['Enums']["accounting_expense_type"],"id"?: never,"incurred_on": string,"period_month"?: string | null,"template_id"?: number | null
+                  }
+                  Update: {
+                    "amount_lyd"?: number,"category"?: string,"created_at"?: string,"created_by"?: string | null,"description"?: string,"expense_type"?: Database["public"]['Enums']["accounting_expense_type"],"id"?: never,"incurred_on"?: string,"period_month"?: string | null,"template_id"?: number | null
+                  }
+                  Relationships: []
+                },
+            "accounting_opening_balances": {
+                  Row: {
+                    "as_of_date": string,"bank_lyd": number,"cash_lyd": number,"id": number,"other_liabilities_lyd": number,"receivables_lyd": number,"supplier_payables_lyd": number,"updated_at": string,"updated_by": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "as_of_date": string,"bank_lyd"?: number,"cash_lyd"?: number,"id"?: number,"other_liabilities_lyd"?: number,"receivables_lyd"?: number,"supplier_payables_lyd"?: number,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Update: {
+                    "as_of_date"?: string,"bank_lyd"?: number,"cash_lyd"?: number,"id"?: number,"other_liabilities_lyd"?: number,"receivables_lyd"?: number,"supplier_payables_lyd"?: number,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Relationships: []
+                },
+            "accounting_suppliers": {
+                  Row: {
+                    "created_at": string,"email": string | null,"id": number,"is_active": boolean,"name": string,"notes": string | null,"phone": string | null,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"email"?: string | null,"id"?: never,"is_active"?: boolean,"name": string,"notes"?: string | null,"phone"?: string | null,"updated_at"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"email"?: string | null,"id"?: never,"is_active"?: boolean,"name"?: string,"notes"?: string | null,"phone"?: string | null,"updated_at"?: string
+                  }
+                  Relationships: []
+                },
             "addresses": {
                   Row: {
                     "city_id": number,"created_at": string,"details": string,"id": number,"is_default": boolean,"label": string,"phone": string,"recipient_name": string,"user_id": string
@@ -184,6 +262,42 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"inventory_movements": {
+                  Row: {
+                    "created_at": string,"effective_on": string,"id": number,"product_id": number,"quantity_delta": number,"source_ref": string | null,"source_type": string,"unit_cost_lyd": number,"value_delta_lyd": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"effective_on"?: string,"id"?: never,"product_id": number,"quantity_delta": number,"source_ref"?: string | null,"source_type": string,"unit_cost_lyd"?: number,"value_delta_lyd": number
+                  }
+                  Update: {
+                    "created_at"?: string,"effective_on"?: string,"id"?: never,"product_id"?: number,"quantity_delta"?: number,"source_ref"?: string | null,"source_type"?: string,"unit_cost_lyd"?: number,"value_delta_lyd"?: number
+                  }
+                  Relationships: []
+                },"inventory_receipt_items": {
+                  Row: {
+                    "id": number,"landed_cost_lyd": number,"product_id": number,"product_name": string,"quantity": number,"receipt_id": string,"unit_cost_lyd": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "id"?: never,"landed_cost_lyd": number,"product_id": number,"product_name": string,"quantity": number,"receipt_id": string,"unit_cost_lyd": number
+                  }
+                  Update: {
+                    "id"?: never,"landed_cost_lyd"?: number,"product_id"?: number,"product_name"?: string,"quantity"?: number,"receipt_id"?: string,"unit_cost_lyd"?: number
+                  }
+                  Relationships: []
+                },"inventory_receipts": {
+                  Row: {
+                    "created_at": string,"created_by": string | null,"customs_cost_lyd": number,"goods_cost_lyd": number,"id": string,"invoice_ref": string | null,"notes": string | null,"received_on": string,"shipping_cost_lyd": number,"supplier_id": number,"total_cost_lyd": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by"?: string | null,"customs_cost_lyd"?: number,"goods_cost_lyd": number,"id"?: string,"invoice_ref"?: string | null,"notes"?: string | null,"received_on": string,"shipping_cost_lyd"?: number,"supplier_id": number,"total_cost_lyd": number
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string | null,"customs_cost_lyd"?: number,"goods_cost_lyd"?: number,"id"?: string,"invoice_ref"?: string | null,"notes"?: string | null,"received_on"?: string,"shipping_cost_lyd"?: number,"supplier_id"?: number,"total_cost_lyd"?: number
+                  }
+                  Relationships: []
                 },"order_costs": {
                   Row: {
                     "cost_total": number,"order_id": string
@@ -402,6 +516,18 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"supplier_payments": {
+                  Row: {
+                    "amount_lyd": number,"created_at": string,"created_by": string | null,"id": number,"notes": string | null,"paid_on": string,"payment_method": Database["public"]['Enums']["payment_method"],"receipt_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount_lyd": number,"created_at"?: string,"created_by"?: string | null,"id"?: never,"notes"?: string | null,"paid_on": string,"payment_method": Database["public"]['Enums']["payment_method"],"receipt_id": string
+                  }
+                  Update: {
+                    "amount_lyd"?: number,"created_at"?: string,"created_by"?: string | null,"id"?: never,"notes"?: string | null,"paid_on"?: string,"payment_method"?: Database["public"]['Enums']["payment_method"],"receipt_id"?: string
+                  }
+                  Relationships: []
                 },"tracking_failures": {
                   Row: {
                     "attempted_at": string,"id": number,"order_number": string
@@ -442,14 +568,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"zakat_assessments": {
+                  Row: {
+                    "assessment_date": string,"bank_lyd": number,"cash_lyd": number,"created_at": string,"created_by": string | null,"haul_complete": boolean,"haul_start_date": string,"id": number,"inventory_value_lyd": number,"net_zakatable_lyd": number,"nisab_lyd": number,"other_liabilities_lyd": number,"receivables_lyd": number,"supplier_payables_lyd": number,"unpaid_expenses_lyd": number,"zakat_due_lyd": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "assessment_date": string,"bank_lyd": number,"cash_lyd": number,"created_at"?: string,"created_by"?: string | null,"haul_complete": boolean,"haul_start_date": string,"id"?: never,"inventory_value_lyd": number,"net_zakatable_lyd": number,"nisab_lyd": number,"other_liabilities_lyd": number,"receivables_lyd": number,"supplier_payables_lyd": number,"unpaid_expenses_lyd": number,"zakat_due_lyd": number
+                  }
+                  Update: {
+                    "assessment_date"?: string,"bank_lyd"?: number,"cash_lyd"?: number,"created_at"?: string,"created_by"?: string | null,"haul_complete"?: boolean,"haul_start_date"?: string,"id"?: never,"inventory_value_lyd"?: number,"net_zakatable_lyd"?: number,"nisab_lyd"?: number,"other_liabilities_lyd"?: number,"receivables_lyd"?: number,"supplier_payables_lyd"?: number,"unpaid_expenses_lyd"?: number,"zakat_due_lyd"?: number
+                  }
+                  Relationships: []
                 }
           }
           Views: {
             [_ in never]: never
           }
           Functions: {
+            "admin_accounting_report":
+{ Args: { "p_from": string,"p_to": string }; Returns: Json
+                           },
             "admin_report":
 { Args: { "p_from": string,"p_to": string }; Returns: Json
+                           },
+"calculate_zakat_estimate":
+{ Args: { "p_assessment_date": string,"p_bank_lyd": number,"p_cash_lyd": number,"p_haul_start_date": string,"p_nisab_lyd": number,"p_other_liabilities_lyd": number,"p_receivables_lyd": number }; Returns: Json
                            },
 "ceil5":
 { Args: { "p_value": number }; Returns: number
@@ -459,6 +603,9 @@ isOneToOne: false
                            },
 "discounted_price":
 { Args: { "p_percent": number,"p_price": number }; Returns: number
+                           },
+"generate_recurring_accounting_expenses":
+{ Args: { "p_month": string }; Returns: number
                            },
 "get_my_order":
 { Args: { "p_order_number": string }; Returns: Json
@@ -480,6 +627,15 @@ isOneToOne: false
                            },
 "place_order":
 { Args: { "p_address": string,"p_city_id": number,"p_coupon_code"?: string,"p_customer_name": string,"p_items": Json,"p_notes"?: string,"p_payment_method": Database["public"]['Enums']["payment_method"],"p_phone": string }; Returns: Json
+                           },
+"receive_inventory_shipment":
+{ Args: { "p_customs_cost_lyd": number,"p_invoice_ref": string,"p_items": Json,"p_notes": string,"p_received_on": string,"p_shipping_cost_lyd": number,"p_supplier_id": number }; Returns: string
+                           },
+"record_accounting_expense_payment":
+{ Args: { "p_amount_lyd": number,"p_expense_id": number,"p_notes"?: string,"p_paid_on": string,"p_payment_method": Database["public"]['Enums']["payment_method"] }; Returns: number
+                           },
+"record_supplier_payment":
+{ Args: { "p_amount_lyd": number,"p_notes"?: string,"p_paid_on": string,"p_payment_method": Database["public"]['Enums']["payment_method"],"p_receipt_id": string }; Returns: number
                            },
 "search_products":
 { Args: { "p_limit"?: number,"p_query": string }; Returns: {
@@ -521,7 +677,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "coupon_type": "percent"|"fixed","order_status": "pending"|"confirmed"|"processing"|"shipped"|"delivered"|"cancelled","payment_method": "cash"|"bank_transfer"|"onepay"|"lypay","user_role": "customer"|"admin"
+            "accounting_expense_type": "operating"|"salary","coupon_type": "percent"|"fixed","order_status": "pending"|"confirmed"|"processing"|"shipped"|"delivered"|"cancelled","payment_method": "cash"|"bank_transfer"|"onepay"|"lypay","user_role": "customer"|"admin"
           }
           CompositeTypes: {
             [_ in never]: never

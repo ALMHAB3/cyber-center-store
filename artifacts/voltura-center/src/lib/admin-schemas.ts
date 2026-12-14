@@ -54,6 +54,91 @@ export const annualGoalsSchema = z.object({
   ordersTarget: z.coerce.number().int().min(0).max(1_000_000_000),
 });
 
+const accountingAmount = z.coerce.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
+const accountingDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "أدخل تاريخاً صحيحاً");
+const accountingPaymentMethod = z.enum(["cash", "bank_transfer", "onepay", "lypay"]);
+
+export const accountingSupplierSchema = z.object({
+  name: z.string().trim().min(2, "اكتب اسم المورد").max(160),
+  phone: z.string().trim().max(40).optional().or(z.literal("")),
+  email: z.string().trim().max(200).email("البريد الإلكتروني غير صحيح").optional().or(z.literal("")),
+  notes: z.string().trim().max(1000).optional().or(z.literal("")),
+});
+
+export const inventoryReceiptSchema = z.object({
+  supplierId: z.coerce.number().int().positive("اختر المورد"),
+  invoiceRef: z.string().trim().max(120).optional().or(z.literal("")),
+  receivedOn: accountingDate,
+  shippingCostLyd: accountingAmount,
+  customsCostLyd: accountingAmount,
+  notes: z.string().trim().max(1000).optional().or(z.literal("")),
+  items: z.array(z.object({
+    productId: z.number().int().positive(),
+    quantity: z.number().int().positive().max(1_000_000),
+    unitCostLyd: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
+  })).min(1, "أضف منتجاً واحداً على الأقل").max(100),
+}).refine((d) => new Set(d.items.map((item) => item.productId)).size === d.items.length, {
+  message: "لا تكرر المنتج في الشحنة نفسها",
+  path: ["items"],
+});
+
+export const supplierPaymentSchema = z.object({
+  receiptId: z.string().uuid(),
+  amountLyd: z.coerce.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+  paidOn: accountingDate,
+  paymentMethod: accountingPaymentMethod,
+  notes: z.string().trim().max(500).optional().or(z.literal("")),
+});
+
+export const accountingExpenseSchema = z.object({
+  expenseType: z.enum(["operating", "salary"]),
+  category: z.string().trim().min(2).max(80),
+  description: z.string().trim().min(2).max(240),
+  amountLyd: z.coerce.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+  incurredOn: accountingDate,
+});
+
+export const accountingExpenseTemplateSchema = z.object({
+  title: z.string().trim().min(2).max(160),
+  expenseType: z.enum(["operating", "salary"]),
+  category: z.string().trim().min(2).max(80),
+  amountLyd: z.coerce.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+  dayOfMonth: z.coerce.number().int().min(1).max(31),
+  startsOn: accountingDate,
+  endsOn: z.string().optional().or(z.literal("")),
+});
+
+export const expensePaymentSchema = z.object({
+  expenseId: z.coerce.number().int().positive(),
+  amountLyd: z.coerce.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+  paidOn: accountingDate,
+  paymentMethod: accountingPaymentMethod,
+  notes: z.string().trim().max(500).optional().or(z.literal("")),
+});
+
+export const recurringMonthSchema = z.object({
+  month: z.string().regex(/^\d{4}-\d{2}-01$/, "اختر الشهر"),
+});
+
+export const accountingOpeningBalancesSchema = z.object({
+  asOfDate: accountingDate,
+  cashLyd: accountingAmount,
+  bankLyd: accountingAmount,
+  receivablesLyd: accountingAmount,
+  supplierPayablesLyd: accountingAmount,
+  otherLiabilitiesLyd: accountingAmount,
+});
+
+export const zakatAssessmentSchema = z.object({
+  assessmentDate: accountingDate,
+  haulStartDate: accountingDate,
+  nisabLyd: z.coerce.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+  cashLyd: accountingAmount,
+  bankLyd: accountingAmount,
+  receivablesLyd: accountingAmount,
+  otherLiabilitiesLyd: accountingAmount,
+});
+
 export const categorySchema = z.object({
   name: z.string().trim().min(2, "اكتب اسم القسم").max(80),
   slug,
