@@ -2,10 +2,10 @@
 
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth";
-import { query, queryOne, withTransaction, type OrderStatus } from "@/lib/db";
-import { discountedPrice, normalizeSearch } from "@/lib/format";
+import { createClient } from "@/lib/supabase/server";
 import {
   bannerSchema,
+  settingsSchema,
   brandSchema,
   categorySchema,
   citySchema,
@@ -20,11 +20,10 @@ export type ActionResult = { ok: boolean; message: string; id?: number };
 const bool = (fd: FormData, key: string) => fd.get(key) === "on" || fd.get(key) === "true";
 const str = (fd: FormData, key: string) => (fd.get(key) as string | null) ?? undefined;
 
-function dbError(err: unknown): ActionResult {
-  const e = err as { code?: string; message?: string };
-  if (e?.code === "23505") return { ok: false, message: "القيمة مستخدمة مسبقاً (الرابط أو الكود أو SKU مكرر)" };
-  if (e?.code === "23503") return { ok: false, message: "لا يمكن الحذف: هذا العنصر مرتبط بطلبات أو منتجات" };
-  return { ok: false, message: e?.message ?? "حدث خطأ غير متوقع" };
+function dbError(error: { code?: string; message: string }): ActionResult {
+  if (error.code === "23505") return { ok: false, message: "القيمة مستخدمة مسبقاً (الرابط أو الكود أو SKU مكرر)" };
+  if (error.code === "23503") return { ok: false, message: "لا يمكن الحذف: هذا العنصر مرتبط بطلبات أو منتجات" };
+  return { ok: false, message: error.message };
 }
 
 function refreshStore() {
@@ -37,102 +36,79 @@ export async function saveProduct(id: number | null, values: ProductFormValues):
   const parsed = productSchema.safeParse(values);
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
   const d = parsed.data;
+  const supabase = await createClient();
 
-  const salePrice = discountedPrice(d.price, d.discountPercent);
-  const searchText = normalizeSearch(`${d.name} ${d.sku ?? ""}`);
-  const specs = Object.fromEntries(d.specs.filter((s) => s.key && s.value).map((s) => [s.key, s.value]));
-  const offerEndsAt = d.offerEndsAt ? new Date(d.offerEndsAt).toISOString() : null;
+  const row = {
+    name: d.name,
+    slug: d.slug,
+    sku: d.sku || null,
+    category_id: d.categoryId,
+    brand_id: d.brandId,
+    description: d.description || null,
+    // The dinar price is calculated by the database from price_usd and the exchange rate.
+    price_usd: d.priceUsd,
+    discount_percent: d.discountPercent,
+    stock: d.stock,
+    warranty_months: d.warrantyMonths,
+    offer_ends_at: d.offerEndsAt ? new Date(d.offerEndsAt).toISOString() : null,
+    is_featured: d.isFeatured,
+    is_active: d.isActive,
+    specs: Object.fromEntries(d.specs.filter((s) => s.key && s.value).map((s) => [s.key, s.value])),
+  };
 
-  try {
-    const productId = await withTransaction(async (client) => {
-      let pid = id;
-      if (id) {
-        await client.query(
-          `UPDATE public.products
-           SET name = $1, slug = $2, sku = $3, category_id = $4, brand_id = $5,
-               description = $6, price = $7, discount_percent = $8, sale_price = $9,
-               cost_price = $10, stock = $11, warranty_months = $12, offer_ends_at = $13,
-               is_featured = $14, is_active = $15, specs = $16::jsonb, search_text = $17,
-               updated_at = now()
-           WHERE id = $18`,
-          [
-            d.name,
-            d.slug,
-            d.sku || null,
-            d.categoryId,
-            d.brandId,
-            d.description || null,
-            d.price,
-            d.discountPercent,
-            salePrice,
-            d.costPrice,
-            d.stock,
-            d.warrantyMonths,
-            offerEndsAt,
-            d.isFeatured,
-            d.isActive,
-            JSON.stringify(specs),
-            searchText,
-            id,
-          ],
-        );
-      } else {
-        const res = await client.query<{ id: number }>(
-          `INSERT INTO public.products (
-             name, slug, sku, category_id, brand_id, description, price, discount_percent,
-             sale_price, cost_price, stock, warranty_months, offer_ends_at, is_featured,
-             is_active, specs, search_text
-           ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16::jsonb,$17)
-           RETURNING id`,
-          [
-            d.name,
-            d.slug,
-            d.sku || null,
-            d.categoryId,
-            d.brandId,
-            d.description || null,
-            d.price,
-            d.discountPercent,
-            salePrice,
-            d.costPrice,
-            d.stock,
-            d.warrantyMonths,
-            offerEndsAt,
-            d.isFeatured,
-            d.isActive,
-            JSON.stringify(specs),
-            searchText,
-          ],
-        );
-        pid = res.rows[0].id;
-      }
-
-      await client.query(`DELETE FROM public.product_images WHERE product_id = $1`, [pid!]);
-      for (let i = 0; i < d.images.length; i++) {
-        await client.query(
-          `INSERT INTO public.product_images (product_id, path, alt, sort_order) VALUES ($1, $2, $3, $4)`,
-          [pid!, d.images[i].path, d.name, i],
-        );
-      }
-      return pid!;
-    });
-
-    refreshStore();
-    return { ok: true, message: "تم حفظ المنتج", id: productId };
-  } catch (err) {
-    return dbError(err);
+  let productId = id;
+  if (id) {
+    const { error } = await supabase.from("products").update(row).eq("id", id);
+    if (error) return dbError(error);
+  } else {
+    const { data, error } = await supabase.from("products").insert(row).select("id").single();
+    if (error) return dbError(error);
+    productId = data.id;
   }
+
+  // Cost prices live in an admin-only table.
+  const { error: costError } =
+    d.costUsd === null
+      ? await supabase.from("product_costs").delete().eq("product_id", productId!)
+      : await supabase.from("product_costs").upsert({ product_id: productId!, cost_usd: d.costUsd, updated_at: new Date().toISOString() });
+  if (costError) return dbError(costError);
+
+  // Replace the image list with the submitted order.
+  await supabase.from("product_images").delete().eq("product_id", productId!);
+  if (d.images.length) {
+    const { error } = await supabase
+      .from("product_images")
+      .insert(d.images.map((img, i) => ({ product_id: productId!, path: img.path, alt: d.name, sort_order: i })));
+    if (error) return dbError(error);
+  }
+
+  refreshStore();
+  return { ok: true, message: "تم حفظ المنتج", id: productId! };
 }
 
 export async function deleteProduct(id: number): Promise<ActionResult> {
   await requireAdmin();
-  try {
-    await query(`DELETE FROM public.products WHERE id = $1`, [id]);
-    refreshStore();
-    return { ok: true, message: "تم حذف المنتج" };
-  } catch (err) {
-    return dbError(err);
-  }
+  const supabase = await createClient();
+  const { error } = await supabase.from("products").delete().eq("id", id);
+  if (error) return dbError(error);
+  refreshStore();
+  return { ok: true, message: "تم حذف المنتج" };
+}
+
+// ───────────── Store settings: exchange rate ─────────────
+export async function saveSettings(_: ActionResult | null, fd: FormData): Promise<ActionResult> {
+  await requireAdmin();
+  const parsed = settingsSchema.safeParse({ usdToLyd: fd.get("usdToLyd") });
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
+  const supabase = await createClient();
+  // Updating the rate reprices every product in the database (trigger).
+  const { error } = await supabase
+    .from("store_settings")
+    .update({ usd_to_lyd: parsed.data.usdToLyd, updated_at: new Date().toISOString() })
+    .eq("id", 1);
+  if (error) return dbError(error);
+  refreshStore();
+  return { ok: true, message: `تم حفظ سعر الصرف وتحديث أسعار كل المنتجات (1$ = ${parsed.data.usdToLyd} د.ل)` };
 }
 
 // ───────────── Categories / brands / banners / coupons / cities (FormData forms) ─────────────
@@ -150,53 +126,26 @@ export async function saveCategory(_: ActionResult | null, fd: FormData): Promis
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
   const d = parsed.data;
   const id = Number(fd.get("id")) || null;
-  try {
-    if (id) {
-      await query(
-        `UPDATE public.categories SET name=$1, slug=$2, icon=$3, parent_id=$4, sort_order=$5, description=$6, is_active=$7 WHERE id=$8`,
-        [d.name, d.slug, d.icon, d.parentId, d.sortOrder, d.description || null, d.isActive, id],
-      );
-    } else {
-      await query(
-        `INSERT INTO public.categories (name, slug, icon, parent_id, sort_order, description, is_active) VALUES ($1,$2,$3,$4,$5,$6,$7)`,
-        [d.name, d.slug, d.icon, d.parentId, d.sortOrder, d.description || null, d.isActive],
-      );
-    }
-    refreshStore();
-    return { ok: true, message: "تم حفظ القسم" };
-  } catch (err) {
-    return dbError(err);
-  }
+  const row = { name: d.name, slug: d.slug, icon: d.icon, parent_id: d.parentId, sort_order: d.sortOrder, description: d.description || null, is_active: d.isActive };
+  const supabase = await createClient();
+  const { error } = id ? await supabase.from("categories").update(row).eq("id", id) : await supabase.from("categories").insert(row);
+  if (error) return dbError(error);
+  refreshStore();
+  return { ok: true, message: "تم حفظ القسم" };
 }
 
 export async function saveBrand(_: ActionResult | null, fd: FormData): Promise<ActionResult> {
   await requireAdmin();
-  const parsed = brandSchema.safeParse({
-    name: str(fd, "name"),
-    slug: str(fd, "slug"),
-    sortOrder: str(fd, "sortOrder") || 0,
-    isActive: bool(fd, "isActive"),
-  });
+  const parsed = brandSchema.safeParse({ name: str(fd, "name"), slug: str(fd, "slug"), sortOrder: str(fd, "sortOrder") || 0, isActive: bool(fd, "isActive") });
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
   const d = parsed.data;
   const id = Number(fd.get("id")) || null;
-  try {
-    if (id) {
-      await query(
-        `UPDATE public.brands SET name=$1, slug=$2, sort_order=$3, is_active=$4 WHERE id=$5`,
-        [d.name, d.slug, d.sortOrder, d.isActive, id],
-      );
-    } else {
-      await query(
-        `INSERT INTO public.brands (name, slug, sort_order, is_active) VALUES ($1,$2,$3,$4)`,
-        [d.name, d.slug, d.sortOrder, d.isActive],
-      );
-    }
-    refreshStore();
-    return { ok: true, message: "تم حفظ الماركة" };
-  } catch (err) {
-    return dbError(err);
-  }
+  const row = { name: d.name, slug: d.slug, sort_order: d.sortOrder, is_active: d.isActive };
+  const supabase = await createClient();
+  const { error } = id ? await supabase.from("brands").update(row).eq("id", id) : await supabase.from("brands").insert(row);
+  if (error) return dbError(error);
+  refreshStore();
+  return { ok: true, message: "تم حفظ الماركة" };
 }
 
 export async function saveBanner(_: ActionResult | null, fd: FormData): Promise<ActionResult> {
@@ -213,23 +162,20 @@ export async function saveBanner(_: ActionResult | null, fd: FormData): Promise<
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
   const d = parsed.data;
   const id = Number(fd.get("id")) || null;
-  try {
-    if (id) {
-      await query(
-        `UPDATE public.banners SET title=$1, subtitle=$2, image_path=$3, link_url=$4, button_label=$5, sort_order=$6, is_active=$7 WHERE id=$8`,
-        [d.title, d.subtitle || null, d.imagePath, d.linkUrl || null, d.buttonLabel || null, d.sortOrder, d.isActive, id],
-      );
-    } else {
-      await query(
-        `INSERT INTO public.banners (title, subtitle, image_path, link_url, button_label, sort_order, is_active) VALUES ($1,$2,$3,$4,$5,$6,$7)`,
-        [d.title, d.subtitle || null, d.imagePath, d.linkUrl || null, d.buttonLabel || null, d.sortOrder, d.isActive],
-      );
-    }
-    refreshStore();
-    return { ok: true, message: "تم حفظ البانر" };
-  } catch (err) {
-    return dbError(err);
-  }
+  const row = {
+    title: d.title,
+    subtitle: d.subtitle || null,
+    image_path: d.imagePath,
+    link_url: d.linkUrl || null,
+    button_label: d.buttonLabel || null,
+    sort_order: d.sortOrder,
+    is_active: d.isActive,
+  };
+  const supabase = await createClient();
+  const { error } = id ? await supabase.from("banners").update(row).eq("id", id) : await supabase.from("banners").insert(row);
+  if (error) return dbError(error);
+  refreshStore();
+  return { ok: true, message: "تم حفظ البانر" };
 }
 
 export async function saveCoupon(_: ActionResult | null, fd: FormData): Promise<ActionResult> {
@@ -248,184 +194,81 @@ export async function saveCoupon(_: ActionResult | null, fd: FormData): Promise<
   const d = parsed.data;
   if (d.type === "percent" && d.value > 90) return { ok: false, message: "أقصى نسبة خصم 90%" };
   const id = Number(fd.get("id")) || null;
-  const expiresAt = d.expiresAt
-    ? new Date(/^\d{4}-\d{2}-\d{2}$/.test(d.expiresAt) ? `${d.expiresAt}T23:59:59+02:00` : d.expiresAt).toISOString()
-    : null;
-  try {
-    if (id) {
-      await query(
-        `UPDATE public.coupons SET code=$1, type=$2, value=$3, min_subtotal=$4, max_discount=$5, usage_limit=$6, expires_at=$7, is_active=$8 WHERE id=$9`,
-        [d.code, d.type, d.value, d.minSubtotal, d.maxDiscount, d.usageLimit, expiresAt, d.isActive, id],
-      );
-    } else {
-      await query(
-        `INSERT INTO public.coupons (code, type, value, min_subtotal, max_discount, usage_limit, expires_at, is_active) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
-        [d.code, d.type, d.value, d.minSubtotal, d.maxDiscount, d.usageLimit, expiresAt, d.isActive],
-      );
-    }
-    revalidatePath("/admin/coupons");
-    return { ok: true, message: "تم حفظ الكوبون" };
-  } catch (err) {
-    return dbError(err);
-  }
+  const row = {
+    code: d.code,
+    type: d.type,
+    value: d.value,
+    min_subtotal: d.minSubtotal,
+    max_discount: d.maxDiscount,
+    usage_limit: d.usageLimit,
+    // A plain date means "valid until the end of that day" in Libya (UTC+2).
+    expires_at: d.expiresAt ? new Date(/^\d{4}-\d{2}-\d{2}$/.test(d.expiresAt) ? `${d.expiresAt}T23:59:59+02:00` : d.expiresAt).toISOString() : null,
+    is_active: d.isActive,
+  };
+  const supabase = await createClient();
+  const { error } = id ? await supabase.from("coupons").update(row).eq("id", id) : await supabase.from("coupons").insert(row);
+  if (error) return dbError(error);
+  revalidatePath("/admin/coupons");
+  return { ok: true, message: "تم حفظ الكوبون" };
 }
 
 export async function saveCity(_: ActionResult | null, fd: FormData): Promise<ActionResult> {
   await requireAdmin();
   const parsed = citySchema.safeParse({
     name: str(fd, "name"),
-    deliveryFee: str(fd, "deliveryFee"),
-    deliveryDays: str(fd, "deliveryDays"),
+    region: str(fd, "region"),
     vanexCityId: str(fd, "vanexCityId"),
     isActive: bool(fd, "isActive"),
   });
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
   const d = parsed.data;
   const id = Number(fd.get("id")) || null;
-  try {
-    if (id) {
-      await query(
-        `UPDATE public.cities SET name=$1, delivery_fee=$2, delivery_days=$3, vanex_city_id=$4, is_active=$5 WHERE id=$6`,
-        [d.name, d.deliveryFee, d.deliveryDays || null, d.vanexCityId, d.isActive, id],
-      );
-    } else {
-      await query(
-        `INSERT INTO public.cities (name, delivery_fee, delivery_days, vanex_city_id, is_active) VALUES ($1,$2,$3,$4,$5)`,
-        [d.name, d.deliveryFee, d.deliveryDays || null, d.vanexCityId, d.isActive],
-      );
-    }
-    revalidatePath("/admin/cities");
-    revalidatePath("/shipping");
-    return { ok: true, message: "تم حفظ المدينة" };
-  } catch (err) {
-    return dbError(err);
-  }
+  const row = { name: d.name, region: d.region, vanex_city_id: d.vanexCityId, is_active: d.isActive };
+  const supabase = await createClient();
+  const { error } = id ? await supabase.from("cities").update(row).eq("id", id) : await supabase.from("cities").insert(row);
+  if (error) return dbError(error);
+  revalidatePath("/admin/cities");
+  revalidatePath("/shipping");
+  return { ok: true, message: "تم حفظ المدينة" };
 }
 
-const DELETABLE_TABLES: Record<string, string> = {
-  categories: "public.categories",
-  brands: "public.brands",
-  banners: "public.banners",
-  coupons: "public.coupons",
-  cities: "public.cities",
-};
+const deletable = ["categories", "brands", "banners", "coupons", "cities"] as const;
 
-export async function deleteRow(
-  table: "categories" | "brands" | "banners" | "coupons" | "cities",
-  id: number,
-): Promise<ActionResult> {
+export async function deleteRow(table: (typeof deletable)[number], id: number): Promise<ActionResult> {
   await requireAdmin();
-  const target = DELETABLE_TABLES[table];
-  if (!target) return { ok: false, message: "غير مسموح" };
-  try {
-    await query(`DELETE FROM ${target} WHERE id = $1`, [id]);
-    refreshStore();
-    return { ok: true, message: "تم الحذف" };
-  } catch (err) {
-    return dbError(err);
-  }
+  if (!deletable.includes(table)) return { ok: false, message: "غير مسموح" };
+  const supabase = await createClient();
+  const { error } = await supabase.from(table).delete().eq("id", id);
+  if (error) return dbError(error);
+  refreshStore();
+  return { ok: true, message: "تم الحذف" };
 }
 
 // ───────────── Orders ─────────────
-const statuses: OrderStatus[] = ["pending", "confirmed", "processing", "shipped", "delivered", "cancelled"];
+const statuses = ["pending", "confirmed", "processing", "shipped", "delivered", "cancelled"] as const;
 
 export async function updateOrder(_: ActionResult | null, fd: FormData): Promise<ActionResult> {
   await requireAdmin();
   const id = String(fd.get("id") ?? "");
-  const status = String(fd.get("status") ?? "") as OrderStatus;
+  const status = String(fd.get("status") ?? "") as (typeof statuses)[number];
   if (!statuses.includes(status)) return { ok: false, message: "حالة غير صحيحة" };
   const tracking = String(fd.get("vanexTracking") ?? "").trim() || null;
-
-  try {
-    await withTransaction(async (client) => {
-      const existingRes = await client.query<{ status: OrderStatus; coupon_id: number | null }>(
-        `SELECT status, coupon_id FROM public.orders WHERE id = $1 FOR UPDATE`,
-        [id],
-      );
-      const prev = existingRes.rows[0];
-      if (!prev) throw new Error("الطلب غير موجود");
-
-      await client.query(
-        `UPDATE public.orders SET status = $1, vanex_tracking = $2, updated_at = now() WHERE id = $3`,
-        [status, tracking, id],
-      );
-
-      // Return stock on cancellation, or deduct again if un-cancelled
-      if (status === "cancelled" && prev.status !== "cancelled") {
-        await client.query(
-          `UPDATE public.products p
-           SET stock = p.stock + oi.quantity,
-               sold_count = GREATEST(0, p.sold_count - oi.quantity),
-               updated_at = now()
-           FROM public.order_items oi
-           WHERE oi.order_id = $1 AND oi.product_id = p.id`,
-          [id],
-        );
-        if (prev.coupon_id) {
-          await client.query(
-            `UPDATE public.coupons SET used_count = GREATEST(0, used_count - 1) WHERE id = $1`,
-            [prev.coupon_id],
-          );
-        }
-      } else if (prev.status === "cancelled" && status !== "cancelled") {
-        await client.query(
-          `UPDATE public.products p
-           SET stock = p.stock - oi.quantity,
-               sold_count = p.sold_count + oi.quantity,
-               updated_at = now()
-           FROM public.order_items oi
-           WHERE oi.order_id = $1 AND oi.product_id = p.id`,
-          [id],
-        );
-      }
-    });
-
-    revalidatePath("/admin", "layout");
-    return { ok: true, message: "تم تحديث الطلب" };
-  } catch (err) {
-    return dbError(err);
-  }
+  const supabase = await createClient();
+  const { error } = await supabase.from("orders").update({ status, vanex_tracking: tracking }).eq("id", id);
+  if (error) return dbError(error);
+  revalidatePath("/admin", "layout");
+  return { ok: true, message: "تم تحديث الطلب" };
 }
 
 export async function sendToVanex(orderId: string): Promise<ActionResult> {
   await requireAdmin();
   if (!vanexConfigured()) return { ok: false, message: "أضف VANEX_API_URL و VANEX_API_KEY في الإعدادات أولاً" };
-
-  const order = await queryOne<{
-    id: string;
-    order_number: string;
-    customer_name: string;
-    phone: string;
-    city_name: string;
-    address: string;
-    total: number;
-    payment_method: string;
-    notes: string | null;
-    vanex_city_id: number | null;
-  }>(
-    `SELECT o.id, o.order_number, o.customer_name, o.phone, o.city_name, o.address, o.total, o.payment_method, o.notes, c.vanex_city_id
-     FROM public.orders o
-     LEFT JOIN public.cities c ON c.id = o.city_id
-     WHERE o.id = $1`,
-    [orderId],
-  );
+  const supabase = await createClient();
+  const { data: order } = await supabase.from("orders").select("*, order_items(*), city:cities(vanex_city_id)").eq("id", orderId).single();
   if (!order) return { ok: false, message: "الطلب غير موجود" };
-
-  const orderItems = await query<{ product_name: string; quantity: number }>(
-    `SELECT product_name, quantity FROM public.order_items WHERE order_id = $1`,
-    [orderId],
-  );
-
-  const result = await createVanexShipment({
-    ...order,
-    order_items: orderItems,
-    city: order.vanex_city_id ? { vanex_city_id: order.vanex_city_id } : null,
-  });
+  const result = await createVanexShipment(order);
   if (!result.ok) return { ok: false, message: result.message };
-  await query(`UPDATE public.orders SET vanex_tracking = $1, status = 'shipped', updated_at = now() WHERE id = $2`, [
-    result.tracking,
-    orderId,
-  ]);
+  await supabase.from("orders").update({ vanex_tracking: result.tracking, status: "shipped" }).eq("id", orderId);
   revalidatePath("/admin", "layout");
   return { ok: true, message: `تم إنشاء الشحنة: ${result.tracking}` };
 }

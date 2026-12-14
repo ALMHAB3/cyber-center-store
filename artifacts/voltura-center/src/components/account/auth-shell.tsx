@@ -10,9 +10,9 @@ export function AuthShell({ title, subtitle, children, footer }: { title: string
         <div>
           <p className="text-2xl font-bold leading-snug">كل ما تحتاجه من التقنية في مكان واحد</p>
           <ul className="mt-6 flex flex-col gap-3 text-sm text-ink-muted">
-            <li className="flex items-center gap-2.5"><Truck size={18} className="text-primary" aria-hidden /> بيانات التوصيل قيد التحديث</li>
+            <li className="flex items-center gap-2.5"><Truck size={18} className="text-primary" aria-hidden /> توصيل لكل المدن الليبية</li>
             <li className="flex items-center gap-2.5"><BadgeCheck size={18} className="text-primary" aria-hidden /> منتجات أصلية بضمان</li>
-            <li className="flex items-center gap-2.5"><Wallet size={18} className="text-primary" aria-hidden /> الدفع نقداً عند الاستلام</li>
+            <li className="flex items-center gap-2.5"><Wallet size={18} className="text-primary" aria-hidden /> كاش، حوالة، ون باي أو LyPay</li>
           </ul>
         </div>
       </div>

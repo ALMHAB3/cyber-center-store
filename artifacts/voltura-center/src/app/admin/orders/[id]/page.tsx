@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChevronRight } from "lucide-react";
-import { query, queryOne, type OrderStatus, type PaymentMethod } from "@/lib/db";
-import { paymentMethods } from "@/lib/site";
+import { createClient } from "@/lib/supabase/server";
+import { deliveryNote, paymentMethods } from "@/lib/site";
 import { formatDateTime, formatPrice } from "@/lib/format";
 import { whatsappLink } from "@/lib/whatsapp";
 import { vanexConfigured } from "@/lib/vanex";
@@ -16,41 +16,15 @@ export const metadata = { title: "تفاصيل الطلب" };
 
 export default async function AdminOrderPage({ params }: PageProps<"/admin/orders/[id]">) {
   const { id } = await params;
-  const order = await queryOne<{
-    id: string;
-    order_number: string;
-    user_id: string | null;
-    status: OrderStatus;
-    payment_method: PaymentMethod;
-    customer_name: string;
-    phone: string;
-    city_name: string;
-    address: string;
-    notes: string | null;
-    subtotal: number;
-    product_discount: number;
-    coupon_code: string | null;
-    coupon_discount: number;
-    delivery_fee: number;
-    total: number;
-    cost_total: number;
-    vanex_tracking: string | null;
-    created_at: string;
-  }>(`SELECT * FROM public.orders WHERE id = $1 LIMIT 1`, [id]);
+  const supabase = await createClient();
+  const [{ data: order }, { data: orderCost }] = await Promise.all([
+    supabase.from("orders").select("*, order_items(*, order_item_costs(unit_cost))").eq("id", id).maybeSingle(),
+    supabase.from("order_costs").select("cost_total").eq("order_id", id).maybeSingle(),
+  ]);
   if (!order) notFound();
-
-  const orderItems = await query<{
-    id: number;
-    product_name: string;
-    quantity: number;
-    unit_price: number;
-    unit_sale_price: number;
-    unit_cost: number;
-    line_total: number;
-  }>(`SELECT id, product_name, quantity, unit_price, unit_sale_price, unit_cost, line_total FROM public.order_items WHERE order_id = $1 ORDER BY id ASC`, [id]);
-
+  const costTotal = orderCost?.cost_total ?? 0;
   const customerPhone = order.phone.replace(/^0/, "218");
-  const profit = order.subtotal - order.product_discount - order.coupon_discount - order.cost_total;
+  const profit = order.subtotal - order.product_discount - order.coupon_discount - costTotal;
 
   return (
     <div>
@@ -77,13 +51,13 @@ export default async function AdminOrderPage({ params }: PageProps<"/admin/order
                 </tr>
               </thead>
               <tbody>
-                {orderItems.map((i) => (
+                {order.order_items.map((i) => (
                   <tr key={i.id}>
                     <td>{i.product_name}</td>
                     <td className="num">{i.quantity}</td>
                     <td className="num text-muted">{formatPrice(i.unit_price)}</td>
                     <td className="num">{formatPrice(i.unit_sale_price)}</td>
-                    <td className="num text-muted">{formatPrice(i.unit_cost)}</td>
+                    <td className="num text-muted">{formatPrice(i.order_item_costs?.unit_cost ?? 0)}</td>
                     <td className="num font-semibold">{formatPrice(i.line_total)}</td>
                   </tr>
                 ))}
@@ -93,7 +67,7 @@ export default async function AdminOrderPage({ params }: PageProps<"/admin/order
               <div className="flex justify-between"><dt className="text-muted">المجموع قبل الخصم</dt><dd>{formatPrice(order.subtotal)}</dd></div>
               <div className="flex justify-between"><dt className="text-muted">خصم المنتجات</dt><dd>- {formatPrice(order.product_discount)}</dd></div>
               <div className="flex justify-between"><dt className="text-muted">كوبون {order.coupon_code ?? ""}</dt><dd>- {formatPrice(order.coupon_discount)}</dd></div>
-              <div className="flex justify-between"><dt className="text-muted">التوصيل</dt><dd>{formatPrice(order.delivery_fee)}</dd></div>
+              <div className="flex justify-between"><dt className="text-muted">التوصيل</dt><dd>{order.delivery_fee > 0 ? formatPrice(order.delivery_fee) : deliveryNote}</dd></div>
               <div className="flex justify-between font-bold"><dt>الإجمالي المطلوب</dt><dd>{formatPrice(order.total)}</dd></div>
               <div className="flex justify-between font-bold text-success"><dt>ربح الطلب</dt><dd>{formatPrice(profit)}</dd></div>
             </dl>

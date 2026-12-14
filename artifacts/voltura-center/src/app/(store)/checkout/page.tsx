@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { getCities } from "@/lib/queries";
 import { getCurrentUser } from "@/lib/auth";
-import { query } from "@/lib/db";
+import { createClient } from "@/lib/supabase/server";
 import { CheckoutForm } from "@/components/cart/checkout-form";
 import { Breadcrumbs } from "@/components/ui/breadcrumbs";
 
@@ -9,7 +9,8 @@ export const metadata: Metadata = { title: "إتمام الطلب", robots: { in
 
 export default async function CheckoutPage() {
   const [cities, current] = await Promise.all([getCities(), getCurrentUser()]);
-  const addresses = current ? await loadAddresses(current.user.id) : [];
+  let addresses: Awaited<ReturnType<typeof loadAddresses>> = [];
+  if (current) addresses = await loadAddresses();
 
   return (
     <div className="mx-auto max-w-6xl px-4 pt-5 lg:px-6">
@@ -24,20 +25,11 @@ export default async function CheckoutPage() {
   );
 }
 
-async function loadAddresses(userId: string) {
-  return query<{
-    id: number;
-    label: string;
-    recipient_name: string;
-    phone: string;
-    city_id: number;
-    details: string;
-    is_default: boolean;
-  }>(
-    `SELECT id, label, recipient_name, phone, city_id, details, is_default
-     FROM public.addresses
-     WHERE user_id = $1
-     ORDER BY is_default DESC, id DESC`,
-    [userId],
-  );
+async function loadAddresses() {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("addresses")
+    .select("id, label, recipient_name, phone, city_id, details, is_default")
+    .order("is_default", { ascending: false });
+  return data ?? [];
 }

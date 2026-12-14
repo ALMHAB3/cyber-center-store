@@ -1,7 +1,7 @@
 kind = "web"
 previewPath = "/"
 title = "Voltura Center"
-description = "Voltura Center (فولتورا سنتر) Arabic RTL electronics e-commerce storefront, checkout, customer accounts, and admin dashboard powered by Next.js and Replit PostgreSQL."
+description = "Voltura Center (فولتورا سنتر) Arabic RTL electronics e-commerce storefront, checkout, customer accounts, and admin dashboard powered by Supabase."
 version = "1.0.0"
 id = "artifacts/voltura-center"
 router = "path"

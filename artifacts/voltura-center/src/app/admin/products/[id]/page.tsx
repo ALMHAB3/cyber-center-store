@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ExternalLink } from "lucide-react";
-import { query, queryOne } from "@/lib/db";
+import { createClient } from "@/lib/supabase/server";
 import { getAdminOptions } from "@/lib/admin-data";
+import { getUsdRate } from "@/lib/currency-server";
 import { AdminPageHeader } from "@/components/admin/ui";
 import { ProductForm } from "@/components/admin/product-form";
 import { DeleteButton } from "@/components/admin/delete-button";
@@ -10,7 +11,7 @@ import { deleteProduct } from "@/app/actions/admin";
 
 export const metadata = { title: "تعديل منتج" };
 
-function toLocalInput(iso: string | Date | null) {
+function toLocalInput(iso: string | null) {
   if (!iso) return "";
   const d = new Date(iso);
   const local = new Date(d.getTime() - d.getTimezoneOffset() * 60000);
@@ -20,30 +21,12 @@ function toLocalInput(iso: string | Date | null) {
 export default async function EditProductPage({ params }: PageProps<"/admin/products/[id]">) {
   const id = Number((await params).id);
   if (!Number.isInteger(id)) notFound();
-  const [p, images, options] = await Promise.all([
-    queryOne<{
-      id: number;
-      name: string;
-      slug: string;
-      sku: string | null;
-      category_id: number | null;
-      brand_id: number | null;
-      description: string | null;
-      price: number;
-      discount_percent: number;
-      cost_price: number | null;
-      stock: number;
-      warranty_months: number;
-      offer_ends_at: string | Date | null;
-      is_featured: boolean;
-      is_active: boolean;
-      specs: Record<string, string>;
-    }>(`SELECT * FROM public.products WHERE id = $1 LIMIT 1`, [id]),
-    query<{ path: string; sort_order: number }>(
-      `SELECT path, sort_order FROM public.product_images WHERE product_id = $1 ORDER BY sort_order ASC, id ASC`,
-      [id],
-    ),
+  const supabase = await createClient();
+  const [{ data: p }, { data: cost }, options, rate] = await Promise.all([
+    supabase.from("products").select("*, product_images(path, sort_order)").eq("id", id).maybeSingle(),
+    supabase.from("product_costs").select("cost_usd").eq("product_id", id).maybeSingle(),
     getAdminOptions(),
+    getUsdRate(),
   ]);
   if (!p) notFound();
 
@@ -62,6 +45,7 @@ export default async function EditProductPage({ params }: PageProps<"/admin/prod
       />
       <ProductForm
         id={p.id}
+        rate={rate}
         categories={options.categories}
         brands={options.brands}
         defaults={{
@@ -71,16 +55,16 @@ export default async function EditProductPage({ params }: PageProps<"/admin/prod
           categoryId: p.category_id ?? ("" as unknown as number),
           brandId: p.brand_id ?? ("" as unknown as number),
           description: p.description ?? "",
-          price: p.price,
+          priceUsd: Number(p.price_usd),
           discountPercent: p.discount_percent,
-          costPrice: p.cost_price ?? ("" as unknown as number),
+          costUsd: cost ? Number(cost.cost_usd) : ("" as unknown as number),
           stock: p.stock,
           warrantyMonths: p.warranty_months,
           offerEndsAt: toLocalInput(p.offer_ends_at),
           isFeatured: p.is_featured,
           isActive: p.is_active,
           specs: Object.entries((p.specs ?? {}) as Record<string, string>).map(([key, value]) => ({ key, value: String(value) })),
-          images: images.map((i) => ({ path: i.path })),
+          images: [...p.product_images].sort((a, b) => a.sort_order - b.sort_order).map((i) => ({ path: i.path })),
         }}
       />
     </div>

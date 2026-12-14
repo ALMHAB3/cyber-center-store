@@ -1,4 +1,4 @@
-import { query } from "@/lib/db";
+import { createClient } from "@/lib/supabase/server";
 import { AdminPageHeader, Panel } from "@/components/admin/ui";
 import { EntityForm } from "@/components/admin/entity-form";
 import { CheckField, EditDetails, TextField } from "@/components/admin/fields";
@@ -23,7 +23,8 @@ function BrandFields({ b }: { b?: Brand }) {
 }
 
 export default async function BrandsPage() {
-  const data = await query<Brand>(`SELECT * FROM public.brands ORDER BY sort_order ASC, id ASC`);
+  const supabase = await createClient();
+  const { data } = await supabase.from("brands").select("*").order("sort_order");
   return (
     <div className="flex flex-col gap-6">
       <AdminPageHeader title="الماركات" />

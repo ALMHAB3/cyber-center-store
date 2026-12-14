@@ -2,30 +2,29 @@
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { query, queryOne, withTransaction } from "@/lib/db";
-import { clearSession, createSession, getCurrentUser, hashPassword, verifyPassword } from "@/lib/auth";
+import { createClient } from "@/lib/supabase/server";
 import { emailSchema, loginSchema, newPasswordSchema, registerSchema } from "@/lib/validation";
+import { site } from "@/lib/site";
+import { safeRedirect } from "@/lib/redirect";
 
 type Result = { ok: boolean; message?: string };
 
-function safeNext(next: unknown) {
-  return typeof next === "string" && next.startsWith("/") && !next.startsWith("//") ? next : "/account";
-}
+const safeNext = (next: unknown) => safeRedirect(next, "/account");
+
+// Links in emails always use the configured site address, never the request's Host header.
+const origin = () => site.url;
 
 export async function signIn(input: unknown, next?: string): Promise<Result> {
   const parsed = loginSchema.safeParse(input);
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
-
-  const email = parsed.data.email.trim().toLowerCase();
-  const user = await queryOne<{ id: string; password_hash: string }>(
-    `SELECT id, password_hash FROM public.users WHERE lower(email) = $1 LIMIT 1`,
-    [email],
-  );
-  if (!user || !verifyPassword(parsed.data.password, user.password_hash)) {
-    return { ok: false, message: "البريد أو كلمة المرور غير صحيحة" };
+  const supabase = await createClient();
+  const { error } = await supabase.auth.signInWithPassword(parsed.data);
+  if (error) {
+    return {
+      ok: false,
+      message: error.code === "email_not_confirmed" ? "أكّد بريدك الإلكتروني أولاً من الرسالة التي أرسلناها" : "البريد أو كلمة المرور غير صحيحة",
+    };
   }
-
-  await createSession(user.id);
   revalidatePath("/", "layout");
   redirect(safeNext(next));
 }
@@ -33,32 +32,20 @@ export async function signIn(input: unknown, next?: string): Promise<Result> {
 export async function signUp(input: unknown, next?: string): Promise<Result> {
   const parsed = registerSchema.safeParse(input);
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
-  const { password, fullName, phone } = parsed.data;
-  const email = parsed.data.email.trim().toLowerCase();
-
-  const existing = await queryOne<{ id: string }>(
-    `SELECT id FROM public.users WHERE lower(email) = $1 LIMIT 1`,
-    [email],
-  );
-  if (existing) {
-    return { ok: false, message: "هذا البريد مسجّل مسبقاً، سجّل دخولك" };
-  }
-
-  const passwordHash = hashPassword(password);
-  const userId = await withTransaction(async (client) => {
-    const userRes = await client.query<{ id: string }>(
-      `INSERT INTO public.users (email, password_hash) VALUES ($1, $2) RETURNING id`,
-      [email, passwordHash],
-    );
-    const id = userRes.rows[0].id;
-    await client.query(
-      `INSERT INTO public.profiles (id, full_name, phone, role) VALUES ($1, $2, $3, 'customer')`,
-      [id, fullName, phone],
-    );
-    return id;
+  const { email, password, fullName, phone } = parsed.data;
+  const supabase = await createClient();
+  const { data, error } = await supabase.auth.signUp({
+    email,
+    password,
+    options: {
+      data: { full_name: fullName, phone },
+      emailRedirectTo: `${origin()}/auth/callback?next=${encodeURIComponent(safeNext(next))}`,
+    },
   });
-
-  await createSession(userId);
+  if (error) {
+    return { ok: false, message: error.code === "user_already_exists" ? "هذا البريد مسجّل مسبقاً، سجّل دخولك" : "تعذّر إنشاء الحساب، حاول مرة أخرى" };
+  }
+  if (!data.session) return { ok: true, message: "أرسلنا رسالة تأكيد إلى بريدك. افتحها لتفعيل الحساب." };
   revalidatePath("/", "layout");
   redirect(safeNext(next));
 }
@@ -66,23 +53,26 @@ export async function signUp(input: unknown, next?: string): Promise<Result> {
 export async function sendPasswordReset(input: unknown): Promise<Result> {
   const parsed = emailSchema.safeParse(input);
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
+  const supabase = await createClient();
+  await supabase.auth.resetPasswordForEmail(parsed.data.email, {
+    redirectTo: `${origin()}/auth/callback?next=/account/reset-password`,
+  });
   // Same answer whether or not the email exists.
-  return { ok: true, message: "إذا كان البريد مسجّلاً لدينا يرجى التواصل مع الدعم أو تسجيل الدخول لتغيير كلمة المرور." };
+  return { ok: true, message: "إذا كان البريد مسجّلاً لدينا فستصلك رسالة فيها رابط لتعيين كلمة مرور جديدة." };
 }
 
 export async function updatePassword(input: unknown): Promise<Result> {
   const parsed = newPasswordSchema.safeParse(input);
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
-  const current = await getCurrentUser();
-  if (!current) return { ok: false, message: "سجّل دخولك أولاً لتغيير كلمة المرور." };
-
-  const passwordHash = hashPassword(parsed.data.password);
-  await query(`UPDATE public.users SET password_hash = $1 WHERE id = $2`, [passwordHash, current.user.id]);
+  const supabase = await createClient();
+  const { error } = await supabase.auth.updateUser({ password: parsed.data.password });
+  if (error) return { ok: false, message: "انتهت صلاحية الرابط. اطلب رابطاً جديداً." };
   redirect("/account?password=updated");
 }
 
 export async function signOut() {
-  await clearSession();
+  const supabase = await createClient();
+  await supabase.auth.signOut();
   revalidatePath("/", "layout");
   redirect("/");
 }

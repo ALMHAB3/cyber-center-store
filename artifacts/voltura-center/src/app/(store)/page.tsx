@@ -1,20 +1,18 @@
 import { Flame } from "lucide-react";
-import { getBanners, getBrands, getCategories, getCatalogPreview, getNextOfferEnd, getProductCards } from "@/lib/queries";
+import { getBanners, getBrands, getCategories, getNextOfferEnd, getProductCards } from "@/lib/queries";
 import { getWishlistIds } from "@/app/actions/wishlist";
 import { HeroSlider } from "@/components/home/hero-slider";
 import { CategoryGrid } from "@/components/home/category-grid";
 import { Features } from "@/components/home/features";
 import { BrandStrip } from "@/components/home/brand-strip";
-import { PausedCatalog } from "@/components/home/paused-catalog";
 import { ProductGrid } from "@/components/store/product-card";
 import { SectionHeader } from "@/components/ui/section-header";
 import { Countdown } from "@/components/ui/countdown";
-import { LinkButton } from "@/components/ui/button";
-import { whatsappLink } from "@/lib/whatsapp";
 import { site } from "@/lib/site";
+import { jsonLd } from "@/lib/json-ld";
 
 export default async function HomePage() {
-  const [banners, categories, brands, featured, latest, offers, offerEnd, previewProducts, wished] = await Promise.all([
+  const [banners, categories, brands, featured, latest, offers, offerEnd, wished] = await Promise.all([
     getBanners(),
     getCategories(),
     getBrands(),
@@ -22,7 +20,6 @@ export default async function HomePage() {
     getProductCards("latest", 8),
     getProductCards("offers", 4),
     getNextOfferEnd(),
-    site.storefrontPaused ? getCatalogPreview(24) : Promise.resolve([]),
     getWishlistIds(),
   ]);
 
@@ -38,28 +35,9 @@ export default async function HomePage() {
     sameAs: [site.social.instagram, site.social.facebook],
   };
 
-  if (!featured.length && !latest.length && !offers.length) {
-    return (
-      <div className="mx-auto flex w-full max-w-7xl flex-col items-center gap-10 px-4 py-12 lg:px-6">
-        <div className="flex max-w-3xl flex-col items-center gap-5 text-center">
-          <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(storeJsonLd) }} />
-          <p className="text-sm font-semibold text-primary-strong">{site.nameAr}</p>
-          <h1 className="text-3xl font-bold sm:text-4xl">نعيد تجهيز المتجر</h1>
-          <p className="max-w-xl leading-7 text-muted">
-            نراجع بيانات المدن ورسوم التوصيل قبل استقبال الطلبات. يمكنك تصفح المنتجات المتوفرة أدناه.
-          </p>
-          <LinkButton href={whatsappLink("مرحباً، أود الاستفسار عن المتجر")} variant="whatsapp" size="lg">
-            تواصل عبر واتساب
-          </LinkButton>
-        </div>
-        <PausedCatalog products={previewProducts} />
-      </div>
-    );
-  }
-
   return (
     <div className="mx-auto flex max-w-7xl flex-col gap-12 px-4 pt-4 sm:gap-14 sm:pt-6 lg:px-6">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(storeJsonLd) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(storeJsonLd) }} />
       <h1 className="sr-only">{site.nameAr}: {site.tagline}</h1>
 
       <HeroSlider banners={banners} />
@@ -87,22 +65,35 @@ export default async function HomePage() {
         </section>
       )}
 
-      <section>
-        <SectionHeader eyebrow="مختارة لك" title="منتجات مميزة" href="/products?sort=popular" />
-        <ProductGrid products={featured} wishedIds={wished} />
-      </section>
+      {featured.length > 0 && (
+        <section>
+          <SectionHeader eyebrow="مختارة لك" title="منتجات مميزة" href="/products?sort=popular" />
+          <ProductGrid products={featured} wishedIds={wished} />
+        </section>
+      )}
 
       <Features />
 
-      <section>
-        <SectionHeader eyebrow="وصل حديثاً" title="أحدث المنتجات" href="/products" />
-        <ProductGrid products={latest} wishedIds={wished} />
-      </section>
+      {latest.length > 0 ? (
+        <section>
+          <SectionHeader eyebrow="وصل حديثاً" title="أحدث المنتجات" href="/products" />
+          <ProductGrid products={latest} wishedIds={wished} />
+        </section>
+      ) : (
+        <section className="rounded-3xl border border-dashed border-border bg-surface px-6 py-12 text-center">
+          <h2 className="text-xl font-bold">منتجاتنا في الطريق</h2>
+          <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-muted">
+            نجهّز المتجر الآن. تواصل معنا على واتساب لتسأل عن أي جهاز أو قطعة تبحث عنها.
+          </p>
+        </section>
+      )}
 
-      <section>
-        <SectionHeader eyebrow="علامات تجارية" title="الماركات لدينا" />
-        <BrandStrip brands={brands} />
-      </section>
+      {brands.length > 0 && (
+        <section>
+          <SectionHeader eyebrow="علامات تجارية" title="الماركات لدينا" />
+          <BrandStrip brands={brands} />
+        </section>
+      )}
     </div>
   );
 }

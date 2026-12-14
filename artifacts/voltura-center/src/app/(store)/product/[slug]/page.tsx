@@ -5,12 +5,13 @@ import { BadgeCheck, Clock, Flame, ShieldCheck, Truck } from "lucide-react";
 import { getProduct, getRelatedProducts, getReviews } from "@/lib/queries";
 import { getCurrentUser } from "@/lib/auth";
 import { getWishlistIds } from "@/app/actions/wishlist";
-import { queryOne } from "@/lib/db";
+import { createClient } from "@/lib/supabase/server";
 import { imageUrl } from "@/lib/images";
 import { formatDate, formatPrice } from "@/lib/format";
 import { site } from "@/lib/site";
+import { jsonLd as toJsonLd } from "@/lib/json-ld";
 import { Breadcrumbs } from "@/components/ui/breadcrumbs";
-import { Price } from "@/components/ui/price";
+import { Price, Savings } from "@/components/ui/price";
 import { Stars } from "@/components/ui/stars";
 import { Countdown } from "@/components/ui/countdown";
 import { SectionHeader } from "@/components/ui/section-header";
@@ -26,7 +27,7 @@ export async function generateMetadata({ params }: PageProps<"/product/[slug]">)
   const image = imageUrl(product.product_images[0]?.path);
   const description = `${product.name} بسعر ${formatPrice(product.sale_price ?? product.price)} من ${site.nameAr}. ${
     product.stock > 0 ? "متوفر" : "غير متوفر حالياً"
-  }، راجع صفحة الشحن لمعرفة المدن المتاحة.`;
+  }، مع ضمان وتوصيل لكل ليبيا.`;
   return {
     title: product.name,
     description,
@@ -40,6 +41,7 @@ export default async function ProductPage({ params }: PageProps<"/product/[slug]
   const product = await getProduct(slug);
   if (!product) notFound();
 
+  const supabase = await createClient();
   const [related, reviews, wished, current] = await Promise.all([
     getRelatedProducts(product.id, product.category_id),
     getReviews(product.id),
@@ -47,13 +49,7 @@ export default async function ProductPage({ params }: PageProps<"/product/[slug]
     getCurrentUser(),
   ]);
   const canReview = current
-    ? Boolean(
-        await queryOne(
-          `SELECT 1 FROM public.order_items oi JOIN public.orders o ON o.id = oi.order_id
-           WHERE oi.product_id = $1 AND o.user_id = $2 AND o.status = 'delivered' LIMIT 1`,
-          [product.id, current.user.id],
-        ),
-      )
+    ? Boolean((await supabase.rpc("has_purchased", { p_product_id: product.id })).data)
     : false;
 
   const salePrice = product.sale_price ?? product.price;
@@ -85,7 +81,7 @@ export default async function ProductPage({ params }: PageProps<"/product/[slug]
 
   return (
     <div className="mx-auto max-w-7xl px-4 pt-5 lg:px-6">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: toJsonLd(jsonLd) }} />
       <Breadcrumbs
         items={[
           { label: "المتجر", href: "/products" },
@@ -124,11 +120,9 @@ export default async function ProductPage({ params }: PageProps<"/product/[slug]
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            <Price price={product.price} salePrice={salePrice} size="lg" />
+            <Price price={product.price} salePrice={salePrice} priceUsd={product.price_usd} discountPercent={product.discount_percent} size="lg" />
             {product.discount_percent > 0 && (
-              <span className="num rounded-lg bg-sale px-2.5 py-1 text-sm font-bold text-sale-foreground">
-                وفّر {formatPrice(product.price - salePrice)}
-              </span>
+              <Savings price={product.price} salePrice={salePrice} priceUsd={product.price_usd} discountPercent={product.discount_percent} />
             )}
           </div>
 
@@ -160,7 +154,7 @@ export default async function ProductPage({ params }: PageProps<"/product/[slug]
             </li>
             <li className="flex flex-col items-center gap-1.5 rounded-xl border border-border bg-surface px-2 py-3">
               <Truck size={20} className="text-primary-strong" aria-hidden />
-              راجع المدن المتاحة في صفحة الشحن
+              توصيل لكل ليبيا
             </li>
             <li className="flex flex-col items-center gap-1.5 rounded-xl border border-border bg-surface px-2 py-3">
               <BadgeCheck size={20} className="text-primary-strong" aria-hidden />

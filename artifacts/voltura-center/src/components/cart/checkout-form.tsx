@@ -7,10 +7,11 @@ import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Banknote, Building2, Loader2, Smartphone, Ticket, Wallet } from "lucide-react";
 import { checkoutSchema, type CheckoutInput } from "@/lib/validation";
-import { availablePaymentMethods, paymentMethods, type PaymentMethod } from "@/lib/site";
+import { deliveryNote, deliveryRegions, paymentMethods, type DeliveryRegion, type PaymentMethod } from "@/lib/site";
 import { formatPrice } from "@/lib/format";
 import { imageUrl } from "@/lib/images";
 import { useCart } from "@/components/store/cart-provider";
+import { useMoney } from "@/components/store/currency-provider";
 import { Button, LinkButton } from "@/components/ui/button";
 import { Field, FormMessage, Input, Select, Textarea } from "@/components/ui/form";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -18,7 +19,7 @@ import { checkCoupon, placeOrder } from "@/app/actions/checkout";
 import { cn } from "@/lib/cn";
 import { useCartProducts } from "./use-cart-products";
 
-type City = { id: number; name: string; delivery_fee: number; delivery_days: string | null };
+type City = { id: number; name: string; region: DeliveryRegion };
 type Address = { id: number; label: string; recipient_name: string; phone: string; city_id: number; details: string; is_default: boolean };
 
 const paymentIcons: Record<PaymentMethod, typeof Banknote> = {
@@ -39,7 +40,8 @@ export function CheckoutForm({
 }) {
   const router = useRouter();
   const { lines, clear } = useCart();
-  const { items, loading, subtotal, saleTotal, productDiscount, stockIssues } = useCartProducts();
+  const { items, loading, saleTotal, stockIssues, subtotalDisplay, saleDisplay, discountDisplay } = useCartProducts();
+  const money = useMoney();
   const [serverError, setServerError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const [coupon, setCoupon] = useState<{ code: string; discount: number } | null>(null);
@@ -63,9 +65,10 @@ export function CheckoutForm({
   const cityId = Number(useWatch({ control, name: "cityId" }));
   const payment = useWatch({ control, name: "paymentMethod" }) as PaymentMethod;
   const city = cities.find((c) => c.id === cityId);
-  const delivery = city?.delivery_fee ?? 0;
   const couponDiscount = coupon ? Math.min(coupon.discount, saleTotal) : 0;
-  const total = saleTotal - couponDiscount + delivery;
+  // Delivery is not charged at checkout ("calculated with the price").
+  const total = saleTotal - couponDiscount; // dinars: what the order is charged
+  const totalDisplay = saleDisplay - money.toDisplay(couponDiscount);
   const errors = formState.errors;
 
   function applyCoupon() {
@@ -75,7 +78,7 @@ export function CheckoutForm({
       const res = await checkCoupon(code, saleTotal);
       if (res.valid && res.code) {
         setCoupon({ code: res.code, discount: res.discount ?? 0 });
-        setCouponMessage({ ok: true, text: `${res.message}: وفّرت ${formatPrice(res.discount ?? 0)}` });
+        setCouponMessage({ ok: true, text: `${res.message}: وفّرت ${money.amount(res.discount ?? 0)}` });
       } else {
         setCoupon(null);
         setCouponMessage({ ok: false, text: res.message });
@@ -111,11 +114,6 @@ export function CheckoutForm({
       <div className="flex flex-col gap-6">
         <section className="rounded-2xl border border-border bg-surface p-5">
           <h2 className="mb-4 text-lg font-bold">بيانات التوصيل</h2>
-          {!cities.length && (
-            <p role="status" className="mb-4 rounded-xl bg-warning/10 px-3.5 py-2.5 text-sm text-warning">
-              لا يمكن تأكيد الطلب حالياً؛ بيانات المدن ورسوم التوصيل قيد المراجعة.
-            </p>
-          )}
           {addresses.length > 0 && (
             <div className="mb-4 flex flex-wrap gap-2">
               {addresses.map((a) => (
@@ -147,14 +145,14 @@ export function CheckoutForm({
                 <option value="">اختر المدينة</option>
                 {cities.map((c) => (
                   <option key={c.id} value={c.id}>
-                    {c.name} — توصيل {formatPrice(c.delivery_fee)}
+                    {c.name} — {deliveryRegions[c.region].label}
                   </option>
                 ))}
               </Select>
             </Field>
             <Field label="مدة التوصيل المتوقعة" htmlFor="days">
               <p id="days" className="flex h-11 items-center rounded-xl bg-surface-2 px-3.5 text-sm text-muted">
-                {city?.delivery_days ?? "تظهر بعد اختيار المدينة"}
+                {city ? deliveryRegions[city.region].days : "تظهر بعد اختيار المدينة"}
               </p>
             </Field>
             <Field label="العنوان بالتفصيل" htmlFor="address" error={errors.address?.message} className="sm:col-span-2">
@@ -169,7 +167,7 @@ export function CheckoutForm({
         <section className="rounded-2xl border border-border bg-surface p-5">
           <h2 className="mb-4 text-lg font-bold">طريقة الدفع</h2>
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2" role="radiogroup" aria-label="طريقة الدفع">
-            {availablePaymentMethods.map((key) => {
+            {(Object.keys(paymentMethods) as PaymentMethod[]).map((key) => {
               const Icon = paymentIcons[key];
               const active = payment === key;
               return (
@@ -209,7 +207,7 @@ export function CheckoutForm({
                   <span className="num absolute -top-0 end-0 rounded-bl-lg bg-ink px-1.5 text-[11px] font-bold text-primary">{quantity}</span>
                 </span>
                 <span className="line-clamp-2 flex-1 text-sm">{product.name}</span>
-                <span className="num text-sm font-semibold">{formatPrice(product.sale_price * quantity)}</span>
+                <span className="num text-sm font-semibold">{money.format(money.saleValue(product.sale_price, product.price_usd, product.discount_percent) * quantity)}</span>
               </li>
             ))}
           </ul>
@@ -245,33 +243,39 @@ export function CheckoutForm({
         <dl className="num flex flex-col gap-2 border-t border-border pt-3 text-sm">
           <div className="flex justify-between">
             <dt className="text-muted">المجموع</dt>
-            <dd>{formatPrice(subtotal)}</dd>
+            <dd>{money.format(subtotalDisplay)}</dd>
           </div>
-          {productDiscount > 0 && (
+          {discountDisplay > 0 && (
             <div className="flex justify-between text-success">
               <dt>خصم المنتجات</dt>
-              <dd>- {formatPrice(productDiscount)}</dd>
+              <dd>- {money.format(discountDisplay)}</dd>
             </div>
           )}
           {couponDiscount > 0 && (
             <div className="flex justify-between text-success">
               <dt>كود الخصم ({coupon?.code})</dt>
-              <dd>- {formatPrice(couponDiscount)}</dd>
+              <dd>- {money.amount(couponDiscount)}</dd>
             </div>
           )}
           <div className="flex justify-between">
-            <dt className="text-muted">التوصيل {city ? `إلى ${city.name}` : ""}</dt>
-            <dd>{city ? formatPrice(delivery) : "—"}</dd>
+            <dt className="text-muted">سعر التوصيل</dt>
+            <dd className="text-xs font-semibold">{deliveryNote}</dd>
           </div>
           <div className="flex justify-between border-t border-border pt-2 text-lg font-bold">
             <dt>الإجمالي</dt>
-            <dd>{formatPrice(total)}</dd>
+            <dd>{money.format(totalDisplay)}</dd>
           </div>
+          {money.isUsd && (
+            <div className="flex justify-between rounded-lg bg-surface-2 px-3 py-2 text-sm font-semibold">
+              <dt>المبلغ المطلوب بالدينار</dt>
+              <dd>{formatPrice(total)}</dd>
+            </div>
+          )}
         </dl>
 
         <FormMessage>{serverError}</FormMessage>
         {stockIssues.length > 0 && <FormMessage>بعض الكميات غير متوفرة. عدّلها من السلة.</FormMessage>}
-        <Button type="submit" size="lg" disabled={pending || loading || stockIssues.length > 0 || !items.length || !cities.length}>
+        <Button type="submit" size="lg" disabled={pending || loading || stockIssues.length > 0 || !items.length}>
           {pending ? <Loader2 size={18} className="animate-spin" aria-hidden /> : null}
           تأكيد الطلب
         </Button>

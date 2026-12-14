@@ -1,39 +1,34 @@
 # Voltura Center
 
-Arabic RTL electronics storefront, migrated from the source repository to Replit PostgreSQL and Replit App Storage.
+Arabic RTL electronics storefront from `ALMHAB3/Voltura.Center`, using Supabase for authentication, PostgreSQL, and image storage.
 
 ## Run & Operate
 
 - Web preview: `pnpm --filter @workspace/voltura-center run dev`
-- API and App Storage routes: `pnpm --filter @workspace/api-server run dev`
 - Typecheck all packages: `pnpm run typecheck`
 - Web-only typecheck: `pnpm --filter @workspace/voltura-center run typecheck`
-- Regenerate API validation types: `pnpm --filter @workspace/api-spec run codegen`
-- Required platform configuration: Replit PostgreSQL (`DATABASE_URL`) and App Storage (bucket environment variables).
+- Required app configuration: `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_SUPABASE_URL`, and `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
+- `SUPABASE_SERVICE_ROLE_KEY` is only for the admin setup script; never expose it to the browser.
 
 ## Stack
 
 - Next.js 16, React, Tailwind CSS 4
-- PostgreSQL with `pg` for the storefront's data and sessions
-- Express API server for persistent App Storage image upload and delivery
+- Supabase Auth, PostgreSQL, and Storage
 - pnpm workspace and TypeScript
 
 ## Where things live
 
 - `artifacts/voltura-center/src/app/`: storefront, account, and admin routes
 - `artifacts/voltura-center/src/app/actions/`: server-side account, store, and admin operations
-- `artifacts/voltura-center/src/lib/db.ts`: PostgreSQL pool and shared query helpers
-- `artifacts/voltura-center/src/lib/auth.ts`: PostgreSQL-backed account sessions and access checks
-- `artifacts/api-server/src/routes/storage.ts`: signed image uploads and object serving
-- `lib/api-spec/openapi.yaml`: API source of truth; regenerate Zod validators after edits
-- `supabase/`: original source SQL retained for reference only; do not use to run the Replit app
+- `artifacts/voltura-center/src/lib/supabase/`: browser, server, and session-aware Supabase clients
+- `artifacts/voltura-center/supabase/migrations/`: database schema and function migrations
+- `artifacts/voltura-center/supabase/seed.sql`: initial categories, cities, and home banners
 
 ## Architecture decisions
 
-- The application uses PostgreSQL directly; it does not use Supabase clients or Supabase Auth.
-- Product images uploaded by admins use Replit App Storage; demo images remain in the app's public assets.
-- API upload requests validate the PostgreSQL session and admin role before issuing a signed upload URL.
-- Database calculations and business rules that used to depend on Supabase functions run in TypeScript and SQL transactions.
+- Supabase provides authentication, database access, row-level security, and product image storage.
+- Product image uploads use the Supabase Storage `media` bucket.
+- Database functions and policies are part of the checked-in Supabase migrations.
 
 ## Product
 
@@ -41,7 +36,8 @@ The app is an Arabic electronics storefront with search, categories, product pag
 
 ## Gotchas
 
-- The API server must be running for admin image upload and persistent image serving.
+- Apply the Supabase migrations and seed before using store pages or admin tools.
+- The seed has no products or admin user; add products in `/admin` and create the first admin with `scripts/create-admin.mjs`.
 - Password reset email delivery is not configured; signed-in users can change their password.
 - Vanex shipment requests still need to be checked against Vanex's current API documentation.
 - Do not include browser-submitted product prices or admin permissions as trusted values; validate and calculate them on the server.

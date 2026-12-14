@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { getAdminReport } from "@/lib/admin-data";
+import { createClient } from "@/lib/supabase/server";
 import { formatNumber, formatPrice } from "@/lib/format";
 import { paymentMethods, type PaymentMethod } from "@/lib/site";
 import { AdminPageHeader, Panel, StatCard, Table } from "@/components/admin/ui";
@@ -47,7 +47,9 @@ export default async function ReportsPage({ searchParams }: PageProps<"/admin/re
   const from = isDate(sp.from) ? sp.from : ranges[2].from;
   const to = isDate(sp.to) ? sp.to : ranges[2].to;
 
-  const r = await getAdminReport(from, to);
+  const supabase = await createClient();
+  const { data } = await supabase.rpc("admin_report", { p_from: from, p_to: to });
+  const r = data as unknown as Report;
   const maxDay = Math.max(1, ...r.by_day.map((d) => d.net_sales));
   const margin = r.net_sales ? Math.round((r.profit / r.net_sales) * 100) : 0;
 
@@ -86,7 +88,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/admin/re
         <StatCard label="المبيعات قبل الخصومات" value={formatPrice(r.gross_sales)} />
         <StatCard label="خصومات المنتجات" value={formatPrice(r.product_discounts)} tone="warning" hint="الفرق بين السعر الأصلي وسعر البيع المقرّب" />
         <StatCard label="خصومات الكوبونات" value={formatPrice(r.coupon_discounts)} tone="warning" />
-        <StatCard label="رسوم التوصيل المحصّلة" value={formatPrice(r.delivery_fees)} hint={`${formatNumber(r.cancelled_count)} طلب ملغي في الفترة`} />
+        <StatCard label="طلبات ملغاة في الفترة" value={formatNumber(r.cancelled_count)} hint="غير محسوبة في المبيعات" />
       </div>
 
       <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-[1.4fr_1fr]">

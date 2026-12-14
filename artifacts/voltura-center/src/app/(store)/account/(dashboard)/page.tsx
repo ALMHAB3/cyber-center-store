@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ChevronLeft, Package } from "lucide-react";
-import { requireUser } from "@/lib/auth";
-import { query, type OrderStatus } from "@/lib/db";
+import { createClient } from "@/lib/supabase/server";
 import { formatDate, formatPrice } from "@/lib/format";
 import { StatusBadge } from "@/components/cart/order-details";
 import { FormMessage } from "@/components/ui/form";
@@ -12,22 +11,15 @@ export const metadata: Metadata = { title: "طلباتي", robots: { index: fals
 
 export default async function AccountOrdersPage({ searchParams }: PageProps<"/account">) {
   const { password } = await searchParams;
-  const { user } = await requireUser("/account");
-  const orders = await query<{
-    id: string;
-    order_number: string;
-    status: OrderStatus;
-    total: number;
-    created_at: string;
-    item_count: number;
-  }>(
-    `SELECT o.id, o.order_number, o.status, o.total, o.created_at,
-            COALESCE((SELECT SUM(oi.quantity)::bigint FROM public.order_items oi WHERE oi.order_id = o.id), 0) AS item_count
-     FROM public.orders o
-     WHERE o.user_id = $1
-     ORDER BY o.created_at DESC`,
-    [user.id],
-  );
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  const { data: orders } = await supabase
+    .from("orders")
+    .select("id, order_number, status, total, created_at, order_items(quantity)")
+    .eq("user_id", user!.id)
+    .order("created_at", { ascending: false });
 
   return (
     <section>
@@ -37,7 +29,7 @@ export default async function AccountOrdersPage({ searchParams }: PageProps<"/ac
           <FormMessage tone="success">تم تغيير كلمة المرور.</FormMessage>
         </div>
       )}
-      {orders.length ? (
+      {orders?.length ? (
         <ul className="flex flex-col gap-3">
           {orders.map((o) => (
             <li key={o.id}>
@@ -53,7 +45,7 @@ export default async function AccountOrdersPage({ searchParams }: PageProps<"/ac
                     {o.order_number}
                   </span>
                   <span className="num block text-xs text-muted">
-                    {formatDate(o.created_at)} · {o.item_count} قطعة
+                    {formatDate(o.created_at)} · {o.order_items.reduce((s, i) => s + i.quantity, 0)} قطعة
                   </span>
                 </span>
                 <span className="flex flex-col items-end gap-1">

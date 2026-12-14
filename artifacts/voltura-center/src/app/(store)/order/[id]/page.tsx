@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { CircleCheck } from "lucide-react";
-import { getOrderById } from "@/lib/order-queries";
+import { createClient } from "@/lib/supabase/server";
+import type { OrderSummary } from "@/lib/orders";
 import { paymentMethods } from "@/lib/site";
 import { orderConfirmationMessage, whatsappLink } from "@/lib/whatsapp";
 import { OrderDetails, StatusSteps } from "@/components/cart/order-details";
@@ -17,8 +18,10 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/or
   const { new: isNew } = await searchParams;
   if (!UUID.test(id)) notFound();
 
-  const order = await getOrderById(id);
-  if (!order) notFound();
+  const supabase = await createClient();
+  const { data } = await supabase.rpc("get_order_by_id", { p_order_id: id });
+  if (!data) notFound();
+  const order = data as unknown as OrderSummary;
   const message = orderConfirmationMessage({
     ...order,
     items: order.items.map((i) => ({ name: i.name, quantity: i.quantity, line_total: i.line_total })),
@@ -46,9 +49,7 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/or
       {order.payment_method !== "cash" && (
         <div className="mt-6 rounded-2xl border border-warning/30 bg-warning/10 p-4 text-sm leading-6">
           <strong>{paymentMethods[order.payment_method].label}: </strong>
-          {paymentMethods[order.payment_method].enabled
-            ? paymentMethods[order.payment_method].instructions
-            : "هذه الطريقة غير متاحة حالياً. تواصل معنا عبر واتساب لتأكيد تفاصيل الدفع."}
+          {paymentMethods[order.payment_method].instructions}
         </div>
       )}
 

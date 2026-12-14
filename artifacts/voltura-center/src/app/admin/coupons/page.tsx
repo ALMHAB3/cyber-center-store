@@ -1,4 +1,4 @@
-import { query } from "@/lib/db";
+import { createClient } from "@/lib/supabase/server";
 import { formatDate, formatPrice } from "@/lib/format";
 import { AdminPageHeader, Panel } from "@/components/admin/ui";
 import { EntityForm } from "@/components/admin/entity-form";
@@ -31,7 +31,8 @@ function CouponFields({ c }: { c?: Coupon }) {
 }
 
 export default async function CouponsPage() {
-  const data = await query<Coupon>(`SELECT * FROM public.coupons ORDER BY created_at DESC`);
+  const supabase = await createClient();
+  const { data } = await supabase.from("coupons").select("*").order("created_at", { ascending: false });
   return (
     <div className="flex flex-col gap-6">
       <AdminPageHeader title="كوبونات الخصم" description="خصم الكوبون يُحسب على المجموع بعد خصومات المنتجات، قبل رسوم التوصيل." />

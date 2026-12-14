@@ -1,4 +1,4 @@
-import { query } from "@/lib/db";
+import { createClient } from "@/lib/supabase/server";
 import { AdminPageHeader, Panel } from "@/components/admin/ui";
 import { EntityForm } from "@/components/admin/entity-form";
 import { CheckField, EditDetails, SelectField, TextField } from "@/components/admin/fields";
@@ -36,7 +36,9 @@ function CategoryFields({ c, roots }: { c?: Cat; roots: Cat[] }) {
 }
 
 export default async function CategoriesPage() {
-  const all = await query<Cat>(`SELECT * FROM public.categories ORDER BY sort_order ASC, id ASC`);
+  const supabase = await createClient();
+  const { data } = await supabase.from("categories").select("*").order("sort_order");
+  const all = (data ?? []) as Cat[];
   const roots = all.filter((c) => !c.parent_id);
   const ordered = roots.flatMap((r) => [r, ...all.filter((c) => c.parent_id === r.id)]);
 

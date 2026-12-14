@@ -2,23 +2,19 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChevronRight } from "lucide-react";
-import { requireUser } from "@/lib/auth";
-import { queryOne } from "@/lib/db";
-import { getOrderById } from "@/lib/order-queries";
+import { createClient } from "@/lib/supabase/server";
+import type { OrderSummary } from "@/lib/orders";
 import { OrderDetails, StatusSteps } from "@/components/cart/order-details";
 
 export const metadata: Metadata = { title: "تفاصيل الطلب", robots: { index: false } };
 
 export default async function AccountOrderPage({ params }: PageProps<"/account/orders/[number]">) {
   const { number } = await params;
-  const { user } = await requireUser(`/account/orders/${number}`);
-  const own = await queryOne<{ id: string }>(
-    `SELECT id FROM public.orders WHERE order_number = $1 AND user_id = $2 LIMIT 1`,
-    [number, user.id],
-  );
-  if (!own) notFound();
-  const order = await getOrderById(own.id);
-  if (!order) notFound();
+  const supabase = await createClient();
+  // Returns the order only if it belongs to the signed-in customer.
+  const { data } = await supabase.rpc("get_my_order", { p_order_number: number });
+  if (!data) notFound();
+  const order = data as unknown as OrderSummary;
 
   return (
     <section className="flex flex-col gap-5">

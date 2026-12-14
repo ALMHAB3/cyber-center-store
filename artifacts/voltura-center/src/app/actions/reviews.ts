@@ -2,8 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { queryOne, withTransaction } from "@/lib/db";
-import { getCurrentUser } from "@/lib/auth";
+import { createClient } from "@/lib/supabase/server";
 
 const schema = z.object({
   productId: z.number().int().positive(),
@@ -15,41 +14,28 @@ const schema = z.object({
 export async function submitReview(input: z.infer<typeof schema>): Promise<{ ok: boolean; message: string }> {
   const parsed = schema.safeParse(input);
   if (!parsed.success) return { ok: false, message: "اختر تقييماً من 1 إلى 5" };
-  const current = await getCurrentUser();
-  if (!current) return { ok: false, message: "سجّل دخولك لكتابة تقييم" };
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { ok: false, message: "سجّل دخولك لكتابة تقييم" };
 
-  // Only allow reviews from customers who have a delivered order containing this product
-  const purchased = await queryOne<{ ok: number }>(
-    `SELECT 1 AS ok
-     FROM public.order_items oi
-     JOIN public.orders o ON o.id = oi.order_id
-     WHERE oi.product_id = $1 AND o.user_id = $2 AND o.status = 'delivered'
-     LIMIT 1`,
-    [parsed.data.productId, current.user.id],
-  );
-  if (!purchased) {
-    return { ok: false, message: "التقييم متاح فقط لمن استلم هذا المنتج" };
-  }
-
-  const firstName = current.profile.full_name?.trim().split(/\s+/)[0] || "عميل";
-
-  await withTransaction(async (client) => {
-    await client.query(
-      `INSERT INTO public.reviews (product_id, user_id, rating, author_name, comment)
-       VALUES ($1, $2, $3, $4, $5)
-       ON CONFLICT (product_id, user_id)
-       DO UPDATE SET rating = EXCLUDED.rating, author_name = EXCLUDED.author_name, comment = EXCLUDED.comment`,
-      [parsed.data.productId, current.user.id, parsed.data.rating, firstName, parsed.data.comment || null],
-    );
-    await client.query(
-      `UPDATE public.products p
-       SET rating_avg = COALESCE((SELECT ROUND(AVG(rating)::numeric, 1) FROM public.reviews WHERE product_id = $1), 0),
-           rating_count = (SELECT COUNT(*) FROM public.reviews WHERE product_id = $1)
-       WHERE p.id = $1`,
-      [parsed.data.productId],
-    );
-  });
-
+  // Only rating and comment can change after a review exists (enforced by column privileges).
+  const { data: existing } = await supabase
+    .from("reviews")
+    .select("id")
+    .eq("product_id", parsed.data.productId)
+    .eq("user_id", user.id)
+    .maybeSingle();
+  const { error } = existing
+    ? await supabase.from("reviews").update({ rating: parsed.data.rating, comment: parsed.data.comment || null }).eq("id", existing.id)
+    : await supabase.from("reviews").insert({
+        product_id: parsed.data.productId,
+        user_id: user.id,
+        rating: parsed.data.rating,
+        comment: parsed.data.comment || null,
+      });
+  if (error) return { ok: false, message: "التقييم متاح فقط لمن استلم هذا المنتج" };
   revalidatePath(`/product/${parsed.data.slug}`);
   return { ok: true, message: "شكراً، تم نشر تقييمك" };
 }

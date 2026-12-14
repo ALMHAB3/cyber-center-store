@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { query, type Banner } from "@/lib/db";
+import { createClient } from "@/lib/supabase/server";
 import { imageUrl } from "@/lib/images";
 import { AdminPageHeader, Panel } from "@/components/admin/ui";
 import { BannerForm } from "@/components/admin/banner-form";
@@ -10,7 +10,8 @@ import { deleteRow } from "@/app/actions/admin";
 export const metadata = { title: "البانرات" };
 
 export default async function BannersPage() {
-  const data = await query<Banner>(`SELECT * FROM public.banners ORDER BY sort_order ASC, id ASC`);
+  const supabase = await createClient();
+  const { data } = await supabase.from("banners").select("*").order("sort_order");
   return (
     <div className="flex flex-col gap-6">
       <AdminPageHeader title="بانرات الصفحة الرئيسية" />
