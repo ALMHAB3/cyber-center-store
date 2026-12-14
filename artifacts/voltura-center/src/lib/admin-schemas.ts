@@ -98,7 +98,7 @@ export const inventoryReceiptSchema = z.object({
 
 export const supplierPaymentSchema = z.object({
   receiptId: z.string().uuid(),
-  amountLyd: z.coerce.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+  amountUsd: z.coerce.number().positive().max(1_000_000_000_000).refine((v) => Math.round(v * 100) === v * 100, "سنتان كحد أقصى بعد الفاصلة"),
   paidOn: accountingDate,
   paymentMethod: accountingPaymentMethod,
   notes: z.string().trim().max(500).optional().or(z.literal("")),

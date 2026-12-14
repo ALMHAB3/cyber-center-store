@@ -11,27 +11,30 @@ export function AccountingPaymentForm({
   recordId,
   defaultDate,
   remaining,
+  currency = "LYD",
 }: {
   action: (state: ActionResult | null, fd: FormData) => Promise<ActionResult>;
   idName: "receiptId" | "expenseId";
   recordId: number | string;
   defaultDate: string;
   remaining: number;
+  currency?: "LYD" | "USD";
 }) {
   const [state, formAction, pending] = useActionState(action, null);
+  const amountName = currency === "USD" ? "amountUsd" : "amountLyd";
   return (
     <form action={formAction} className="flex min-w-52 flex-col gap-2">
       <input type="hidden" name={idName} value={recordId} />
       <Input
-        name="amountLyd"
+        name={amountName}
         type="number"
-        min="1"
+        min={currency === "USD" ? "0.01" : "1"}
         max={remaining}
-        step="1"
+        step={currency === "USD" ? "0.01" : "1"}
         defaultValue={remaining}
         required
         dir="ltr"
-        aria-label="مبلغ الدفعة بالدينار"
+        aria-label={`مبلغ الدفعة بالد${currency === "USD" ? "ولار" : "ينار"}`}
       />
       <Input name="paidOn" type="date" defaultValue={defaultDate} required dir="ltr" aria-label="تاريخ الدفع" />
       <Select name="paymentMethod" defaultValue="cash" aria-label="طريقة الدفع">
@@ -42,7 +45,7 @@ export function AccountingPaymentForm({
       </Select>
       {state && <FormMessage tone={state.ok ? "success" : "danger"}>{state.message}</FormMessage>}
       <Button type="submit" size="sm" disabled={pending}>
-        {pending ? "جارِ التسجيل…" : "تسجيل الدفعة"}
+        {pending ? "جارِ التسجيل…" : `تسجيل الدفعة بالد${currency === "USD" ? "ولار" : "ينار"}`}
       </Button>
     </form>
   );

@@ -32,7 +32,7 @@ export default async function PurchasesPage() {
   const [itemsResponse, paymentsResponse] = receiptIds.length
     ? await Promise.all([
       supabase.from("inventory_receipt_items").select("*").in("receipt_id", receiptIds),
-      supabase.from("supplier_payments").select("receipt_id,amount_lyd").in("receipt_id", receiptIds),
+      supabase.from("supplier_payments").select("receipt_id,amount_lyd,amount_usd,exchange_rate").in("receipt_id", receiptIds),
     ])
     : [null, null];
   const items = itemsResponse?.data ?? [];
@@ -43,11 +43,15 @@ export default async function PurchasesPage() {
   for (const item of items) {
     itemsByReceipt.set(item.receipt_id, [...(itemsByReceipt.get(item.receipt_id) ?? []), item]);
   }
-  const paidByReceipt = new Map<string, number>();
+  const paidByReceipt = new Map<string, { lyd: number; usd: number; legacyLyd: number }>();
   for (const payment of payments) {
-    paidByReceipt.set(payment.receipt_id, (paidByReceipt.get(payment.receipt_id) ?? 0) + Number(payment.amount_lyd));
+    const summary = paidByReceipt.get(payment.receipt_id) ?? { lyd: 0, usd: 0, legacyLyd: 0 };
+    summary.lyd += Number(payment.amount_lyd);
+    if (payment.amount_usd === null) summary.legacyLyd += Number(payment.amount_lyd);
+    else summary.usd += Number(payment.amount_usd);
+    paidByReceipt.set(payment.receipt_id, summary);
   }
-  const totalDue = (receipts ?? []).reduce((sum, receipt) => sum + Math.max(0, Number(receipt.total_cost_lyd) - (paidByReceipt.get(receipt.id) ?? 0)), 0);
+  const totalDue = (receipts ?? []).reduce((sum, receipt) => sum + Math.max(0, Number(receipt.total_cost_lyd) - (paidByReceipt.get(receipt.id)?.lyd ?? 0)), 0);
 
   return (
     <div className="flex flex-col gap-6">
@@ -65,7 +69,12 @@ export default async function PurchasesPage() {
       <div className="grid gap-3 sm:grid-cols-3">
         <StatCard label="الموردون" value={suppliers?.length ?? 0} />
         <StatCard label="الشحنات المسجلة" value={receipts?.length ?? 0} />
-        <StatCard label="المتبقي للموردين" value={formatPrice(totalDue)} tone={totalDue > 0 ? "warning" : "success"} />
+        <StatCard
+          label="المتبقي للموردين"
+          value={formatPrice(totalDue)}
+          hint={`≈ ${formatUsd(rate > 0 ? totalDue / rate : 0)} بسعر الصرف الحالي`}
+          tone={totalDue > 0 ? "warning" : "success"}
+        />
       </div>
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1.4fr)_minmax(280px,0.8fr)]">
@@ -113,14 +122,16 @@ export default async function PurchasesPage() {
                 <th>تاريخ الاستلام</th>
                 <th>المنتجات</th>
                 <th>الإجمالي بالدولار والدينار</th>
-                <th>المدفوع</th>
+                <th>المدفوع بالدولار والدينار</th>
                 <th>المتبقي / تسجيل دفعة</th>
               </tr>
             </thead>
             <tbody>
               {(receipts ?? []).map((receipt) => {
-                const paid = paidByReceipt.get(receipt.id) ?? 0;
+                const paidSummary = paidByReceipt.get(receipt.id) ?? { lyd: 0, usd: 0, legacyLyd: 0 };
+                const paid = paidSummary.lyd;
                 const due = Math.max(0, Number(receipt.total_cost_lyd) - paid);
+                const dueUsd = due > 0 && rate > 0 ? Math.max(0.01, Math.round((due / rate) * 100) / 100) : 0;
                 const receiptItems = itemsByReceipt.get(receipt.id) ?? [];
                 return (
                   <tr key={receipt.id}>
@@ -154,19 +165,23 @@ export default async function PurchasesPage() {
                         </>
                       )}
                     </td>
-                    <td className="num">{formatPrice(paid)}</td>
+                    <td className="num">
+                      <p>{paidSummary.legacyLyd > 0 ? "≈ " : ""}{formatUsd(paidSummary.usd + (rate > 0 ? paidSummary.legacyLyd / rate : 0))}</p>
+                      <p className="mt-1 text-xs text-muted">{formatPrice(paid)} محول للدينار</p>
+                    </td>
                     <td className="min-w-56">
                       {due > 0 ? (
                         <div className="flex flex-col gap-2">
                           <p className="num font-semibold text-warning">
-                            {formatPrice(due)} <span className="text-xs font-normal">({formatUsd(due / rate)} تقريباً)</span>
+                            {formatPrice(due)} <span className="text-xs font-normal">({formatUsd(dueUsd)} تقريباً)</span>
                           </p>
                           <AccountingPaymentForm
                             action={recordSupplierPayment}
                             idName="receiptId"
                             recordId={receipt.id}
                             defaultDate={todayInTripoli()}
-                            remaining={due}
+                            remaining={dueUsd}
+                            currency="USD"
                           />
                         </div>
                       ) : <span className="text-xs text-success">مسددة بالكامل</span>}

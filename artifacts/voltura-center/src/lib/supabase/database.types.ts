@@ -539,14 +539,14 @@ isOneToOne: false
                   ]
                 },"supplier_payments": {
                   Row: {
-                    "amount_lyd": number,"created_at": string,"created_by": string | null,"id": number,"notes": string | null,"paid_on": string,"payment_method": Database["public"]['Enums']["payment_method"],"receipt_id": string
+                    "amount_lyd": number,"amount_usd": number | null,"created_at": string,"created_by": string | null,"exchange_rate": number | null,"id": number,"notes": string | null,"paid_on": string,"payment_method": Database["public"]['Enums']["payment_method"],"receipt_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "amount_lyd": number,"created_at"?: string,"created_by"?: string | null,"id"?: never,"notes"?: string | null,"paid_on": string,"payment_method": Database["public"]['Enums']["payment_method"],"receipt_id": string
+                    "amount_lyd": number,"amount_usd"?: number | null,"created_at"?: string,"created_by"?: string | null,"exchange_rate"?: number | null,"id"?: never,"notes"?: string | null,"paid_on": string,"payment_method": Database["public"]['Enums']["payment_method"],"receipt_id": string
                   }
                   Update: {
-                    "amount_lyd"?: number,"created_at"?: string,"created_by"?: string | null,"id"?: never,"notes"?: string | null,"paid_on"?: string,"payment_method"?: Database["public"]['Enums']["payment_method"],"receipt_id"?: string
+                    "amount_lyd"?: number,"amount_usd"?: number | null,"created_at"?: string,"created_by"?: string | null,"exchange_rate"?: number | null,"id"?: never,"notes"?: string | null,"paid_on"?: string,"payment_method"?: Database["public"]['Enums']["payment_method"],"receipt_id"?: string
                   }
                   Relationships: []
                 },"tracking_failures": {
@@ -663,6 +663,9 @@ isOneToOne: false
                            },
 "record_supplier_payment":
 { Args: { "p_amount_lyd": number,"p_notes"?: string,"p_paid_on": string,"p_payment_method": Database["public"]['Enums']["payment_method"],"p_receipt_id": string }; Returns: number
+                           },
+             "record_supplier_payment_usd":
+{ Args: { "p_amount_usd": number,"p_notes"?: string,"p_paid_on": string,"p_payment_method": Database["public"]['Enums']["payment_method"],"p_receipt_id": string }; Returns: number
                            },
 "search_products":
 { Args: { "p_limit"?: number,"p_query": string }; Returns: {
