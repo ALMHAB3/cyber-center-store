@@ -99,7 +99,7 @@ export function SearchBox({ className, autoFocus }: { className?: string; autoFo
               setOpen(false);
             }
           }}
-          placeholder="ابحث عن لابتوب، هاتف، سماعة…"
+          placeholder="ابحث عن لابتوب، سماعة…"
           role="combobox"
           aria-expanded={open}
           aria-controls={listId}
