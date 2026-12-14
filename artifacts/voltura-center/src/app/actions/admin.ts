@@ -82,6 +82,7 @@ export async function saveProduct(id: number | null, values: ProductFormValues):
     if (error) return dbError(error);
   }
 
+  revalidatePath("/admin/products");
   refreshStore();
   return { ok: true, message: "تم حفظ المنتج", id: productId! };
 }

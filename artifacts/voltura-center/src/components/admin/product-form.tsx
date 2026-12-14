@@ -61,8 +61,7 @@ export function ProductForm({
       const r = await saveProduct(id, { ...values, offerEndsAt: values.offerEndsAt ? new Date(values.offerEndsAt).toISOString() : "" });
       if (!r.ok) return setError(r.message);
       toast(r.message);
-      if (!id && r.id) router.replace(`/admin/products/${r.id}`);
-      else router.refresh();
+      router.replace("/admin/products");
     }),
   );
 
