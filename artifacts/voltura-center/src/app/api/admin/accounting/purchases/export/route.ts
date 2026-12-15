@@ -106,6 +106,7 @@ export async function GET(request: NextRequest) {
     "إجمالي التكلفة الواصلة بالدولار",
     "التكلفة الواصلة للقطعة بالدينار",
     "إجمالي التكلفة الواصلة بالدينار",
+    "المسدد قبل إدخال الشحنة بالدينار",
     "المخزون الحالي",
   ];
   const rows = [header.map(csvCell).join(",")];
@@ -132,6 +133,7 @@ export async function GET(request: NextRequest) {
       landedUsd === null ? "" : landedUsd.toFixed(2),
       (landedLyd / quantity).toFixed(0),
       landedLyd.toFixed(0),
+      Number(receipt.paid_before_system_lyd ?? 0),
       currentStock ?? "",
     ].map(csvCell).join(","));
   }

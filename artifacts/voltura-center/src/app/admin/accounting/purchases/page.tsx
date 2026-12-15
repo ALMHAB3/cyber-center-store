@@ -75,7 +75,12 @@ export default async function PurchasesPage() {
     paidByReceipt.set(payment.receipt_id, summary);
     paymentsByReceipt.set(payment.receipt_id, [...(paymentsByReceipt.get(payment.receipt_id) ?? []), payment]);
   }
-  const totalDue = (receipts ?? []).reduce((sum, receipt) => sum + Math.max(0, Number(receipt.total_cost_lyd) - (paidByReceipt.get(receipt.id)?.lyd ?? 0)), 0);
+  const totalDue = (receipts ?? []).reduce((sum, receipt) => sum + Math.max(
+    0,
+    Number(receipt.total_cost_lyd)
+      - Number(receipt.paid_before_system_lyd ?? 0)
+      - (paidByReceipt.get(receipt.id)?.lyd ?? 0),
+  ), 0);
 
   return (
     <div className="flex flex-col gap-6">
@@ -170,7 +175,8 @@ export default async function PurchasesPage() {
             <tbody>
               {(receipts ?? []).map((receipt) => {
                 const paidSummary = paidByReceipt.get(receipt.id) ?? { lyd: 0, usd: 0, legacyLyd: 0 };
-                const paid = paidSummary.lyd;
+                const paidBefore = Number(receipt.paid_before_system_lyd ?? 0);
+                const paid = paidSummary.lyd + paidBefore;
                 const due = Math.max(0, Number(receipt.total_cost_lyd) - paid);
                 const receiptItems = itemsByReceipt.get(receipt.id) ?? [];
                 const receiptPayments = paymentsByReceipt.get(receipt.id) ?? [];
@@ -179,6 +185,7 @@ export default async function PurchasesPage() {
                     ? Number(receipt.total_cost_lyd) / Number(receipt.total_cost_usd)
                     : 0
                 ));
+                const paidBeforeUsd = receiptRate > 0 ? paidBefore / receiptRate : 0;
                 const exchangeDifference = receipt.total_cost_usd !== null && receiptRate > 0
                   ? receiptPayments.reduce((sum, payment) => payment.amount_usd !== null && payment.exchange_rate !== null
                     ? sum + Number(payment.amount_lyd) - Number(payment.amount_usd) * receiptRate
@@ -231,8 +238,9 @@ export default async function PurchasesPage() {
                       )}
                     </td>
                     <td className="num">
-                      <p>{paidSummary.legacyLyd > 0 ? "≈ " : ""}{formatUsd(paidSummary.usd + (rate > 0 ? paidSummary.legacyLyd / rate : 0))}</p>
+                      <p>{paidSummary.legacyLyd > 0 ? "≈ " : ""}{formatUsd(paidSummary.usd + (rate > 0 ? paidSummary.legacyLyd / rate : 0) + paidBeforeUsd)}</p>
                       <p className="mt-1 text-xs text-muted">{formatPrice(paid)} محول للدينار</p>
+                      {paidBefore > 0 && <p className="mt-1 text-xs text-success">منها {formatPrice(paidBefore)} سُددت قبل إدخال الشحنة</p>}
                       {receiptPayments.length > 0 && (
                         <div className="mt-2 space-y-2 border-t border-border pt-2 text-start">
                           {receiptPayments.map((payment) => (
