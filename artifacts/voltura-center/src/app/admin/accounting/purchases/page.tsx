@@ -39,7 +39,7 @@ export default async function PurchasesPage() {
     ? await Promise.all([
       supabase.from("inventory_receipt_items").select("*").in("receipt_id", receiptIds),
       supabase.from("supplier_payments")
-        .select("id,receipt_id,amount_lyd,amount_usd,exchange_rate,paid_on,payment_method,notes")
+        .select("id,receipt_id,amount_lyd,amount_usd,exchange_rate,paid_on,payment_method,bank_name,notes")
         .in("receipt_id", receiptIds)
         .order("paid_on", { ascending: true })
         .order("id", { ascending: true }),
@@ -249,7 +249,8 @@ export default async function PurchasesPage() {
                               <p className="text-muted">
                                 {formatPrice(Number(payment.amount_lyd))}
                                 {payment.exchange_rate !== null ? ` · 1$ = ${Number(payment.exchange_rate).toLocaleString("ar-LY")} د.ل` : ""}
-                                {payment.payment_method === "cash" ? " · نقداً" : payment.payment_method === "bank_transfer" ? " · تحويل مصرفي" : ` · ${payment.payment_method}`}
+                                {payment.payment_method === "cash" ? " · نقداً" : " · تحويل مصرفي"}
+                                {payment.bank_name ? ` · ${payment.bank_name}` : ""}
                               </p>
                               {payment.notes && <p className="text-muted">{payment.notes}</p>}
                             </div>

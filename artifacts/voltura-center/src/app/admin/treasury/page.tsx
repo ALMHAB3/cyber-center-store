@@ -73,6 +73,9 @@ type TreasuryReceipt = {
   invoice_ref: string | null;
   supplier_id: number;
   received_on: string;
+  goods_cost_usd: number | null;
+  shipping_cost_usd: number | null;
+  customs_cost_usd: number | null;
   total_cost_lyd: number;
   total_cost_usd: number | null;
   exchange_rate: number | null;
@@ -163,8 +166,8 @@ function paymentLabel(method: string) {
   const labels: Record<string, string> = {
     cash: "نقداً",
     bank_transfer: "تحويل مصرفي",
-    onepay: "ون باي",
-    lypay: "لي باي",
+    onepay: "تحويل مصرفي",
+    lypay: "تحويل مصرفي",
   };
   return labels[method] ?? method;
 }
@@ -178,7 +181,7 @@ export default async function TreasuryPage() {
     supabase.from("accounting_external_income").select("*").order("received_on", { ascending: false }).order("created_at", { ascending: false }).limit(40),
     Promise.all(ranges.map((range) => supabase.rpc("admin_accounting_report", { p_from: range.from, p_to: range.to }))),
     loadExternalIncomeForChart(supabase, ranges[0].from, today),
-    supabase.from("inventory_receipts").select("id,invoice_ref,supplier_id,received_on,total_cost_lyd,total_cost_usd,exchange_rate,paid_before_system_lyd,paid_before_system_note").order("received_on", { ascending: false }).limit(100),
+    supabase.from("inventory_receipts").select("id,invoice_ref,supplier_id,received_on,goods_cost_usd,shipping_cost_usd,customs_cost_usd,total_cost_lyd,total_cost_usd,exchange_rate,paid_before_system_lyd,paid_before_system_note").order("received_on", { ascending: false }).limit(100),
     supabase.from("accounting_expense_payments").select("id,expense_id,amount_lyd,paid_on,payment_method,notes").order("paid_on", { ascending: false }).order("id", { ascending: false }).limit(40),
   ]);
   const rawReport = reportResponse.data as unknown;
@@ -189,7 +192,7 @@ export default async function TreasuryPage() {
   const expensePayments = expensePaymentsResponse.data ?? [];
   const [supplierPaymentsResponse, suppliersResponse, expensesResponse] = await Promise.all([
     receipts.length
-      ? supabase.from("supplier_payments").select("id,receipt_id,amount_lyd,amount_usd,exchange_rate,paid_on,payment_method,notes").in("receipt_id", receipts.map((receipt) => receipt.id)).order("paid_on", { ascending: false }).order("id", { ascending: false }).limit(100)
+      ? supabase.from("supplier_payments").select("id,receipt_id,amount_lyd,amount_usd,exchange_rate,paid_on,payment_method,bank_name,notes").in("receipt_id", receipts.map((receipt) => receipt.id)).order("paid_on", { ascending: false }).order("id", { ascending: false }).limit(100)
       : Promise.resolve({ data: [], error: null }),
     supabase.from("accounting_suppliers").select("id,name"),
     expensePayments.length
@@ -258,7 +261,7 @@ export default async function TreasuryPage() {
         rate: payment.exchange_rate === null ? 1 : Number(payment.exchange_rate),
         amountLyd: Number(payment.amount_lyd),
         method: payment.payment_method,
-        notes: [payment.notes, fxNote].filter(Boolean).join(" · "),
+        notes: [payment.bank_name, payment.notes, fxNote].filter(Boolean).join(" · "),
       };
     }),
   ].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 40);
@@ -408,8 +411,6 @@ export default async function TreasuryPage() {
                   <SelectField prefix="treasury-income" name="paymentMethod" label="طريقة الاستلام" defaultValue="cash">
                     <option value="cash">نقداً</option>
                     <option value="bank_transfer">تحويل مصرفي</option>
-                    <option value="onepay">ون باي</option>
-                    <option value="lypay">لي باي</option>
                   </SelectField>
                 </EntityForm>
               </div>
@@ -433,8 +434,6 @@ export default async function TreasuryPage() {
                   <SelectField prefix="treasury-cash-out" name="paymentMethod" label="طريقة الصرف" defaultValue="cash">
                     <option value="cash">نقداً</option>
                     <option value="bank_transfer">تحويل مصرفي</option>
-                    <option value="onepay">ون باي</option>
-                    <option value="lypay">لي باي</option>
                   </SelectField>
                   <TextField prefix="treasury-cash-out" name="notes" label="ملاحظات" />
                 </EntityForm>
@@ -453,6 +452,22 @@ export default async function TreasuryPage() {
                     const paidBefore = Number(receipt.paid_before_system_lyd ?? 0);
                     const paid = paidBefore + (supplierPaidByReceipt.get(receipt.id) ?? 0);
                     const due = Math.max(0, Number(receipt.total_cost_lyd) - paid);
+                    const receiptPayments = (supplierPaymentsResponse.data ?? []).filter((payment) => payment.receipt_id === receipt.id);
+                    const paidUsdEquivalent = receiptPayments.reduce((sum, payment) => {
+                      if (payment.amount_usd !== null) return sum + Number(payment.amount_usd);
+                      const paymentRate = Number(payment.exchange_rate ?? receipt.exchange_rate ?? rate);
+                      return sum + (paymentRate > 0 ? Number(payment.amount_lyd) / paymentRate : 0);
+                    }, 0);
+                    const prepaidUsdEquivalent = paidBefore > 0
+                      ? Number(receipt.goods_cost_usd ?? 0) + Number(receipt.customs_cost_usd ?? 0)
+                      : 0;
+                    const originalUsdDue = receipt.total_cost_usd === null
+                      ? 0
+                      : Math.max(0, Number(receipt.total_cost_usd) - prepaidUsdEquivalent - paidUsdEquivalent);
+                    const maxUsdByBalance = rate > 0 ? Math.floor(((due + 0.499) / rate) * 100) / 100 : 0;
+                    const remainingUsd = originalUsdDue > 0
+                      ? Math.min(maxUsdByBalance, Math.round(originalUsdDue * 100) / 100)
+                      : maxUsdByBalance;
                     return (
                       <tr key={receipt.id}>
                         <td>
@@ -472,8 +487,8 @@ export default async function TreasuryPage() {
                             idName="receiptId"
                             recordId={receipt.id}
                             defaultDate={today}
-                            remaining={rate > 0 ? Math.max(0.01, Math.round((due / rate) * 100) / 100) : 0}
-                            currency="USD"
+                            remainingUsd={remainingUsd}
+                            remainingLyd={due}
                           />
                         </td>
                       </tr>

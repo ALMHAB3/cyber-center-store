@@ -32,8 +32,8 @@ function paymentLabel(method: string) {
   const labels: Record<string, string> = {
     cash: "نقداً",
     bank_transfer: "تحويل مصرفي",
-    onepay: "ون باي",
-    lypay: "لي باي",
+    onepay: "تحويل مصرفي",
+    lypay: "تحويل مصرفي",
   };
   return labels[method] ?? method;
 }
@@ -111,6 +111,7 @@ export async function GET(request: NextRequest) {
     "سعر الصرف إلى الدينار",
     "المبلغ بالدينار",
     "طريقة الدفع",
+    "المصرف",
     "ملاحظات",
   ];
   const rows: string[][] = [header.map(csvCell)];
@@ -119,7 +120,7 @@ export async function GET(request: NextRequest) {
     rows.push([
       income.received_on, "قبض خارجي", `${income.category} · ${income.description}`, `IN-${income.id}`,
       income.amount_original, income.currency, income.exchange_rate_lyd, income.amount_lyd,
-      paymentLabel(income.payment_method), "",
+      paymentLabel(income.payment_method), "", "",
     ].map(csvCell));
   }
   for (const payment of supplierPayments) {
@@ -134,9 +135,10 @@ export async function GET(request: NextRequest) {
       receipt?.invoice_ref ?? payment.receipt_id,
       originalAmount,
       originalCurrency,
-      rate,
+      payment.exchange_rate ?? rate,
       payment.amount_lyd,
       paymentLabel(payment.payment_method),
+      payment.bank_name ?? "",
       payment.notes,
     ].map(csvCell));
   }
@@ -154,6 +156,7 @@ export async function GET(request: NextRequest) {
       rate,
       payment.amount_lyd,
       paymentLabel(payment.payment_method),
+      "",
       payment.notes,
     ].map(csvCell));
   }

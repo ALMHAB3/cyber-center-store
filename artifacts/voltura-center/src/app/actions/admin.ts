@@ -300,19 +300,23 @@ export async function recordSupplierPayment(_: ActionResult | null, fd: FormData
   await requireAdmin();
   const parsed = supplierPaymentSchema.safeParse({
     receiptId: str(fd, "receiptId"),
-    amountUsd: fd.get("amountUsd"),
+    amount: fd.get("amount"),
+    currency: str(fd, "currency"),
     paidOn: str(fd, "paidOn"),
     paymentMethod: str(fd, "paymentMethod"),
+    bankName: str(fd, "bankName"),
     notes: str(fd, "notes"),
   });
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
   const d = parsed.data;
   const supabase = await createClient();
-  const { error } = await supabase.rpc("record_supplier_payment_usd", {
+  const { error } = await supabase.rpc("record_supplier_payment_currency", {
     p_receipt_id: d.receiptId,
-    p_amount_usd: d.amountUsd,
+    p_amount: d.amount,
+    p_currency: d.currency,
     p_paid_on: d.paidOn,
     p_payment_method: d.paymentMethod,
+    p_bank_name: d.bankName || null,
     p_notes: d.notes || "",
   });
   if (error) return dbError(error);
@@ -320,7 +324,10 @@ export async function recordSupplierPayment(_: ActionResult | null, fd: FormData
   revalidatePath("/admin/accounting");
   revalidatePath("/admin/treasury");
   revalidatePath("/admin/zakat");
-  return { ok: true, message: "تم تسجيل دفعة المورد بالدولار وخصم مقابلها بالدينار" };
+  return {
+    ok: true,
+    message: `تم تسجيل دفعة المورد بـ${d.currency === "USD" ? "الدولار" : "الدينار"} وخصم مقابلها بالدينار`,
+  };
 }
 
 export async function saveAccountingExpense(_: ActionResult | null, fd: FormData): Promise<ActionResult> {

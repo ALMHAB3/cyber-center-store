@@ -81,7 +81,8 @@ export const annualGoalsSchema = z.object({
 
 const accountingAmount = z.coerce.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
 const accountingDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "أدخل تاريخاً صحيحاً");
-const accountingPaymentMethod = z.enum(["cash", "bank_transfer", "onepay", "lypay"]);
+const accountingPaymentMethod = z.enum(["cash", "bank_transfer"]);
+const treasuryBankName = z.enum(["مصرف شمال أفريقيا", "مصرف التجاري الوطني"]);
 
 export const accountingSupplierSchema = z.object({
   name: z.string().trim().min(2, "اكتب اسم المورد").max(160),
@@ -129,10 +130,22 @@ export const inventoryReceiptSchema = z.object({
 
 export const supplierPaymentSchema = z.object({
   receiptId: z.string().uuid(),
-  amountUsd: z.coerce.number().positive().max(1_000_000_000_000).refine((v) => Math.round(v * 100) === v * 100, "سنتان كحد أقصى بعد الفاصلة"),
+  amount: z.coerce.number().positive("أدخل مبلغاً أكبر من صفر").max(1_000_000_000_000),
+  currency: z.enum(["USD", "LYD"]),
   paidOn: accountingDate,
   paymentMethod: accountingPaymentMethod,
+  bankName: treasuryBankName.optional().or(z.literal("")),
   notes: z.string().trim().max(500).optional().or(z.literal("")),
+}).superRefine((value, context) => {
+  if (value.currency === "USD" && Math.round(value.amount * 100) !== value.amount * 100) {
+    context.addIssue({ code: "custom", path: ["amount"], message: "أدخل الدولار بدقة سنتين كحد أقصى بعد الفاصلة" });
+  }
+  if (value.currency === "LYD" && !Number.isInteger(value.amount)) {
+    context.addIssue({ code: "custom", path: ["amount"], message: "أدخل الدينار كعدد صحيح" });
+  }
+  if (value.paymentMethod === "bank_transfer" && !value.bankName) {
+    context.addIssue({ code: "custom", path: ["bankName"], message: "اختر المصرف الذي حُولت إليه الدفعة" });
+  }
 });
 
 export const accountingExpenseSchema = z.object({
