@@ -3,7 +3,6 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { Category } from "@/lib/queries";
 import { CategoryIcon } from "@/components/store/category-icon";
 import { imageUrl } from "@/lib/images";
@@ -59,14 +58,21 @@ export function CategoryGrid({ categories }: { categories: Category[] }) {
         if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setPaused(false);
       }}
       onTouchStart={(event) => {
+        setPaused(true);
         touchStartX.current = event.touches[0]?.clientX ?? null;
       }}
       onTouchEnd={(event) => {
         const startX = touchStartX.current;
         const endX = event.changedTouches[0]?.clientX;
         touchStartX.current = null;
-        if (startX === null || endX === undefined || Math.abs(endX - startX) < 40) return;
-        goToPage(activePage + (endX < startX ? 1 : -1));
+        if (startX !== null && endX !== undefined && Math.abs(endX - startX) >= 40) {
+          goToPage(activePage + (endX < startX ? 1 : -1));
+        }
+        setPaused(false);
+      }}
+      onTouchCancel={() => {
+        touchStartX.current = null;
+        setPaused(false);
       }}
     >
       <div className="overflow-hidden" aria-live="off">
@@ -110,14 +116,6 @@ export function CategoryGrid({ categories }: { categories: Category[] }) {
 
       {pageCount > 1 && (
         <div className="mt-3 flex items-center justify-center gap-3" dir="rtl">
-          <button
-            type="button"
-            aria-label="الأقسام السابقة"
-            onClick={() => goToPage(activePage - 1)}
-            className="flex size-8 items-center justify-center rounded-full border border-border bg-surface text-muted transition hover:border-primary-strong hover:text-foreground"
-          >
-            <ChevronRight size={16} aria-hidden />
-          </button>
           <div className="flex items-center gap-1.5">
             {pages.map((_, i) => (
               <button
@@ -130,14 +128,6 @@ export function CategoryGrid({ categories }: { categories: Category[] }) {
               />
             ))}
           </div>
-          <button
-            type="button"
-            aria-label="الأقسام التالية"
-            onClick={() => goToPage(activePage + 1)}
-            className="flex size-8 items-center justify-center rounded-full border border-border bg-surface text-muted transition hover:border-primary-strong hover:text-foreground"
-          >
-            <ChevronLeft size={16} aria-hidden />
-          </button>
         </div>
       )}
     </div>
