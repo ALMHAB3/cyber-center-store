@@ -291,6 +291,11 @@ export function ProductForm({
               <input type="checkbox" className="size-4 accent-[var(--primary-strong)]" {...register("isFeatured")} />
               منتج مميز (يظهر في الرئيسية)
             </label>
+            <label className="flex items-center gap-2.5">
+              <input type="checkbox" className="size-4 accent-[var(--primary-strong)]" {...register("showStockQuantity")} />
+              إظهار الكمية المتبقية للعملاء
+            </label>
+            <p className="text-xs leading-5 text-muted">عند التفعيل يظهر عدد القطع المتاحة على بطاقة المنتج في المتجر.</p>
           </div>
         </Panel>
         <FormMessage>{error}</FormMessage>

@@ -22,7 +22,7 @@ export function ImageUploader({
 }: {
   value: string[];
   onChange: (paths: string[]) => void;
-  folder: "products" | "banners" | "brands";
+  folder: "products" | "banners" | "brands" | "categories";
   multiple?: boolean;
 }) {
   const input = useRef<HTMLInputElement>(null);
@@ -62,6 +62,15 @@ export function ImageUploader({
     [next[i], next[i + dir]] = [next[i + dir], next[i]];
     onChange(next);
   };
+  const purposeHint = multiple
+    ? "الصورة الأولى تظهر في بطاقة المنتج."
+    : folder === "brands"
+      ? "تظهر الصورة كشعار للماركة في المتجر."
+      : folder === "categories"
+        ? "تظهر الصورة في بطاقة القسم في المتجر."
+        : folder === "banners"
+          ? "تظهر الصورة في شريط العروض."
+          : "تُستخدم الصورة عند اختيار هذا اللون في المتجر.";
 
   return (
     <div className="flex flex-col gap-3">
@@ -106,8 +115,7 @@ export function ImageUploader({
       <input ref={input} type="file" accept={TYPES.join(",")} multiple={multiple} hidden onChange={(e) => upload(e.target.files)} />
       {error && <p className="text-xs text-danger">{error}</p>}
       <p className="text-xs text-muted">
-        JPG أو PNG أو WEBP، حتى 5 ميغابايت للصورة.
-        {multiple ? " الصورة الأولى تظهر في بطاقة المنتج." : " تُستخدم الصورة عند اختيار هذا اللون في المتجر."}
+        JPG أو PNG أو WEBP، حتى 5 ميغابايت للصورة. {purposeHint}
       </p>
     </div>
   );

@@ -9,7 +9,7 @@ export type Category = Database["public"]["Tables"]["categories"]["Row"];
 export type Brand = Database["public"]["Tables"]["brands"]["Row"];
 
 const CARD_SELECT =
-  "id, name, slug, price, sale_price, price_usd, discount_percent, stock, unassigned_stock, rating_avg, rating_count, sold_count, is_featured, offer_ends_at, created_at, brand:brands(name, slug), product_images(path, sort_order), product_variants(id)";
+  "id, name, slug, price, sale_price, price_usd, discount_percent, stock, unassigned_stock, rating_avg, rating_count, sold_count, is_featured, show_stock_quantity, offer_ends_at, created_at, brand:brands(name, slug), product_images(path, sort_order), product_variants(id)";
 
 type CardRow = {
   id: number;
@@ -25,6 +25,7 @@ type CardRow = {
   rating_count: number;
   sold_count: number;
   is_featured: boolean;
+  show_stock_quantity: boolean;
   offer_ends_at: string | null;
   created_at: string;
   brand: { name: string; slug: string } | null;

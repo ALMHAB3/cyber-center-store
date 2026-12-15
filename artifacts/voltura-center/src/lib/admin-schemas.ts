@@ -51,6 +51,7 @@ export const productSchema = z.object({
   offerEndsAt: z.string().optional().or(z.literal("")),
   isFeatured: z.boolean(),
   isActive: z.boolean(),
+  showStockQuantity: z.boolean().default(false),
   specs: z.array(z.object({ key: z.string().trim().max(60), value: z.string().trim().max(200) })).max(40),
   images: z.array(z.object({ path: z.string().min(1) })).max(12),
 });
@@ -253,6 +254,7 @@ export const categorySchema = z.object({
   name: z.string().trim().min(2, "اكتب اسم القسم").max(80),
   slug,
   icon: z.string().trim().min(1),
+  imagePath: z.string().trim().max(500).optional().or(z.literal("")),
   parentId: optionalInt,
   sortOrder: z.coerce.number().int().default(0),
   description: z.string().trim().max(500).optional(),
@@ -262,6 +264,7 @@ export const categorySchema = z.object({
 export const brandSchema = z.object({
   name: z.string().trim().min(1, "اكتب اسم الماركة").max(80),
   slug,
+  logoPath: z.string().trim().max(500).optional().or(z.literal("")),
   sortOrder: z.coerce.number().int().default(0),
   isActive: z.boolean(),
 });

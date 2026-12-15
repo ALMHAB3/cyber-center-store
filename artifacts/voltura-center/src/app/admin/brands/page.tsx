@@ -1,13 +1,16 @@
+import Image from "next/image";
 import { createClient } from "@/lib/supabase/server";
 import { AdminPageHeader, Panel } from "@/components/admin/ui";
 import { EntityForm } from "@/components/admin/entity-form";
+import { EntityImageInput } from "@/components/admin/entity-image-input";
 import { CheckField, EditDetails, TextField } from "@/components/admin/fields";
 import { DeleteButton } from "@/components/admin/delete-button";
 import { deleteRow, saveBrand } from "@/app/actions/admin";
+import { imageUrl } from "@/lib/images";
 
 export const metadata = { title: "الماركات" };
 
-type Brand = { id: number; name: string; slug: string; sort_order: number; is_active: boolean };
+type Brand = { id: number; name: string; slug: string; logo_path: string | null; sort_order: number; is_active: boolean };
 
 function BrandFields({ b }: { b?: Brand }) {
   const p = b ? `b${b.id}` : "bnew";
@@ -16,6 +19,7 @@ function BrandFields({ b }: { b?: Brand }) {
       {b && <input type="hidden" name="id" value={b.id} />}
       <TextField prefix={p} name="name" label="اسم الماركة" defaultValue={b?.name} ltr />
       <TextField prefix={p} name="slug" label="الرابط" defaultValue={b?.slug} ltr />
+      <EntityImageInput name="logoPath" label="صورة أو شعار الماركة" folder="brands" defaultValue={b?.logo_path} hint="تظهر الصورة بجانب اسم الماركة في المتجر." />
       <TextField prefix={p} name="sortOrder" label="الترتيب" type="number" defaultValue={b?.sort_order ?? 0} />
       <CheckField name="isActive" label="ظاهرة" defaultChecked={b?.is_active ?? true} />
     </>
@@ -40,6 +44,11 @@ export default async function BrandsPage() {
           {(data ?? []).map((b) => (
             <li key={b.id} className="px-4 py-3">
               <div className="flex items-center gap-3">
+                {b.logo_path ? (
+                  <span className="relative size-12 shrink-0 overflow-hidden rounded-lg border border-border bg-surface">
+                    <Image src={imageUrl(b.logo_path)!} alt="" fill sizes="48px" className="object-contain p-1" />
+                  </span>
+                ) : null}
                 <span className="flex-1 font-semibold">
                   {b.name} {!b.is_active && <span className="text-xs text-danger">مخفية</span>}
                 </span>

@@ -31,6 +31,7 @@ export default async function NewProductPage() {
           offerEndsAt: "",
           isFeatured: false,
           isActive: true,
+          showStockQuantity: false,
           specs: [],
           images: [],
         }}

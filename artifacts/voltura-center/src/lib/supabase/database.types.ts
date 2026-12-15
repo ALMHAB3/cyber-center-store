@@ -243,14 +243,14 @@ isOneToOne: true
                   ]
                 },"categories": {
                   Row: {
-                    "created_at": string,"description": string | null,"icon": string,"id": number,"is_active": boolean,"name": string,"parent_id": number | null,"slug": string,"sort_order": number
+                    "created_at": string,"description": string | null,"icon": string,"id": number,"image_path": string | null,"is_active": boolean,"name": string,"parent_id": number | null,"slug": string,"sort_order": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"description"?: string | null,"icon"?: string,"id"?: never,"is_active"?: boolean,"name": string,"parent_id"?: number | null,"slug": string,"sort_order"?: number
+                    "created_at"?: string,"description"?: string | null,"icon"?: string,"id"?: never,"image_path"?: string | null,"is_active"?: boolean,"name": string,"parent_id"?: number | null,"slug": string,"sort_order"?: number
                   }
                   Update: {
-                    "created_at"?: string,"description"?: string | null,"icon"?: string,"id"?: never,"is_active"?: boolean,"name"?: string,"parent_id"?: number | null,"slug"?: string,"sort_order"?: number
+                    "created_at"?: string,"description"?: string | null,"icon"?: string,"id"?: never,"image_path"?: string | null,"is_active"?: boolean,"name"?: string,"parent_id"?: number | null,"slug"?: string,"sort_order"?: number
                   }
                   Relationships: [
                     {
@@ -491,14 +491,14 @@ isOneToOne: false
                   ]
                 },"products": {
                   Row: {
-                    "brand_id": number | null,"category_id": number | null,"created_at": string,"description": string | null,"discount_percent": number,"id": number,"is_active": boolean,"is_featured": boolean,"name": string,"offer_ends_at": string | null,"price": number,"price_usd": number,"rating_avg": number,"rating_count": number,"sale_price": number | null,"search_text": string | null,"sku": string | null,"slug": string,"sold_count": number,"specs": NonNullable<Json>,"stock": number,"unassigned_stock": number,"updated_at": string,"warranty_months": number
+                    "brand_id": number | null,"category_id": number | null,"created_at": string,"description": string | null,"discount_percent": number,"id": number,"is_active": boolean,"is_featured": boolean,"name": string,"offer_ends_at": string | null,"price": number,"price_usd": number,"rating_avg": number,"rating_count": number,"sale_price": number | null,"search_text": string | null,"show_stock_quantity": boolean,"sku": string | null,"slug": string,"sold_count": number,"specs": NonNullable<Json>,"stock": number,"unassigned_stock": number,"updated_at": string,"warranty_months": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "brand_id"?: number | null,"category_id"?: number | null,"created_at"?: string,"description"?: string | null,"discount_percent"?: number,"id"?: never,"is_active"?: boolean,"is_featured"?: boolean,"name": string,"offer_ends_at"?: string | null,"price"?: number,"price_usd": number,"rating_avg"?: number,"rating_count"?: number,"sale_price"?: never,"search_text"?: never,"sku"?: string | null,"slug": string,"sold_count"?: number,"specs"?: NonNullable<Json>,"stock"?: number,"unassigned_stock"?: number,"updated_at"?: string,"warranty_months"?: number
+                    "brand_id"?: number | null,"category_id"?: number | null,"created_at"?: string,"description"?: string | null,"discount_percent"?: number,"id"?: never,"is_active"?: boolean,"is_featured"?: boolean,"name": string,"offer_ends_at"?: string | null,"price"?: number,"price_usd": number,"rating_avg"?: number,"rating_count"?: number,"sale_price"?: never,"search_text"?: never,"show_stock_quantity"?: boolean,"sku"?: string | null,"slug": string,"sold_count"?: number,"specs"?: NonNullable<Json>,"stock"?: number,"unassigned_stock"?: number,"updated_at"?: string,"warranty_months"?: number
                   }
                   Update: {
-                    "brand_id"?: number | null,"category_id"?: number | null,"created_at"?: string,"description"?: string | null,"discount_percent"?: number,"id"?: never,"is_active"?: boolean,"is_featured"?: boolean,"name"?: string,"offer_ends_at"?: string | null,"price"?: number,"price_usd"?: number,"rating_avg"?: number,"rating_count"?: number,"sale_price"?: never,"search_text"?: never,"sku"?: string | null,"slug"?: string,"sold_count"?: number,"specs"?: NonNullable<Json>,"stock"?: number,"unassigned_stock"?: number,"updated_at"?: string,"warranty_months"?: number
+                    "brand_id"?: number | null,"category_id"?: number | null,"created_at"?: string,"description"?: string | null,"discount_percent"?: number,"id"?: never,"is_active"?: boolean,"is_featured"?: boolean,"name"?: string,"offer_ends_at"?: string | null,"price"?: number,"price_usd"?: number,"rating_avg"?: number,"rating_count"?: number,"sale_price"?: never,"search_text"?: never,"show_stock_quantity"?: boolean,"sku"?: string | null,"slug"?: string,"sold_count"?: number,"specs"?: NonNullable<Json>,"stock"?: number,"unassigned_stock"?: number,"updated_at"?: string,"warranty_months"?: number
                   }
                   Relationships: [
                     {

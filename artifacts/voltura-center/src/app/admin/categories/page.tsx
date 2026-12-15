@@ -1,14 +1,17 @@
+import Image from "next/image";
 import { createClient } from "@/lib/supabase/server";
 import { AdminPageHeader, Panel } from "@/components/admin/ui";
 import { EntityForm } from "@/components/admin/entity-form";
+import { EntityImageInput } from "@/components/admin/entity-image-input";
 import { CheckField, EditDetails, SelectField, TextField } from "@/components/admin/fields";
 import { DeleteButton } from "@/components/admin/delete-button";
 import { CategoryIcon, categoryIconNames } from "@/components/store/category-icon";
 import { deleteRow, saveCategory } from "@/app/actions/admin";
+import { imageUrl } from "@/lib/images";
 
 export const metadata = { title: "الأقسام" };
 
-type Cat = { id: number; name: string; slug: string; icon: string; parent_id: number | null; sort_order: number; description: string | null; is_active: boolean };
+type Cat = { id: number; name: string; slug: string; icon: string; image_path: string | null; parent_id: number | null; sort_order: number; description: string | null; is_active: boolean };
 
 function CategoryFields({ c, roots }: { c?: Cat; roots: Cat[] }) {
   const p = c ? `c${c.id}` : "cnew";
@@ -28,6 +31,7 @@ function CategoryFields({ c, roots }: { c?: Cat; roots: Cat[] }) {
           <option key={n} value={n}>{n}</option>
         ))}
       </SelectField>
+      <EntityImageInput name="imagePath" label="صورة القسم" folder="categories" defaultValue={c?.image_path} hint="تظهر الصورة في بطاقة القسم في المتجر." />
       <TextField prefix={p} name="sortOrder" label="الترتيب" type="number" defaultValue={c?.sort_order ?? 0} />
       <CheckField name="isActive" label="ظاهر في المتجر" defaultChecked={c?.is_active ?? true} />
       <TextField prefix={p} name="description" label="وصف (يظهر أعلى صفحة القسم)" defaultValue={c?.description} className="sm:col-span-2" />
@@ -57,9 +61,15 @@ export default async function CategoriesPage() {
           {ordered.map((c) => (
             <li key={c.id} className="px-4 py-3">
               <div className="flex items-center gap-3">
-                <span className={`flex size-9 items-center justify-center rounded-lg bg-surface-2 text-primary-strong ${c.parent_id ? "ms-8" : ""}`}>
-                  <CategoryIcon name={c.icon} size={18} />
-                </span>
+                {c.image_path ? (
+                  <span className={`relative size-9 shrink-0 overflow-hidden rounded-lg bg-surface-2 ${c.parent_id ? "ms-8" : ""}`}>
+                    <Image src={imageUrl(c.image_path)!} alt="" fill sizes="36px" className="object-cover" />
+                  </span>
+                ) : (
+                  <span className={`flex size-9 shrink-0 items-center justify-center rounded-lg bg-surface-2 text-primary-strong ${c.parent_id ? "ms-8" : ""}`}>
+                    <CategoryIcon name={c.icon} size={18} />
+                  </span>
+                )}
                 <span className="flex-1">
                   <span className="font-semibold">{c.name}</span>
                   <span className="ms-2 text-xs text-muted" dir="ltr">/{c.slug}</span>

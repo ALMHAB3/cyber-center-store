@@ -77,6 +77,7 @@ export default async function EditProductPage({ params }: PageProps<"/admin/prod
           offerEndsAt: toLocalInput(p.offer_ends_at),
           isFeatured: p.is_featured,
           isActive: p.is_active,
+          showStockQuantity: p.show_stock_quantity,
           specs: Object.entries((p.specs ?? {}) as Record<string, string>).map(([key, value]) => ({ key, value: String(value) })),
           images: [...p.product_images].sort((a, b) => a.sort_order - b.sort_order).map((i) => ({ path: i.path })),
         }}

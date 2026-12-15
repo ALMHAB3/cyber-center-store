@@ -70,6 +70,7 @@ export async function saveProduct(id: number | null, values: ProductFormValues):
     offer_ends_at: d.offerEndsAt ? new Date(d.offerEndsAt).toISOString() : null,
     is_featured: d.isFeatured,
     is_active: d.isActive,
+    show_stock_quantity: d.showStockQuantity,
     specs: Object.fromEntries(d.specs.filter((s) => s.key && s.value).map((s) => [s.key, s.value])),
   };
 
@@ -720,6 +721,7 @@ export async function saveCategory(_: ActionResult | null, fd: FormData): Promis
     name: str(fd, "name"),
     slug: str(fd, "slug"),
     icon: str(fd, "icon"),
+    imagePath: str(fd, "imagePath"),
     parentId: str(fd, "parentId"),
     sortOrder: str(fd, "sortOrder") || 0,
     description: str(fd, "description"),
@@ -728,7 +730,7 @@ export async function saveCategory(_: ActionResult | null, fd: FormData): Promis
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
   const d = parsed.data;
   const id = Number(fd.get("id")) || null;
-  const row = { name: d.name, slug: d.slug, icon: d.icon, parent_id: d.parentId, sort_order: d.sortOrder, description: d.description || null, is_active: d.isActive };
+  const row = { name: d.name, slug: d.slug, icon: d.icon, image_path: d.imagePath || null, parent_id: d.parentId, sort_order: d.sortOrder, description: d.description || null, is_active: d.isActive };
   const supabase = await createClient();
   const { error } = id ? await supabase.from("categories").update(row).eq("id", id) : await supabase.from("categories").insert(row);
   if (error) return dbError(error);
@@ -738,11 +740,11 @@ export async function saveCategory(_: ActionResult | null, fd: FormData): Promis
 
 export async function saveBrand(_: ActionResult | null, fd: FormData): Promise<ActionResult> {
   await requireAdmin();
-  const parsed = brandSchema.safeParse({ name: str(fd, "name"), slug: str(fd, "slug"), sortOrder: str(fd, "sortOrder") || 0, isActive: bool(fd, "isActive") });
+  const parsed = brandSchema.safeParse({ name: str(fd, "name"), slug: str(fd, "slug"), logoPath: str(fd, "logoPath"), sortOrder: str(fd, "sortOrder") || 0, isActive: bool(fd, "isActive") });
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
   const d = parsed.data;
   const id = Number(fd.get("id")) || null;
-  const row = { name: d.name, slug: d.slug, sort_order: d.sortOrder, is_active: d.isActive };
+  const row = { name: d.name, slug: d.slug, logo_path: d.logoPath || null, sort_order: d.sortOrder, is_active: d.isActive };
   const supabase = await createClient();
   const { error } = id ? await supabase.from("brands").update(row).eq("id", id) : await supabase.from("brands").insert(row);
   if (error) return dbError(error);

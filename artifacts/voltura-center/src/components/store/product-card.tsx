@@ -54,7 +54,7 @@ export function ProductCard({
             -{product.discount_percent}%
           </span>
         )}
-        {inStock && product.stock <= 3 && (
+        {inStock && product.show_stock_quantity && (
           <span className="rounded-lg bg-warning px-2 py-0.5 text-xs font-bold text-white">متبقي {product.stock}</span>
         )}
         {product.sold_count >= 5 && (
