@@ -1,11 +1,12 @@
 import { z } from "zod";
+import { normalizeLibyanPhone } from "@/lib/phone";
 
-/** Libyan mobile: 091/092/093/094/095 + 7 digits. Accepts +218 / 00218 prefixes and spaces. */
+/** Libyan mobile: 091–096 + 7 digits. Accepts local and +218 / 00218 formats. */
 export const libyanPhone = z
   .string()
   .trim()
-  .transform((v) => v.replace(/[\s\-()]/g, "").replace(/^(\+|00)?218/, "0"))
-  .refine((v) => /^09[1-6]\d{7}$/.test(v), "أدخل رقم هاتف ليبي صحيح، مثال: 0912345678");
+  .transform(normalizeLibyanPhone)
+  .refine((v) => /^09[1-6]\d{7}$/.test(v), "أدخل رقماً ليبياً صحيحاً، مثال: ‎+218 91 234 5678");
 
 export const checkoutSchema = z.object({
   customerName: z.string().trim().min(3, "اكتب الاسم الكامل").max(80),

@@ -3,13 +3,14 @@
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { useForm, useWatch } from "react-hook-form";
+import { useController, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Banknote, Building2, Loader2, Smartphone, Ticket, Wallet } from "lucide-react";
 import { checkoutSchema, type CheckoutInput } from "@/lib/validation";
 import { deliveryNote, deliveryRegions, paymentMethods, type DeliveryRegion, type PaymentMethod } from "@/lib/site";
 import { formatPrice } from "@/lib/format";
 import { imageUrl } from "@/lib/images";
+import { formatLibyanNationalDigits, libyanNationalDigits } from "@/lib/phone";
 import { useCart } from "@/components/store/cart-provider";
 import { useMoney } from "@/components/store/currency-provider";
 import { Button, LinkButton } from "@/components/ui/button";
@@ -62,6 +63,9 @@ export function CheckoutForm({
     },
   });
   const { register, handleSubmit, formState, setValue, control } = form;
+  const phone = useController({ control, name: "phone" });
+  const [phoneFocused, setPhoneFocused] = useState(false);
+  const phoneDigits = libyanNationalDigits(phone.field.value);
   const cityId = Number(useWatch({ control, name: "cityId" }));
   const payment = useWatch({ control, name: "paymentMethod" }) as PaymentMethod;
   const city = cities.find((c) => c.id === cityId);
@@ -137,8 +141,43 @@ export function CheckoutForm({
             <Field label="الاسم الكامل" htmlFor="customerName" error={errors.customerName?.message}>
               <Input id="customerName" autoComplete="name" aria-invalid={!!errors.customerName} {...register("customerName")} />
             </Field>
-            <Field label="رقم الهاتف" htmlFor="phone" error={errors.phone?.message} hint="سنتواصل معك على هذا الرقم لتأكيد الطلب">
-              <Input id="phone" type="tel" dir="ltr" inputMode="tel" autoComplete="tel" placeholder="0912345678" className="num text-end" aria-invalid={!!errors.phone} {...register("phone")} />
+            <Field
+              label="رقم الهاتف"
+              htmlFor="phone"
+              error={errors.phone?.message}
+              hint="رمز ليبيا +218 ثابت. أدخل الرقم بدونه الصفر الأول، مثال: 91 234 5678"
+            >
+              <div className="relative" dir="ltr">
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-y-0 start-0 z-10 flex items-center rounded-s-xl border-e border-border bg-surface-2 px-3.5 text-sm font-semibold text-muted"
+                  dir="ltr"
+                >
+                  +218
+                </span>
+                <Input
+                  id="phone"
+                  name={phone.field.name}
+                  ref={phone.field.ref}
+                  type="tel"
+                  dir="ltr"
+                  inputMode="numeric"
+                  autoComplete="tel-national"
+                  placeholder="91 234 5678"
+                  className="num ps-[4.6rem] text-start"
+                  aria-invalid={!!errors.phone}
+                  value={phoneFocused ? phoneDigits : formatLibyanNationalDigits(phoneDigits)}
+                  onChange={(event) => {
+                    const digits = libyanNationalDigits(event.currentTarget.value);
+                    phone.field.onChange(digits ? `+218${digits}` : "");
+                  }}
+                  onFocus={() => setPhoneFocused(true)}
+                  onBlur={() => {
+                    phone.field.onBlur();
+                    setPhoneFocused(false);
+                  }}
+                />
+              </div>
             </Field>
             <Field label="المدينة" htmlFor="cityId" error={errors.cityId?.message}>
               <Select id="cityId" aria-invalid={!!errors.cityId} {...register("cityId")}>
