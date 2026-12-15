@@ -3,8 +3,10 @@ import { randomUUID } from "node:crypto";
 import { AccountingPaymentForm } from "@/components/admin/accounting/accounting-payment-form";
 import { PurchaseReceiptForm } from "@/components/admin/accounting/purchase-receipt-form";
 import { AdminPageHeader, Panel, StatCard, Table } from "@/components/admin/ui";
+import { Button } from "@/components/ui/button";
 import { EntityForm } from "@/components/admin/entity-form";
 import { TextField } from "@/components/admin/fields";
+import { Field, Input } from "@/components/ui/form";
 import { getUsdRate } from "@/lib/currency-server";
 import { formatUsd } from "@/lib/currency";
 import { createClient } from "@/lib/supabase/server";
@@ -16,6 +18,8 @@ const todayInTripoli = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Afric
 
 export default async function PurchasesPage() {
   const supabase = await createClient();
+  const today = todayInTripoli();
+  const exportFrom = `${today.slice(0, 7)}-01`;
   const [
     { data: suppliers, error: supplierError },
     { data: products, error: productError },
@@ -39,11 +43,18 @@ export default async function PurchasesPage() {
   const items = itemsResponse?.data ?? [];
   const payments = paymentsResponse?.data ?? [];
   const productIds = [...new Set(items.map((item) => item.product_id))];
-  const stockResponse = productIds.length
-    ? await supabase.from("products").select("id,stock").in("id", productIds)
-    : { data: [], error: null };
+  const variantIds = [...new Set(items.map((item) => item.variant_id).filter((id): id is number => id !== null))];
+  const [stockResponse, variantsResponse] = await Promise.all([
+    productIds.length
+      ? supabase.from("products").select("id,stock").in("id", productIds)
+      : Promise.resolve({ data: [], error: null }),
+    variantIds.length
+      ? supabase.from("product_variants").select("id,color_name,stock").in("id", variantIds)
+      : Promise.resolve({ data: [], error: null }),
+  ]);
   const currentStockByProduct = new Map((stockResponse.data ?? []).map((product) => [product.id, Number(product.stock)]));
-  const loadError = supplierError ?? productError ?? categoryError ?? receiptError ?? itemsResponse?.error ?? paymentsResponse?.error ?? stockResponse.error;
+  const currentVariantById = new Map((variantsResponse.data ?? []).map((variant) => [variant.id, variant]));
+  const loadError = supplierError ?? productError ?? categoryError ?? receiptError ?? itemsResponse?.error ?? paymentsResponse?.error ?? stockResponse.error ?? variantsResponse.error;
   const supplierNames = new Map((suppliers ?? []).map((supplier) => [supplier.id, supplier.name]));
   const itemsByReceipt = new Map<string, typeof items>();
   for (const item of items) {
@@ -89,7 +100,7 @@ export default async function PurchasesPage() {
             suppliers={(suppliers ?? []).filter((supplier) => supplier.is_active).map(({ id, name }) => ({ id, name }))}
             products={(products ?? []).map(({ id, name, sku, stock }) => ({ id, name, sku, stock }))}
             categories={(categories ?? []).map(({ id, name, parent_id }) => ({ id, name, parentId: parent_id }))}
-            today={todayInTripoli()}
+            today={today}
             rate={rate}
             initialIdempotencyKey={randomUUID()}
           />
@@ -119,6 +130,21 @@ export default async function PurchasesPage() {
           </div>
         </Panel>
       </div>
+
+      <Panel title="تصدير سجل الشحنات">
+        <form action="/api/admin/accounting/purchases/export" method="get" className="flex flex-wrap items-end gap-3 p-4">
+          <Field label="من تاريخ" htmlFor="shipment-export-from">
+            <Input id="shipment-export-from" name="from" type="date" defaultValue={exportFrom} required dir="ltr" />
+          </Field>
+          <Field label="إلى تاريخ" htmlFor="shipment-export-to">
+            <Input id="shipment-export-to" name="to" type="date" defaultValue={today} required dir="ltr" />
+          </Field>
+          <Button type="submit">تنزيل سجل CSV</Button>
+          <p className="w-full text-xs text-muted">
+            يشمل المورد والفاتورة والمنتج واللون والقطع والتكلفة الواصلة بالدولار والدينار والمخزون الحالي.
+          </p>
+        </form>
+      </Panel>
 
       <Panel title="آخر الشحنات وأرصدة الموردين">
         {(receipts ?? []).length ? (
@@ -152,9 +178,16 @@ export default async function PurchasesPage() {
                         <p key={item.id} className="text-xs leading-5">
                           {item.product_name} × {formatNumber(item.quantity)} قطعة
                           <span className="text-muted">
-                            {" "}· متاح الآن {currentStockByProduct.has(item.product_id)
-                              ? `${formatNumber(currentStockByProduct.get(item.product_id))} قطعة`
-                              : "—"}
+                            {item.variant_id && currentVariantById.get(item.variant_id)
+                              ? ` · ${currentVariantById.get(item.variant_id)?.color_name}`
+                              : ""}
+                            {" "}· متاح الآن {item.variant_id
+                              ? currentVariantById.has(item.variant_id)
+                                ? `${formatNumber(currentVariantById.get(item.variant_id)!.stock)} قطعة من اللون`
+                                : "لون غير موجود"
+                              : currentStockByProduct.has(item.product_id)
+                                ? `${formatNumber(currentStockByProduct.get(item.product_id))} قطعة`
+                                : "—"}
                           </span>
                           <span className="block text-muted">
                             تكلفة القطعة بعد التوزيع: {item.landed_cost_usd !== null
@@ -193,7 +226,7 @@ export default async function PurchasesPage() {
                             action={recordSupplierPayment}
                             idName="receiptId"
                             recordId={receipt.id}
-                            defaultDate={todayInTripoli()}
+                            defaultDate={today}
                             remaining={dueUsd}
                             currency="USD"
                           />

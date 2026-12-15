@@ -303,14 +303,14 @@ isOneToOne: false
                   Relationships: []
                 },"inventory_receipt_items": {
                   Row: {
-                    "id": number,"landed_cost_lyd": number,"landed_cost_usd": number | null,"product_id": number,"product_name": string,"quantity": number,"quantity_unit": "piece","receipt_id": string,"unit_cost_lyd": number,"unit_cost_usd": number | null
+                    "id": number,"landed_cost_lyd": number,"landed_cost_usd": number | null,"product_id": number,"product_name": string,"quantity": number,"quantity_unit": "piece","receipt_id": string,"unit_cost_lyd": number,"unit_cost_usd": number | null,"variant_id": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "id"?: never,"landed_cost_lyd": number,"landed_cost_usd"?: number | null,"product_id": number,"product_name": string,"quantity": number,"quantity_unit"?: "piece","receipt_id": string,"unit_cost_lyd": number,"unit_cost_usd"?: number | null
+                    "id"?: never,"landed_cost_lyd": number,"landed_cost_usd"?: number | null,"product_id": number,"product_name": string,"quantity": number,"quantity_unit"?: "piece","receipt_id": string,"unit_cost_lyd": number,"unit_cost_usd"?: number | null,"variant_id"?: number | null
                   }
                   Update: {
-                    "id"?: never,"landed_cost_lyd"?: number,"landed_cost_usd"?: number | null,"product_id"?: number,"product_name"?: string,"quantity"?: number,"quantity_unit"?: "piece","receipt_id"?: string,"unit_cost_lyd"?: number,"unit_cost_usd"?: number | null
+                    "id"?: never,"landed_cost_lyd"?: number,"landed_cost_usd"?: number | null,"product_id"?: number,"product_name"?: string,"quantity"?: number,"quantity_unit"?: "piece","receipt_id"?: string,"unit_cost_lyd"?: number,"unit_cost_usd"?: number | null,"variant_id"?: number | null
                   }
                   Relationships: []
                 },"inventory_receipts": {
@@ -666,6 +666,15 @@ isOneToOne: false
 "generate_recurring_accounting_expenses":
 { Args: { "p_month": string }; Returns: number
                            },
+            "get_monthly_salary_generation_status":
+{ Args: Record<PropertyKey, never>; Returns: {
+               "details": string,
+"finished_at": string | null,
+"job_exists": boolean,
+"run_status": string,
+"started_at": string | null
+             }[]
+                            },
 "get_my_order":
 { Args: { "p_order_number": string }; Returns: Json
                            },

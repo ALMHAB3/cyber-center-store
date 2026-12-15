@@ -14,6 +14,7 @@ import {
   recurringMonthSchema,
   salaryExpenseSchema,
   salaryTemplateSchema,
+  salaryTemplateUpdateSchema,
   supplierPaymentSchema,
   treasuryExternalIncomeSchema,
   zakatAssessmentSchema,
@@ -224,6 +225,7 @@ export async function receiveInventoryShipment(_: ActionResult | null, fd: FormD
     p_idempotency_key: d.idempotencyKey,
     p_items: d.items.map((item) => ({
       product_id: item.productId,
+      variant_id: item.variantId,
       new_product: item.newProduct ? {
         name: item.newProduct.name,
         category_id: item.newProduct.categoryId,
@@ -246,6 +248,33 @@ export async function receiveInventoryShipment(_: ActionResult | null, fd: FormD
     message: result.already_processed
       ? "هذه الشحنة مسجلة مسبقاً؛ لم يُضف المخزون مرة أخرى"
       : "تم تسجيل الشحنة بالقطع وتوزيع الشحن والجمارك على تكلفة القطعة وتحديث المخزون",
+  };
+}
+
+export async function getShipmentProductVariants(productId: number): Promise<{
+  ok: boolean;
+  variants: { id: number; colorName: string; colorHex: string; imagePath: string; stock: number; sku: string | null }[];
+}> {
+  await requireAdmin();
+  if (!Number.isSafeInteger(productId) || productId <= 0) return { ok: false, variants: [] };
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("product_variants")
+    .select("id,color_name,color_hex,image_path,stock,sku")
+    .eq("product_id", productId)
+    .eq("is_active", true)
+    .order("id");
+  if (error) return { ok: false, variants: [] };
+  return {
+    ok: true,
+    variants: (data ?? []).map((variant) => ({
+      id: variant.id,
+      colorName: variant.color_name,
+      colorHex: variant.color_hex,
+      imagePath: variant.image_path,
+      stock: variant.stock,
+      sku: variant.sku,
+    })),
   };
 }
 
@@ -401,6 +430,46 @@ export async function saveSalaryTemplate(_: ActionResult | null, fd: FormData): 
   revalidatePath("/admin/accounting/salaries");
   revalidatePath("/admin/accounting");
   return { ok: true, message: "تم حفظ الراتب المتكرر؛ يبدأ في أول الشهر المحدد" };
+}
+
+export async function updateSalaryTemplate(_: ActionResult | null, fd: FormData): Promise<ActionResult> {
+  await requireAdmin();
+  const parsed = salaryTemplateUpdateSchema.safeParse({
+    templateId: fd.get("templateId"),
+    amount: fd.get("amount"),
+    endsOn: str(fd, "endsOn"),
+    isActive: str(fd, "isActive"),
+  });
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
+  const d = parsed.data;
+  const supabase = await createClient();
+  const { data: template, error: templateError } = await supabase
+    .from("accounting_expense_templates")
+    .select("id,starts_on")
+    .eq("id", d.templateId)
+    .eq("expense_type", "salary")
+    .maybeSingle();
+  if (templateError) return dbError(templateError);
+  if (!template) return { ok: false, message: "جدول الراتب غير موجود" };
+  if (d.endsOn && d.endsOn < template.starts_on) {
+    return { ok: false, message: "تاريخ الانتهاء يسبق بداية جدول الراتب" };
+  }
+  const { error } = await supabase
+    .from("accounting_expense_templates")
+    .update({
+      amount_original: d.amount,
+      ends_on: d.endsOn || null,
+      is_active: d.isActive,
+    })
+    .eq("id", d.templateId)
+    .eq("expense_type", "salary");
+  if (error) return dbError(error);
+  revalidatePath("/admin/accounting/salaries");
+  revalidatePath("/admin/accounting");
+  return {
+    ok: true,
+    message: "تم تحديث الجدول؛ لن تتغير الرواتب المسجلة سابقاً",
+  };
 }
 
 export async function generateAccountingExpenses(_: ActionResult | null, fd: FormData): Promise<ActionResult> {

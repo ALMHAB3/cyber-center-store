@@ -1,17 +1,21 @@
 "use client";
 
 import { useActionState, useEffect, useRef, useState } from "react";
-import { receiveInventoryShipment } from "@/app/actions/admin";
+import Image from "next/image";
+import { getShipmentProductVariants, receiveInventoryShipment } from "@/app/actions/admin";
 import { formatUsd } from "@/lib/currency";
+import { imageUrl } from "@/lib/images";
 import { Button } from "@/components/ui/button";
 import { Field, FormMessage, Input, Select } from "@/components/ui/form";
 
 type SupplierOption = { id: number; name: string };
 type ProductOption = { id: number; name: string; sku: string | null; stock: number };
+type VariantOption = { id: number; colorName: string; colorHex: string; imagePath: string; stock: number; sku: string | null };
 type CategoryOption = { id: number; name: string; parentId: number | null };
 type ReceiptLine = {
   mode: "existing" | "new";
   productId: string;
+  variantId: string;
   name: string;
   categoryId: string;
   priceUsd: string;
@@ -23,6 +27,7 @@ type ReceiptLine = {
 const emptyLine = (mode: ReceiptLine["mode"], categoryId = ""): ReceiptLine => ({
   mode,
   productId: "",
+  variantId: "",
   name: "",
   categoryId,
   priceUsd: "",
@@ -52,20 +57,49 @@ export function PurchaseReceiptForm({
   const [lines, setLines] = useState<ReceiptLine[]>([
     emptyLine(initialMode, categories[0] ? String(categories[0].id) : ""),
   ]);
+  const [variantsByProduct, setVariantsByProduct] = useState<Record<string, VariantOption[]>>({});
+  const [loadingVariantProducts, setLoadingVariantProducts] = useState<string[]>([]);
+  const [variantLoadErrors, setVariantLoadErrors] = useState<Record<string, boolean>>({});
   const [shippingCostUsd, setShippingCostUsd] = useState("0");
   const [customsCostUsd, setCustomsCostUsd] = useState("0");
+
+  async function loadVariants(productId: string) {
+    if (!productId || variantsByProduct[productId] || loadingVariantProducts.includes(productId)) return;
+    setLoadingVariantProducts((current) => [...current, productId]);
+    setVariantLoadErrors((current) => ({ ...current, [productId]: false }));
+    try {
+      const result = await getShipmentProductVariants(Number(productId));
+      if (!result.ok) {
+        setVariantLoadErrors((current) => ({ ...current, [productId]: true }));
+        return;
+      }
+      setVariantsByProduct((current) => ({ ...current, [productId]: result.variants }));
+    } catch {
+      setVariantLoadErrors((current) => ({ ...current, [productId]: true }));
+    } finally {
+      setLoadingVariantProducts((current) => current.filter((id) => id !== productId));
+    }
+  }
 
   function updateLine(index: number, key: keyof ReceiptLine, value: string) {
     if (key === "sku") {
       const match = products.find((product) => product.sku === value.trim());
       if (match) {
         setLines((current) => current.map((line, i) => i === index
-          ? { ...line, mode: "existing", productId: String(match.id), sku: value }
+          ? { ...line, mode: "existing", productId: String(match.id), variantId: "", sku: value }
           : line));
+        void loadVariants(String(match.id));
         return;
       }
     }
     setLines((current) => current.map((line, i) => (i === index ? { ...line, [key]: value } : line)));
+  }
+
+  function selectProduct(index: number, productId: string) {
+    setLines((current) => current.map((line, i) => (i === index
+      ? { ...line, productId, variantId: "" }
+      : line)));
+    if (productId) void loadVariants(productId);
   }
 
   function setLineMode(index: number, mode: ReceiptLine["mode"]) {
@@ -76,6 +110,7 @@ export function PurchaseReceiptForm({
 
   const itemsJson = JSON.stringify(lines.map((line) => ({
     productId: line.mode === "existing" && line.productId ? Number(line.productId) : null,
+    variantId: line.mode === "existing" && line.variantId ? Number(line.variantId) : null,
     newProduct: line.mode === "new" ? {
       name: line.name.trim(),
       categoryId: line.categoryId ? Number(line.categoryId) : null,
@@ -178,7 +213,10 @@ export function PurchaseReceiptForm({
           </Button>
         </div>
         <div className="flex flex-col gap-3 p-3">
-          {lines.map((line, index) => (
+          {lines.map((line, index) => {
+            const variants = variantsByProduct[line.productId] ?? [];
+            const selectedVariant = variants.find((variant) => String(variant.id) === line.variantId);
+            return (
             <div key={index} className="flex flex-col gap-3 rounded-lg bg-background p-3">
               <div className="grid gap-3 sm:grid-cols-[minmax(0,2fr)_1fr]">
                 <Field label="نوع الصنف" htmlFor={`receipt-mode-${index}`}>
@@ -197,7 +235,7 @@ export function PurchaseReceiptForm({
                       <Select
                         id={`receipt-product-${index}`}
                         value={line.productId}
-                        onChange={(event) => updateLine(index, "productId", event.target.value)}
+                        onChange={(event) => selectProduct(index, event.target.value)}
                         required
                       >
                         <option value="">اختر المنتج</option>
@@ -208,8 +246,54 @@ export function PurchaseReceiptForm({
                         ))}
                       </Select>
                     </Field>
+                    {loadingVariantProducts.includes(line.productId) && (
+                      <p className="text-xs text-muted sm:col-span-2">جارِ تحميل ألوان المنتج…</p>
+                    )}
+                    {variantLoadErrors[line.productId] && (
+                      <p className="text-xs text-danger sm:col-span-2" role="alert">تعذر تحميل ألوان المنتج؛ أعد اختيار المنتج للمحاولة مجدداً.</p>
+                    )}
+                    {variants.length > 0 && (
+                      <div className="grid gap-3 sm:col-span-2 sm:grid-cols-[minmax(0,1fr)_auto]">
+                        <Field label="لون الصنف المستلم" htmlFor={`receipt-variant-${index}`}>
+                          <Select
+                            id={`receipt-variant-${index}`}
+                            value={line.variantId}
+                            onChange={(event) => updateLine(index, "variantId", event.target.value)}
+                          >
+                            <option value="">المخزون العام بدون لون</option>
+                            {variants.map((variant) => (
+                              <option key={variant.id} value={variant.id}>
+                                {variant.colorName} · متاح {variant.stock} قطعة
+                              </option>
+                            ))}
+                          </Select>
+                        </Field>
+                        {selectedVariant && (
+                          <div className="flex items-center gap-3 rounded-xl border border-border p-2">
+                            {imageUrl(selectedVariant.imagePath) && (
+                              <Image
+                                src={imageUrl(selectedVariant.imagePath)!}
+                                alt={`لون ${selectedVariant.colorName}`}
+                                width={52}
+                                height={52}
+                                className="h-13 w-13 rounded-lg object-cover"
+                              />
+                            )}
+                            <span
+                              className="h-5 w-5 shrink-0 rounded-full border border-border"
+                              style={{ backgroundColor: selectedVariant.colorHex }}
+                              aria-label={`اللون ${selectedVariant.colorName}`}
+                            />
+                            <div className="text-xs">
+                              <p className="font-semibold">{selectedVariant.colorName}</p>
+                              <p className="mt-1 text-muted">المتاح حالياً: {selectedVariant.stock} قطعة</p>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )}
                     <p className="text-xs text-muted sm:col-span-2">
-                      سيضاف عدد القطع إلى مخزون المنتج وتُحدّث تكلفته؛ يبقى سعر البيع كما هو.
+                      اختر لوناً لتحديث مخزونه، أو اتركه للمخزون العام. تُحدّث التكلفة ويبقى سعر البيع كما هو.
                     </p>
                   </>
                 ) : (
@@ -310,7 +394,8 @@ export function PurchaseReceiptForm({
                 </Button>
               </div>
             </div>
-          ))}
+            );
+          })}
         </div>
       </div>
 

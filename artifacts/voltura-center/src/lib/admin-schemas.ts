@@ -88,6 +88,7 @@ export const inventoryReceiptSchema = z.object({
   notes: z.string().trim().max(1000).optional().or(z.literal("")),
   items: z.array(z.object({
     productId: z.number().int().positive().nullable(),
+    variantId: z.number().int().positive().nullable().default(null),
     newProduct: z.object({
       name: z.string().trim().min(3, "اكتب اسم المنتج").max(200),
       categoryId: z.number().int().positive("اختر فئة المنتج"),
@@ -98,9 +99,16 @@ export const inventoryReceiptSchema = z.object({
     unitCostUsd: z.number().min(0).max(1_000_000).refine((v) => Math.round(v * 100) === v * 100, "سنتان كحد أقصى بعد الفاصلة"),
   }).refine((item) => (item.productId !== null) !== (item.newProduct !== null), {
     message: "اختر منتجاً موجوداً أو أدخل بيانات منتج جديد",
+  }).refine((item) => item.productId !== null || item.variantId === null, {
+    message: "اختر لوناً لمنتج موجود فقط",
   })).min(1, "أضف صنفاً واحداً على الأقل").max(100),
-}).refine((d) => new Set(d.items.map((item) => item.productId).filter((id): id is number => id !== null)).size === d.items.filter((item) => item.productId !== null).length, {
-  message: "لا تكرر المنتج الموجود في الشحنة نفسها",
+}).refine((d) => {
+  const keys = d.items
+    .filter((item) => item.productId !== null)
+    .map((item) => `${item.productId}:${item.variantId ?? "unassigned"}`);
+  return new Set(keys).size === keys.length;
+}, {
+  message: "لا تكرر اللون نفسه أو المخزون العام للمنتج في الشحنة",
   path: ["items"],
 }).refine((d) => {
   const totalUsd = d.shippingCostUsd + d.customsCostUsd + d.items.reduce((sum, item) => sum + item.quantity * item.unitCostUsd, 0);
@@ -158,6 +166,13 @@ export const salaryTemplateSchema = z.object({
   amount: z.coerce.number().positive().max(1_000_000_000_000),
   startsOn: z.string().regex(/^\d{4}-\d{2}-01$/, "يبدأ الراتب المتكرر في أول الشهر"),
   endsOn: z.string().optional().or(z.literal("")),
+});
+
+export const salaryTemplateUpdateSchema = z.object({
+  templateId: z.coerce.number().int().positive(),
+  amount: z.coerce.number().positive().max(1_000_000_000_000),
+  endsOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "اختر نهاية شهر صحيحة").optional().or(z.literal("")),
+  isActive: z.enum(["true", "false"]).transform((value) => value === "true"),
 });
 
 export const expensePaymentSchema = z.object({

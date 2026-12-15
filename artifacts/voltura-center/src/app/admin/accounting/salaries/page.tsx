@@ -1,6 +1,7 @@
-import { recordAccountingExpensePayment, saveSalaryExpense, saveSalaryTemplate } from "@/app/actions/admin";
+import { recordAccountingExpensePayment, saveSalaryExpense, saveSalaryTemplate, updateSalaryTemplate } from "@/app/actions/admin";
 import { AccountingPaymentForm } from "@/components/admin/accounting/accounting-payment-form";
 import { SalaryEntryForm } from "@/components/admin/accounting/salary-entry-form";
+import { SalaryTemplateManager } from "@/components/admin/accounting/salary-template-manager";
 import { AdminPageHeader, Panel, StatCard, Table } from "@/components/admin/ui";
 import { LinkButton } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/server";
@@ -9,20 +10,31 @@ import { formatDate, formatPrice } from "@/lib/format";
 export const metadata = { title: "رواتب الإدارة" };
 
 const todayInTripoli = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Tripoli" }).format(new Date());
+const formatRunDate = (value: string) => new Intl.DateTimeFormat("ar-LY", {
+  dateStyle: "medium",
+  timeStyle: "short",
+  timeZone: "Africa/Tripoli",
+}).format(new Date(value));
 
 export default async function SalariesPage() {
   const supabase = await createClient();
   const today = todayInTripoli();
-  const [{ data: salaries, error: salaryError }, { data: templates, error: templateError }] = await Promise.all([
+  const [
+    { data: salaries, error: salaryError },
+    { data: templates, error: templateError },
+    { data: salaryGenerationStatus, error: generationStatusError },
+  ] = await Promise.all([
     supabase.from("accounting_expenses").select("*").eq("expense_type", "salary").order("incurred_on", { ascending: false }).limit(60),
     supabase.from("accounting_expense_templates").select("*").eq("expense_type", "salary").order("is_active", { ascending: false }).order("title"),
+    supabase.rpc("get_monthly_salary_generation_status"),
   ]);
   const salaryIds = (salaries ?? []).map((salary) => salary.id);
   const paymentsResponse = salaryIds.length
     ? await supabase.from("accounting_expense_payments").select("expense_id,amount_lyd").in("expense_id", salaryIds)
     : null;
   const payments = paymentsResponse?.data ?? [];
-  const loadError = salaryError ?? templateError ?? paymentsResponse?.error;
+  const loadError = salaryError ?? templateError ?? generationStatusError ?? paymentsResponse?.error;
+  const latestRun = salaryGenerationStatus?.[0] ?? null;
   const paidBySalary = new Map<number, number>();
   for (const payment of payments) {
     paidBySalary.set(payment.expense_id, (paidBySalary.get(payment.expense_id) ?? 0) + Number(payment.amount_lyd));
@@ -54,6 +66,31 @@ export default async function SalariesPage() {
         <StatCard label="المتبقي غير المدفوع" value={formatPrice(outstanding)} tone={outstanding > 0 ? "warning" : "success"} />
       </div>
 
+      <Panel title="حالة إنشاء الراتب الشهري">
+        {!latestRun ? (
+          <div className="p-4 text-sm text-muted" role="status">
+            لم تتوفر حالة تشغيل الرواتب المجدول.
+          </div>
+        ) : latestRun.run_status === "failed" || !latestRun.job_exists ? (
+          <div className="p-4 text-sm text-danger" role="alert">
+            <p className="font-semibold">
+              {latestRun.run_status === "failed" ? "تعذّر آخر تشغيل لجدولة الرواتب." : "جدولة الرواتب غير مفعلة."}
+            </p>
+            {latestRun.started_at && <p className="mt-1">آخر محاولة: {formatRunDate(latestRun.started_at)}</p>}
+            <p className="mt-1">{latestRun.details}</p>
+          </div>
+        ) : latestRun?.run_status === "succeeded" ? (
+          <div className="p-4 text-sm text-success" role="status">
+            <p className="font-semibold">آخر تشغيل مجدول اكتمل بنجاح.</p>
+            {latestRun.started_at && <p className="mt-1">وقت التشغيل: {formatRunDate(latestRun.started_at)}</p>}
+          </div>
+        ) : (
+          <div className="p-4 text-sm text-muted" role="status">
+            <p>{latestRun?.details ?? "لم يُسجل تشغيل مجدول حتى الآن."}</p>
+          </div>
+        )}
+      </Panel>
+
       <div className="grid gap-6 xl:grid-cols-2">
         <Panel title="تسجيل راتب">
           <div className="p-4">
@@ -65,25 +102,7 @@ export default async function SalariesPage() {
             <SalaryEntryForm action={saveSalaryTemplate} mode="template" today={today} />
           </div>
           {templates?.length ? (
-            <div className="border-t border-border px-4 py-3">
-              <h3 className="mb-2 text-sm font-semibold">جداول الرواتب</h3>
-              <ul className="divide-y divide-border text-sm">
-                {templates.map((template) => {
-                  const ended = Boolean(template.ends_on && template.ends_on < today);
-                  return (
-                    <li key={template.id} className="flex flex-wrap justify-between gap-2 py-2">
-                      <span>
-                        {template.title}
-                        {!template.is_active || ended ? <span className="ms-2 text-xs text-muted">منتهي أو متوقف</span> : null}
-                      </span>
-                      <span className="num text-muted">
-                        {formatPrice(Number(template.amount_lyd))} / شهر · اليوم الأول · يبدأ {formatDate(template.starts_on)}
-                      </span>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
+            <SalaryTemplateManager templates={templates} action={updateSalaryTemplate} />
           ) : null}
         </Panel>
       </div>
