@@ -45,9 +45,19 @@ export async function signUp(input: unknown, next?: string): Promise<Result> {
   if (error) {
     return { ok: false, message: error.code === "user_already_exists" ? "هذا البريد مسجّل مسبقاً، سجّل دخولك" : "تعذّر إنشاء الحساب، حاول مرة أخرى" };
   }
-  if (!data.session) return { ok: true, message: "أرسلنا رسالة تأكيد إلى بريدك. افتحها لتفعيل الحساب." };
-  revalidatePath("/", "layout");
-  redirect(safeNext(next));
+  if (data.user && data.user.identities?.length === 0) {
+    return { ok: false, message: "هذا البريد مسجّل مسبقاً، سجّل دخولك أو أعد إرسال رسالة التأكيد." };
+  }
+  const loginUrl = (status: string) =>
+    `/account/login?${status}=1&next=${encodeURIComponent(safeNext(next))}`;
+  if (data.session) {
+    // A session means email confirmations are disabled in the connected Supabase project.
+    // Sign out so the customer reaches the requested login screen without implying email was sent.
+    await supabase.auth.signOut();
+    revalidatePath("/", "layout");
+    redirect(loginUrl("confirmation_disabled"));
+  }
+  redirect(loginUrl("registered"));
 }
 
 export async function sendPasswordReset(input: unknown): Promise<Result> {
