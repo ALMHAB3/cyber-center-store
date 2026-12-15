@@ -91,10 +91,18 @@ export const accountingSupplierSchema = z.object({
   notes: z.string().trim().max(1000).optional().or(z.literal("")),
 });
 
+const supplierInvoiceAttachmentSchema = z.object({
+  path: z.string().trim().min(1).max(500),
+  fileName: z.string().trim().min(1).max(240),
+  contentType: z.enum(["application/pdf", "image/jpeg", "image/png", "image/webp"]),
+  fileSize: z.number().int().positive().max(15 * 1024 * 1024),
+});
+
 export const inventoryReceiptSchema = z.object({
   supplierId: z.coerce.number().int().positive("اختر المورد"),
   idempotencyKey: z.string().uuid("معرّف طلب الشحنة غير صحيح"),
   invoiceRef: z.string().trim().max(120).optional().or(z.literal("")),
+  invoiceAttachments: z.array(supplierInvoiceAttachmentSchema).max(10, "الحد الأقصى 10 ملفات للفاتورة"),
   receivedOn: accountingDate,
   shippingCostUsd: z.coerce.number().min(0).max(1_000_000_000_000).refine((v) => Math.round(v * 100) === v * 100, "سنتان كحد أقصى بعد الفاصلة"),
   customsCostUsd: z.coerce.number().min(0).max(1_000_000_000_000).refine((v) => Math.round(v * 100) === v * 100, "سنتان كحد أقصى بعد الفاصلة"),

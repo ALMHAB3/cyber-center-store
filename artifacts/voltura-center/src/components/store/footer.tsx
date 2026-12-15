@@ -95,7 +95,7 @@ export async function Footer() {
           </ul>
           <h2 className="mb-3 mt-6 text-sm font-semibold text-primary">طرق الدفع</h2>
           <ul className="flex flex-wrap gap-2">
-            {Object.values(paymentMethods).map((m) => (
+            {Object.entries(paymentMethods).filter(([key]) => key !== "bank_transfer").map(([, m]) => (
               <li key={m.short} className="rounded-lg border border-white/15 bg-white/5 px-2.5 py-1 text-xs text-ink-foreground">
                 {m.short}
               </li>

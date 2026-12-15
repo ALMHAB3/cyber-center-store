@@ -35,7 +35,7 @@ export default async function PurchasesPage() {
     getUsdRate(),
   ]);
   const receiptIds = (receipts ?? []).map((receipt) => receipt.id);
-  const [itemsResponse, paymentsResponse] = receiptIds.length
+  const [itemsResponse, paymentsResponse, attachmentsResponse] = receiptIds.length
     ? await Promise.all([
       supabase.from("inventory_receipt_items").select("*").in("receipt_id", receiptIds),
       supabase.from("supplier_payments")
@@ -43,10 +43,16 @@ export default async function PurchasesPage() {
         .in("receipt_id", receiptIds)
         .order("paid_on", { ascending: true })
         .order("id", { ascending: true }),
+      supabase.from("inventory_receipt_attachments").select("*").in("receipt_id", receiptIds).order("created_at"),
     ])
-    : [null, null];
+    : [null, null, null];
   const items = itemsResponse?.data ?? [];
   const payments = paymentsResponse?.data ?? [];
+  const attachments = attachmentsResponse?.data ?? [];
+  const signedAttachments = await Promise.all(attachments.map(async (attachment) => {
+    const { data, error } = await supabase.storage.from("supplier-invoices").createSignedUrl(attachment.object_path, 300);
+    return { ...attachment, signedUrl: error ? null : data.signedUrl };
+  }));
   const productIds = [...new Set(items.map((item) => item.product_id))];
   const variantIds = [...new Set(items.map((item) => item.variant_id).filter((id): id is number => id !== null))];
   const [stockResponse, variantsResponse] = await Promise.all([
@@ -59,11 +65,15 @@ export default async function PurchasesPage() {
   ]);
   const currentStockByProduct = new Map((stockResponse.data ?? []).map((product) => [product.id, Number(product.stock)]));
   const currentVariantById = new Map((variantsResponse.data ?? []).map((variant) => [variant.id, variant]));
-  const loadError = supplierError ?? productError ?? categoryError ?? brandError ?? receiptError ?? itemsResponse?.error ?? paymentsResponse?.error ?? stockResponse.error ?? variantsResponse.error;
+  const loadError = supplierError ?? productError ?? categoryError ?? brandError ?? receiptError ?? itemsResponse?.error ?? paymentsResponse?.error ?? attachmentsResponse?.error ?? stockResponse.error ?? variantsResponse.error;
   const supplierNames = new Map((suppliers ?? []).map((supplier) => [supplier.id, supplier.name]));
   const itemsByReceipt = new Map<string, typeof items>();
   for (const item of items) {
     itemsByReceipt.set(item.receipt_id, [...(itemsByReceipt.get(item.receipt_id) ?? []), item]);
+  }
+  const attachmentsByReceipt = new Map<string, typeof signedAttachments>();
+  for (const attachment of signedAttachments) {
+    attachmentsByReceipt.set(attachment.receipt_id, [...(attachmentsByReceipt.get(attachment.receipt_id) ?? []), attachment]);
   }
   const paidByReceipt = new Map<string, { lyd: number; usd: number; legacyLyd: number }>();
   const paymentsByReceipt = new Map<string, NonNullable<typeof paymentsResponse>["data"]>();
@@ -196,6 +206,21 @@ export default async function PurchasesPage() {
                     <td>
                       <p className="font-semibold">{receipt.invoice_ref || receipt.id.slice(0, 8)}</p>
                       <p className="text-xs text-muted">{supplierNames.get(receipt.supplier_id) ?? "مورد غير معروف"}</p>
+                      {attachmentsByReceipt.get(receipt.id)?.map((attachment) => (
+                        attachment.signedUrl ? (
+                          <a
+                            key={attachment.id}
+                            href={attachment.signedUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="mt-1 block max-w-56 truncate text-xs font-medium text-primary-strong underline"
+                          >
+                            فتح الفاتورة الأصلية: {attachment.file_name}
+                          </a>
+                        ) : (
+                          <span key={attachment.id} className="mt-1 block text-xs text-danger">تعذر فتح مرفق {attachment.file_name}</span>
+                        )
+                      ))}
                     </td>
                     <td className="whitespace-nowrap">{formatDate(receipt.received_on)}</td>
                     <td className="min-w-48">

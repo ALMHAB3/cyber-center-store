@@ -324,8 +324,28 @@ isOneToOne: false
                   Update: {
                     "created_at"?: string,"created_by"?: string | null,"customs_cost_lyd"?: number,"customs_cost_usd"?: number | null,"exchange_rate"?: number | null,"goods_cost_lyd"?: number,"goods_cost_usd"?: number | null,"id"?: string,"invoice_ref"?: string | null,"notes"?: string | null,"paid_before_system_lyd"?: number,"paid_before_system_note"?: string | null,"received_on"?: string,"shipping_cost_lyd"?: number,"shipping_cost_usd"?: number | null,"supplier_id"?: number,"total_cost_lyd"?: number,"total_cost_usd"?: number | null
                   }
-                  Relationships: []
-                },"order_costs": {
+                   Relationships: []
+                 },"inventory_receipt_attachments": {
+                   Row: {
+                     "content_type": string,"created_at": string,"file_name": string,"file_size": number,"id": number,"object_path": string,"receipt_id": string,"uploaded_by": string | null
+                   }
+                   ComputedFields: never
+                   Insert: {
+                     "content_type": string,"created_at"?: string,"file_name": string,"file_size": number,"id"?: never,"object_path": string,"receipt_id": string,"uploaded_by"?: string | null
+                   }
+                   Update: {
+                     "content_type"?: string,"created_at"?: string,"file_name"?: string,"file_size"?: number,"id"?: never,"object_path"?: string,"receipt_id"?: string,"uploaded_by"?: string | null
+                   }
+                   Relationships: [
+                     {
+       foreignKeyName: "inventory_receipt_attachments_receipt_id_fkey"
+       columns: ["receipt_id"]
+ isOneToOne: false
+       referencedRelation: "inventory_receipts"
+       referencedColumns: ["id"]
+     }
+                   ]
+                 },"order_costs": {
                   Row: {
                     "cost_total": number,"order_id": string
                   }

@@ -198,14 +198,21 @@ export async function saveAccountingSupplier(_: ActionResult | null, fd: FormDat
 export async function receiveInventoryShipment(_: ActionResult | null, fd: FormData): Promise<ActionResult> {
   await requireAdmin();
   let items: unknown;
+  let invoiceAttachments: unknown;
   try {
     items = JSON.parse(String(fd.get("itemsJson") ?? ""));
   } catch {
     return { ok: false, message: "تحقق من قائمة المنتجات في الشحنة" };
   }
+  try {
+    invoiceAttachments = JSON.parse(String(fd.get("invoiceAttachmentsJson") ?? "[]"));
+  } catch {
+    return { ok: false, message: "تحقق من ملفات فاتورة المورد المرفقة" };
+  }
   const parsed = inventoryReceiptSchema.safeParse({
     supplierId: fd.get("supplierId"),
     invoiceRef: str(fd, "invoiceRef"),
+    invoiceAttachments,
     receivedOn: str(fd, "receivedOn"),
     shippingCostUsd: fd.get("shippingCostUsd") || 0,
     customsCostUsd: fd.get("customsCostUsd") || 0,
@@ -216,6 +223,22 @@ export async function receiveInventoryShipment(_: ActionResult | null, fd: FormD
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
   const d = parsed.data;
   const supabase = await createClient();
+  const invoiceFolder = `receipts/${d.idempotencyKey}`;
+  const invoicePaths = new Set(d.invoiceAttachments.map((attachment) => attachment.path));
+  const validInvoicePath = new RegExp(`^${invoiceFolder}/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.(pdf|jpg|png|webp)$`, "i");
+  if (invoicePaths.size !== d.invoiceAttachments.length || d.invoiceAttachments.some((attachment) => !validInvoicePath.test(attachment.path))) {
+    return { ok: false, message: "مسار أحد مرفقات الفاتورة غير صحيح؛ أعد رفع الملف" };
+  }
+  if (d.invoiceAttachments.length) {
+    const { data: uploadedFiles, error: uploadedFilesError } = await supabase.storage
+      .from("supplier-invoices")
+      .list(invoiceFolder, { limit: 20 });
+    if (uploadedFilesError) return { ok: false, message: "تعذر التحقق من الملفات المرفوعة للفاتورة" };
+    const availablePaths = new Set((uploadedFiles ?? []).map((file) => `${invoiceFolder}/${file.name}`));
+    if (d.invoiceAttachments.some((attachment) => !availablePaths.has(attachment.path))) {
+      return { ok: false, message: "لم نعثر على أحد ملفات الفاتورة المرفوعة؛ أعد رفعه" };
+    }
+  }
   const { data, error } = await supabase.rpc("receive_inventory_shipment_usd_idempotent", {
     p_supplier_id: d.supplierId,
     p_invoice_ref: d.invoiceRef || "",
@@ -256,6 +279,23 @@ export async function receiveInventoryShipment(_: ActionResult | null, fd: FormD
   });
   if (error) return dbError(error);
   const result = data && typeof data === "object" && !Array.isArray(data) ? data as Record<string, unknown> : {};
+  const receiptId = typeof result.receipt_id === "string" ? result.receipt_id : "";
+  if (!receiptId) return { ok: false, message: "تمت معالجة الشحنة لكن تعذر ربط رقم الفاتورة" };
+  if (d.invoiceAttachments.length) {
+    const { error: attachmentsError } = await supabase.from("inventory_receipt_attachments").upsert(
+      d.invoiceAttachments.map((attachment) => ({
+        receipt_id: receiptId,
+        object_path: attachment.path,
+        file_name: attachment.fileName,
+        content_type: attachment.contentType,
+        file_size: attachment.fileSize,
+      })),
+      { onConflict: "object_path", ignoreDuplicates: true },
+    );
+    if (attachmentsError) {
+      return { ok: false, message: "سُجلت الشحنة لكن تعذر ربط ملفات الفاتورة؛ أعد إرسال النموذج" };
+    }
+  }
   revalidatePath("/admin/accounting/purchases");
   revalidatePath("/admin/accounting");
   revalidatePath("/admin/products");
@@ -265,7 +305,9 @@ export async function receiveInventoryShipment(_: ActionResult | null, fd: FormD
     ok: true,
     message: result.already_processed
       ? "هذه الشحنة مسجلة مسبقاً؛ لم يُضف المخزون مرة أخرى"
-      : "تم تسجيل الشحنة بالقطع وتوزيع الشحن والجمارك على تكلفة القطعة وتحديث المخزون",
+      : d.invoiceAttachments.length
+        ? "تم تسجيل الشحنة وربط ملفات فاتورة المورد الأصلية"
+        : "تم تسجيل الشحنة بالقطع وتوزيع الشحن والجمارك على تكلفة القطعة وتحديث المخزون",
   };
 }
 

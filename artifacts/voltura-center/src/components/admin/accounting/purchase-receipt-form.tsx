@@ -2,7 +2,9 @@
 
 import { useActionState, useEffect, useRef, useState } from "react";
 import Image from "next/image";
+import { FileText, Loader2, X } from "lucide-react";
 import { getShipmentProductVariants, receiveInventoryShipment } from "@/app/actions/admin";
+import { createClient } from "@/lib/supabase/client";
 import {
   emptyShipmentProductDraft,
   ShipmentProductFields,
@@ -25,6 +27,21 @@ type ReceiptLine = {
   quantity: string;
   unitCostUsd: string;
 };
+type InvoiceAttachmentDraft = {
+  path: string;
+  fileName: string;
+  contentType: "application/pdf" | "image/jpeg" | "image/png" | "image/webp";
+  fileSize: number;
+};
+
+const MAX_INVOICE_FILES = 10;
+const MAX_INVOICE_FILE_BYTES = 15 * 1024 * 1024;
+const INVOICE_FILE_TYPES = {
+  "application/pdf": "pdf",
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+} as const;
 
 const emptyLine = (mode: ReceiptLine["mode"], categoryId = ""): ReceiptLine => ({
   mode,
@@ -63,6 +80,10 @@ export function PurchaseReceiptForm({
   const [variantLoadErrors, setVariantLoadErrors] = useState<Record<string, boolean>>({});
   const [shippingCostUsd, setShippingCostUsd] = useState("0");
   const [customsCostUsd, setCustomsCostUsd] = useState("0");
+  const [invoiceAttachments, setInvoiceAttachments] = useState<InvoiceAttachmentDraft[]>([]);
+  const [uploadingInvoices, setUploadingInvoices] = useState(false);
+  const [invoiceUploadError, setInvoiceUploadError] = useState<string | null>(null);
+  const invoiceInputRef = useRef<HTMLInputElement>(null);
 
   async function loadVariants(productId: string) {
     if (!productId || variantsByProduct[productId] || loadingVariantProducts.includes(productId)) return;
@@ -154,12 +175,74 @@ export function PurchaseReceiptForm({
 
   useEffect(() => {
     if (!state?.ok) return;
+    setInvoiceAttachments([]);
+    if (invoiceInputRef.current) invoiceInputRef.current.value = "";
     const keyInput = formRef.current?.elements.namedItem("idempotencyKey");
     if (!(keyInput instanceof HTMLInputElement)) return;
     const nextKey = crypto.randomUUID();
     keyInput.value = nextKey;
     sessionStorage.setItem("voltura:shipment-idempotency-key", nextKey);
   }, [state]);
+
+  async function uploadInvoiceFiles(files: FileList | null) {
+    if (!files?.length) return;
+    setInvoiceUploadError(null);
+    const selected = Array.from(files);
+    if (invoiceAttachments.length + selected.length > MAX_INVOICE_FILES) {
+      setInvoiceUploadError(`يمكن إرفاق ${MAX_INVOICE_FILES} ملفات كحد أقصى لكل فاتورة`);
+      if (invoiceInputRef.current) invoiceInputRef.current.value = "";
+      return;
+    }
+    const keyInput = formRef.current?.elements.namedItem("idempotencyKey");
+    if (!(keyInput instanceof HTMLInputElement) || !keyInput.value) {
+      setInvoiceUploadError("تعذر تجهيز رقم الشحنة؛ أعد تحميل الصفحة ثم حاول مجدداً");
+      return;
+    }
+
+    const supabase = createClient();
+    const uploaded: InvoiceAttachmentDraft[] = [];
+    setUploadingInvoices(true);
+    for (const file of selected) {
+      const extension = INVOICE_FILE_TYPES[file.type as keyof typeof INVOICE_FILE_TYPES];
+      if (!extension) {
+        setInvoiceUploadError(`صيغة ${file.name} غير مدعومة؛ اختر PDF أو JPG أو PNG أو WEBP`);
+        break;
+      }
+      if (file.size <= 0 || file.size > MAX_INVOICE_FILE_BYTES) {
+        setInvoiceUploadError(`حجم ${file.name} يجب أن يكون أقل من 15 ميغابايت`);
+        break;
+      }
+      const path = `receipts/${keyInput.value}/${crypto.randomUUID()}.${extension}`;
+      const { error } = await supabase.storage.from("supplier-invoices").upload(path, file, {
+        cacheControl: "3600",
+        contentType: file.type,
+        upsert: false,
+      });
+      if (error) {
+        setInvoiceUploadError(`تعذر رفع ${file.name}: ${error.message}`);
+        break;
+      }
+      uploaded.push({
+        path,
+        fileName: file.name.slice(0, 240),
+        contentType: file.type as InvoiceAttachmentDraft["contentType"],
+        fileSize: file.size,
+      });
+    }
+    if (uploaded.length) setInvoiceAttachments((current) => [...current, ...uploaded]);
+    setUploadingInvoices(false);
+    if (invoiceInputRef.current) invoiceInputRef.current.value = "";
+  }
+
+  async function removeInvoiceAttachment(attachment: InvoiceAttachmentDraft) {
+    setInvoiceUploadError(null);
+    const { error } = await createClient().storage.from("supplier-invoices").remove([attachment.path]);
+    if (error) {
+      setInvoiceUploadError(`تعذر حذف الملف ${attachment.fileName}`);
+      return;
+    }
+    setInvoiceAttachments((current) => current.filter((file) => file.path !== attachment.path));
+  }
 
   return (
     <form ref={formRef} action={formAction} className="flex flex-col gap-4 p-4">
@@ -176,6 +259,18 @@ export function PurchaseReceiptForm({
         </Field>
         <Field label="رقم فاتورة المورد" htmlFor="receipt-invoice">
           <Input id="receipt-invoice" name="invoiceRef" maxLength={120} />
+        </Field>
+        <Field label="فاتورة المورد الأصلية" htmlFor="receipt-invoice-files">
+          <Input
+            ref={invoiceInputRef}
+            id="receipt-invoice-files"
+            type="file"
+            accept="application/pdf,image/jpeg,image/png,image/webp"
+            multiple
+            disabled={uploadingInvoices}
+            onChange={(event) => uploadInvoiceFiles(event.target.files)}
+          />
+          <p className="mt-1 text-xs text-muted">PDF أو JPG أو PNG أو WEBP · حتى 10 ملفات · 15 ميغابايت لكل ملف. تحفظ الملفات بشكل خاص ولا يراها إلا المدير.</p>
         </Field>
         <Field label="تكلفة الشحن بالدولار" htmlFor="receipt-shipping">
           <Input
@@ -209,6 +304,30 @@ export function PurchaseReceiptForm({
           <Input id="receipt-notes" name="notes" maxLength={1000} />
         </Field>
       </div>
+
+      {invoiceAttachments.length > 0 && (
+        <ul className="flex flex-col gap-2 rounded-xl border border-border p-3">
+          {invoiceAttachments.map((attachment) => (
+            <li key={attachment.path} className="flex items-center justify-between gap-3 text-sm">
+              <span className="flex min-w-0 items-center gap-2">
+                <FileText size={16} className="shrink-0 text-primary-strong" aria-hidden />
+                <span className="truncate">{attachment.fileName}</span>
+                <span className="shrink-0 text-xs text-muted">{(attachment.fileSize / 1024 / 1024).toFixed(1)} MB</span>
+              </span>
+              <Button type="button" variant="ghost" size="sm" onClick={() => removeInvoiceAttachment(attachment)} disabled={uploadingInvoices}>
+                <X size={15} aria-hidden />
+                إزالة
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {uploadingInvoices && (
+        <p className="flex items-center gap-2 text-sm text-muted" role="status">
+          <Loader2 size={16} className="animate-spin" aria-hidden /> جارٍ رفع ملفات الفاتورة...
+        </p>
+      )}
+      {invoiceUploadError && <p className="text-sm text-danger" role="alert">{invoiceUploadError}</p>}
 
       <div className="rounded-xl border border-border">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border p-3">
@@ -382,9 +501,10 @@ export function PurchaseReceiptForm({
       </div>
 
       <input type="hidden" name="itemsJson" value={itemsJson} />
+      <input type="hidden" name="invoiceAttachmentsJson" value={JSON.stringify(invoiceAttachments)} readOnly />
       {state && <FormMessage tone={state.ok ? "success" : "danger"}>{state.message}</FormMessage>}
-      <Button type="submit" disabled={pending || !suppliers.length || (!products.length && !categories.length)} className="self-start">
-        {pending ? "جارِ تسجيل الشحنة…" : "تسجيل الشحنة بالدولار وتحديث المخزون"}
+      <Button type="submit" disabled={pending || uploadingInvoices || !suppliers.length || (!products.length && !categories.length)} className="self-start">
+        {pending ? "جارِ تسجيل الشحنة…" : uploadingInvoices ? "جارِ رفع الملفات…" : "تسجيل الشحنة بالدولار وتحديث المخزون"}
       </Button>
       {!suppliers.length && <p className="text-sm text-warning">أضف مورداً أولاً لتسجيل الشحنات.</p>}
       {!categories.length && <p className="text-sm text-warning">لا توجد فئات نشطة؛ أضف فئة قبل إنشاء منتجات جديدة.</p>}
