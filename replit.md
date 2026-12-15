@@ -32,7 +32,7 @@ Arabic RTL electronics storefront from `ALMHAB3/Voltura.Center`, using Supabase 
 
 ## Product
 
-The app is an Arabic electronics storefront with search, categories, product pages, guest carts and checkout, and order tracking. Customer self-registration is disabled. The owner signs in at `/admin` and can invite product managers, who may add products and view daily sales only.
+The app is an Arabic electronics storefront with search, categories, product pages, guest carts and checkout, and order tracking. Customer self-registration is disabled. The owner signs in at `/admin` and can add product managers by email invitation or username/password; product managers may add products and view daily sales only. Username accounts use a non-routable internal Auth email and rely on the owner for password resets.
 
 ## Gotchas
 

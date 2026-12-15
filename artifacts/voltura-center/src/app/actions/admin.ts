@@ -52,19 +52,30 @@ function refreshStore() {
 
 export async function inviteProductAdmin(_previous: ActionResult | null, formData: FormData): Promise<ActionResult> {
   await requireAdmin();
-  const parsedEmail = z.string().trim().email("أدخل بريداً إلكترونياً صحيحاً").max(200).safeParse(str(formData, "email"));
-  if (!parsedEmail.success) return { ok: false, message: parsedEmail.error.issues[0].message };
+  const parsed = z.object({
+    name: z.string().trim().min(2, "اكتب اسم المدير").max(100),
+    email: z.string().trim().email("أدخل بريداً إلكترونياً صحيحاً").max(200),
+  }).safeParse({ name: str(formData, "name"), email: str(formData, "email") });
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
 
   const service = createServiceRoleClient();
   const redirectTo = new URL("/auth/callback?next=/admin", site.url).toString();
-  const { data, error } = await service.auth.admin.inviteUserByEmail(parsedEmail.data, { redirectTo });
+  const { data, error } = await service.auth.admin.inviteUserByEmail(parsed.data.email, {
+    data: { full_name: parsed.data.name },
+    redirectTo,
+  });
   if (error || !data.user) {
     return { ok: false, message: "تعذّر إرسال الدعوة. تحقق من البريد أو من إعدادات البريد في Supabase." };
   }
 
   const { error: profileError } = await service
     .from("profiles")
-    .upsert({ id: data.user.id, role: "admin", is_owner: false }, { onConflict: "id" });
+    .upsert({
+      id: data.user.id,
+      role: "admin",
+      is_owner: false,
+      full_name: parsed.data.name,
+    }, { onConflict: "id" });
   if (profileError) {
     await service.auth.admin.deleteUser(data.user.id);
     return { ok: false, message: "تعذّر إعداد صلاحيات المدير؛ أُلغيت الدعوة." };
@@ -72,6 +83,83 @@ export async function inviteProductAdmin(_previous: ActionResult | null, formDat
 
   revalidatePath("/admin/admins");
   return { ok: true, message: "أُرسلت الدعوة. سيضبط المدير كلمة مروره من رسالة البريد." };
+}
+
+export async function createUsernameProductAdmin(_previous: ActionResult | null, formData: FormData): Promise<ActionResult> {
+  await requireAdmin();
+  const parsed = z.object({
+    name: z.string().trim().min(2, "اكتب اسم المدير").max(100),
+    username: z.string().trim().toLowerCase().regex(/^[a-z0-9][a-z0-9_-]{2,31}$/, "اسم المستخدم 3–32 حرفاً إنجليزياً أو رقماً أو شرطة"),
+    password: z.string().min(8, "كلمة المرور 8 أحرف على الأقل").max(128, "كلمة المرور طويلة جداً"),
+  }).safeParse({
+    name: str(formData, "name"),
+    username: str(formData, "username"),
+    password: str(formData, "password"),
+  });
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
+
+  const service = createServiceRoleClient();
+  const { data: existing, error: lookupError } = await service
+    .from("profiles")
+    .select("id")
+    .eq("username", parsed.data.username)
+    .maybeSingle();
+  if (lookupError) return { ok: false, message: "تعذّر التحقق من اسم المستخدم." };
+  if (existing) return { ok: false, message: "اسم المستخدم مستخدم بالفعل." };
+
+  const internalEmail = `${parsed.data.username}@admins.volturacenter.invalid`;
+  const { data, error } = await service.auth.admin.createUser({
+    email: internalEmail,
+    password: parsed.data.password,
+    email_confirm: true,
+    user_metadata: { full_name: parsed.data.name },
+  });
+  if (error || !data.user) {
+    return { ok: false, message: "تعذّر إنشاء الحساب. تحقق من اسم المستخدم ثم أعد المحاولة." };
+  }
+
+  const { error: profileError } = await service
+    .from("profiles")
+    .upsert({
+      id: data.user.id,
+      role: "admin",
+      is_owner: false,
+      full_name: parsed.data.name,
+      username: parsed.data.username,
+    }, { onConflict: "id" });
+  if (profileError) {
+    await service.auth.admin.deleteUser(data.user.id);
+    return { ok: false, message: "تعذّر إعداد صلاحيات المدير؛ أُلغي الحساب." };
+  }
+
+  revalidatePath("/admin/admins");
+  return { ok: true, message: "تم إنشاء الحساب من دون إرسال بريد. أعطِ المدير اسم المستخدم وكلمة المرور عبر قناة آمنة." };
+}
+
+export async function resetUsernameProductAdminPassword(_previous: ActionResult | null, formData: FormData): Promise<ActionResult> {
+  await requireAdmin();
+  const parsed = z.object({
+    username: z.string().trim().toLowerCase().regex(/^[a-z0-9][a-z0-9_-]{2,31}$/, "اسم المستخدم غير صالح"),
+    password: z.string().min(8, "كلمة المرور 8 أحرف على الأقل").max(128, "كلمة المرور طويلة جداً"),
+  }).safeParse({
+    username: str(formData, "username"),
+    password: str(formData, "password"),
+  });
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
+
+  const service = createServiceRoleClient();
+  const { data: profile, error: lookupError } = await service
+    .from("profiles")
+    .select("id")
+    .eq("username", parsed.data.username)
+    .eq("role", "admin")
+    .eq("is_owner", false)
+    .maybeSingle();
+  if (lookupError || !profile) return { ok: false, message: "لم يتم العثور على مدير بهذا الاسم." };
+
+  const { error } = await service.auth.admin.updateUserById(profile.id, { password: parsed.data.password });
+  if (error) return { ok: false, message: "تعذّر تغيير كلمة المرور." };
+  return { ok: true, message: "تم تغيير كلمة مرور المدير من دون إرسال بريد." };
 }
 
 // ───────────── Products ─────────────

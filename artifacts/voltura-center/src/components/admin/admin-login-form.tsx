@@ -7,7 +7,8 @@ import { Field, FormMessage, Input } from "@/components/ui/form";
 
 export function AdminLoginForm() {
   const [mode, setMode] = useState<"login" | "reset">("login");
-  const [email, setEmail] = useState("");
+  const [identifier, setIdentifier] = useState("");
+  const [resetEmail, setResetEmail] = useState("");
   const [password, setPassword] = useState("");
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, startTransition] = useTransition();
@@ -16,7 +17,7 @@ export function AdminLoginForm() {
     event.preventDefault();
     setMessage(null);
     startTransition(async () => {
-      const result = await adminSignIn({ email, password });
+      const result = await adminSignIn({ identifier, password });
       if (result) setMessage({ ok: result.ok, text: result.message ?? "تعذّر تسجيل الدخول." });
     });
   };
@@ -25,7 +26,7 @@ export function AdminLoginForm() {
     event.preventDefault();
     setMessage(null);
     startTransition(async () => {
-      const result = await sendPasswordReset({ email });
+      const result = await sendPasswordReset({ email: resetEmail });
       if (result) setMessage({ ok: result.ok, text: result.message ?? "تعذّر إرسال الرابط." });
     });
   };
@@ -41,8 +42,8 @@ export function AdminLoginForm() {
             autoComplete="email"
             className="text-end"
             required
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
+            value={resetEmail}
+            onChange={(event) => setResetEmail(event.target.value)}
           />
         </Field>
         {message && <FormMessage tone={message.ok ? "success" : "danger"}>{message.text}</FormMessage>}
@@ -58,16 +59,16 @@ export function AdminLoginForm() {
 
   return (
     <form onSubmit={submitLogin} className="flex flex-col gap-4">
-      <Field label="البريد الإلكتروني" htmlFor="admin-email">
+      <Field label="البريد الإلكتروني أو اسم المستخدم" htmlFor="admin-identifier">
         <Input
-          id="admin-email"
-          type="email"
+          id="admin-identifier"
+          type="text"
           dir="ltr"
           autoComplete="username"
           className="text-end"
           required
-          value={email}
-          onChange={(event) => setEmail(event.target.value)}
+          value={identifier}
+          onChange={(event) => setIdentifier(event.target.value)}
         />
       </Field>
       <Field label="كلمة المرور" htmlFor="admin-password">
@@ -83,9 +84,10 @@ export function AdminLoginForm() {
         />
       </Field>
       {message && <FormMessage>{message.text}</FormMessage>}
-      <button type="button" onClick={() => { setMode("reset"); setMessage(null); }} className="self-start text-sm font-semibold text-primary-strong hover:underline">
+      <button type="button" onClick={() => { setResetEmail(identifier.includes("@") ? identifier : ""); setMode("reset"); setMessage(null); }} className="self-start text-sm font-semibold text-primary-strong hover:underline">
         نسيت كلمة المرور؟
       </button>
+      <p className="-mt-3 text-xs text-muted">حساب اسم المستخدم وكلمة مروره يستعيدها من المالك.</p>
       <Button type="submit" size="lg" disabled={pending}>
         {pending ? "جارٍ التحقق..." : "تسجيل الدخول"}
       </Button>

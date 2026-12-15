@@ -543,14 +543,14 @@ isOneToOne: false
                   ]
                 },"profiles": {
                   Row: {
-                    "created_at": string,"full_name": string | null,"id": string,"is_owner": boolean,"phone": string | null,"preferred_currency": string,"role": Database["public"]['Enums']["user_role"],"updated_at": string
+                    "created_at": string,"full_name": string | null,"id": string,"is_owner": boolean,"phone": string | null,"preferred_currency": string,"role": Database["public"]['Enums']["user_role"],"updated_at": string,"username": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"full_name"?: string | null,"id": string,"is_owner"?: boolean,"phone"?: string | null,"preferred_currency"?: string,"role"?: Database["public"]['Enums']["user_role"],"updated_at"?: string
+                    "created_at"?: string,"full_name"?: string | null,"id": string,"is_owner"?: boolean,"phone"?: string | null,"preferred_currency"?: string,"role"?: Database["public"]['Enums']["user_role"],"updated_at"?: string,"username"?: string | null
                   }
                   Update: {
-                    "created_at"?: string,"full_name"?: string | null,"id"?: string,"is_owner"?: boolean,"phone"?: string | null,"preferred_currency"?: string,"role"?: Database["public"]['Enums']["user_role"],"updated_at"?: string
+                    "created_at"?: string,"full_name"?: string | null,"id"?: string,"is_owner"?: boolean,"phone"?: string | null,"preferred_currency"?: string,"role"?: Database["public"]['Enums']["user_role"],"updated_at"?: string,"username"?: string | null
                   }
                   Relationships: [
                     

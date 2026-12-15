@@ -21,7 +21,18 @@ export const checkoutSchema = z.object({
 export type CheckoutInput = z.input<typeof checkoutSchema>;
 
 export const loginSchema = z.object({
-  email: z.string().trim().email("أدخل بريداً إلكترونياً صحيحاً"),
+  identifier: z
+    .string()
+    .trim()
+    .min(3, "أدخل البريد الإلكتروني أو اسم المستخدم")
+    .max(200, "بيانات الدخول طويلة جداً")
+    .refine(
+      (value) =>
+        value.includes("@")
+          ? z.string().email().safeParse(value).success
+          : /^[a-zA-Z0-9][a-zA-Z0-9_-]{2,31}$/.test(value),
+      "أدخل بريداً إلكترونياً أو اسم مستخدم صحيحاً",
+    ),
   password: z.string().min(1, "أدخل كلمة المرور"),
 });
 

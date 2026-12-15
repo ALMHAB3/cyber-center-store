@@ -16,8 +16,34 @@ const origin = () => site.url;
 export async function adminSignIn(input: unknown): Promise<Result> {
   const parsed = loginSchema.safeParse(input);
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
+  let authEmail = parsed.data.identifier;
+  if (!authEmail.includes("@")) {
+    const service = createServiceRoleClient();
+    const { data: account, error: lookupError } = await service
+      .from("profiles")
+      .select("id")
+      .eq("username", authEmail.toLowerCase())
+      .eq("role", "admin")
+      .maybeSingle();
+    if (lookupError) {
+      console.error("[admin-sign-in] Username lookup failed", { code: lookupError.code });
+      return { ok: false, message: "تعذّر التحقق من بيانات الدخول. أعد المحاولة." };
+    }
+    if (!account) return { ok: false, message: "اسم المستخدم أو كلمة المرور غير صحيحة." };
+
+    const { data: authAccount, error: authLookupError } = await service.auth.admin.getUserById(account.id);
+    if (authLookupError || !authAccount.user.email) {
+      console.error("[admin-sign-in] Username account is missing its auth email", { code: authLookupError?.code });
+      return { ok: false, message: "اسم المستخدم أو كلمة المرور غير صحيحة." };
+    }
+    authEmail = authAccount.user.email;
+  }
+
   const supabase = await createClient();
-  const { data, error } = await supabase.auth.signInWithPassword(parsed.data);
+  const { data, error } = await supabase.auth.signInWithPassword({
+    email: authEmail,
+    password: parsed.data.password,
+  });
   if (error) {
     return {
       ok: false,

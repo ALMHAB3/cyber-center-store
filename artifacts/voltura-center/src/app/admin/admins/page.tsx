@@ -1,5 +1,5 @@
 import { AdminPageHeader, Panel } from "@/components/admin/ui";
-import { InviteProductAdminForm } from "@/components/admin/invite-product-admin-form";
+import { InviteProductAdminForm, ResetUsernameProductAdminPasswordForm } from "@/components/admin/invite-product-admin-form";
 import { requireAdmin } from "@/lib/auth";
 
 export const metadata = { title: "إدارة المديرين" };
@@ -10,7 +10,7 @@ export default async function AdminsPage() {
     <div>
       <AdminPageHeader
         title="إدارة المديرين"
-        description="أرسل دعوة لمدير محدود الصلاحيات؛ لا تنشئ له كلمة مرور يدوياً."
+        description="أضف مديراً بدعوة بريدية أو باسم مستخدم وكلمة مرور تحددها."
       />
       <Panel title="إضافة مدير">
         <div className="p-4">
@@ -20,6 +20,11 @@ export default async function AdminsPage() {
             <li>يستطيع مشاهدة إجماليات المبيعات اليومية فقط.</li>
             <li>لا يستطيع تعديل أو حذف المنتجات أو الاطلاع على الطلبات والتكاليف والإعدادات.</li>
           </ul>
+        </div>
+      </Panel>
+      <Panel title="تغيير كلمة مرور مدير باسم مستخدم" className="mt-5">
+        <div className="p-4">
+          <ResetUsernameProductAdminPasswordForm />
         </div>
       </Panel>
     </div>
