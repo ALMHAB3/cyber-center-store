@@ -8,6 +8,7 @@ import { AdminPageHeader } from "@/components/admin/ui";
 import { ProductForm } from "@/components/admin/product-form";
 import { DeleteButton } from "@/components/admin/delete-button";
 import { deleteProduct } from "@/app/actions/admin";
+import { requireAdmin } from "@/lib/auth";
 
 export const metadata = { title: "تعديل منتج" };
 
@@ -19,6 +20,7 @@ function toLocalInput(iso: string | null) {
 }
 
 export default async function EditProductPage({ params }: PageProps<"/admin/products/[id]">) {
+  const current = await requireAdmin();
   const id = Number((await params).id);
   if (!Number.isInteger(id)) notFound();
   const supabase = await createClient();
@@ -52,6 +54,7 @@ export default async function EditProductPage({ params }: PageProps<"/admin/prod
         rate={rate}
         categories={options.categories}
         brands={options.brands}
+        isOwner={current.isOwner}
         defaults={{
           name: p.name,
           slug: p.slug,

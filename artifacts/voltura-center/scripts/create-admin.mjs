@@ -1,12 +1,13 @@
-// Creates the first admin, or promotes an existing account to admin.
-// Usage: node --env-file=.env.local scripts/create-admin.mjs <email> [password]
+// Creates the owner, or promotes an existing account to owner.
+// Usage: node --env-file=.env.local scripts/create-admin.mjs <email>
 // Uses SUPABASE_SERVICE_ROLE_KEY, so run it only on your own machine or server.
 import { createClient } from "@supabase/supabase-js";
+import { randomBytes } from "node:crypto";
 
-const [email, passwordArg] = process.argv.slice(2);
-const password = process.env.SUPABASE_ADMIN_PASSWORD ?? passwordArg;
+const email = process.argv.slice(2).find((argument) => argument !== "--");
+const password = process.env.SUPABASE_ADMIN_PASSWORD ?? randomBytes(48).toString("base64url");
 if (!email) {
-  console.error("Usage: node --env-file=.env.local scripts/create-admin.mjs <email> [password]");
+  console.error("Usage: node --env-file=.env.local scripts/create-admin.mjs <email>");
   process.exit(1);
 }
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -29,10 +30,6 @@ async function findUser(target) {
 
 let user = await findUser(email);
 if (!user) {
-  if (!password || password.length < 8) {
-    console.error("No account with that email. Set SUPABASE_ADMIN_PASSWORD (8+ characters) to create one.");
-    process.exit(1);
-  }
   const { data, error } = await supabase.auth.admin.createUser({
     email,
     password,
@@ -41,14 +38,18 @@ if (!user) {
   });
   if (error) throw error;
   user = data.user;
-  console.log(`Created ${email}`);
 }
 
 const { data: profile, error } = await supabase
   .from("profiles")
-  .upsert({ id: user.id, role: "admin" }, { onConflict: "id" })
-  .select("role")
+  .upsert({ id: user.id, role: "admin", is_owner: true }, { onConflict: "id" })
+  .select("role, is_owner")
   .single();
 if (error) throw error;
-if (profile.role !== "admin") throw new Error("Admin role was not applied.");
-console.log(`${email} is now an admin. Sign in at /admin.`);
+if (profile.role !== "admin" || !profile.is_owner) throw new Error("Owner role was not applied.");
+
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+const redirectTo = new URL("/auth/callback?next=/admin/reset-password", siteUrl).toString();
+const { error: resetError } = await supabase.auth.resetPasswordForEmail(email, { redirectTo });
+if (resetError) throw resetError;
+console.log("Owner account is ready. A password-reset email was sent.");

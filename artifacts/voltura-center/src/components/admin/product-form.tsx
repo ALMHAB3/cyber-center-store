@@ -32,9 +32,11 @@ export function ProductForm({
   categories,
   brands,
   rate,
+  isOwner,
 }: {
   rate: number;
   id: number | null;
+  isOwner: boolean;
   defaults: ProductFormValues;
   categories: Option[];
   brands: Option[];
@@ -255,16 +257,18 @@ export function ProductForm({
                   خصم {percent}%: {price} × {100 - percent}% = {Number(((price * (100 - percent)) / 100).toFixed(2))} ← {sale} د.ل · بالدولار {formatUsd(usdAfterDiscount(priceUsd, percent))}
                 </p>
               )}
-              {costUsd > 0 && priceUsd > 0 && (
+              {isOwner && costUsd > 0 && priceUsd > 0 && (
                 <p className={`num mt-1 text-xs font-semibold ${profitUsd >= 0 ? "text-success" : "text-danger"}`}>
                   ربح القطعة بالدولار: {formatUsd(profitUsd)}
                   <span className="ms-1 font-normal text-muted">(سعر البيع بعد الخصم − تكلفة القطعة)</span>
                 </p>
               )}
             </div>
-            <Field label="سعر التكلفة بالدولار (لحساب الأرباح)" htmlFor="costUsd" hint="لا يظهر للعملاء">
-              <Input id="costUsd" inputMode="decimal" dir="ltr" className="num text-end" {...register("costUsd")} />
-            </Field>
+            {isOwner && (
+              <Field label="سعر التكلفة بالدولار (لحساب الأرباح)" htmlFor="costUsd" hint="لا يظهر للعملاء">
+                <Input id="costUsd" inputMode="decimal" dir="ltr" className="num text-end" {...register("costUsd")} />
+              </Field>
+            )}
             <Field label="ينتهي العرض في (اختياري)" htmlFor="offerEndsAt" hint="يظهر عدّاد تنازلي في صفحة المنتج">
               <Input id="offerEndsAt" type="datetime-local" {...register("offerEndsAt")} />
             </Field>

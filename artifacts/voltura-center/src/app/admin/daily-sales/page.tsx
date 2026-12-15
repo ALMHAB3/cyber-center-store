@@ -1,0 +1,46 @@
+import { AdminPageHeader, Panel, StatCard } from "@/components/admin/ui";
+import { formatNumber, formatPrice } from "@/lib/format";
+import { createClient } from "@/lib/supabase/server";
+import { requireProductManager } from "@/lib/auth";
+
+export const metadata = { title: "المبيعات اليومية" };
+
+const todayInTripoli = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Tripoli" }).format(new Date());
+const isDate = (value: string) => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+};
+
+export default async function DailySalesPage({ searchParams }: PageProps<"/admin/daily-sales">) {
+  await requireProductManager();
+  const params = await searchParams;
+  const requestedDay = typeof params.day === "string" ? params.day : "";
+  const day = isDate(requestedDay) ? requestedDay : todayInTripoli();
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("product_manager_daily_sales", { p_day: day });
+  if (error) throw new Error("تعذّر تحميل إجماليات المبيعات لهذا اليوم.");
+
+  const totals = data?.[0];
+  return (
+    <div>
+      <AdminPageHeader title="المبيعات اليومية" description="إجماليات فقط، من دون أسماء العملاء أو تفاصيل الطلبات أو الأرباح." />
+      <Panel>
+        <form action="/admin/daily-sales" className="flex flex-wrap items-end gap-3 p-4">
+          <label className="flex flex-col gap-1.5 text-sm font-medium" htmlFor="day">
+            اليوم
+            <input id="day" name="day" type="date" defaultValue={day} className="h-11 rounded-xl border border-border bg-surface px-3 text-sm" dir="ltr" />
+          </label>
+          <button type="submit" className="h-11 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground">
+            عرض
+          </button>
+        </form>
+      </Panel>
+      <div className="mt-4 grid gap-3 sm:grid-cols-3">
+        <StatCard label="صافي المبيعات" value={formatPrice(Number(totals?.net_sales ?? 0))} hint="بعد خصومات المنتجات والكوبونات" />
+        <StatCard label="الطلبات" value={formatNumber(Number(totals?.orders_count ?? 0))} hint="الطلبات الملغاة مستبعدة" />
+        <StatCard label="القطع المباعة" value={formatNumber(Number(totals?.items_sold ?? 0))} />
+      </div>
+    </div>
+  );
+}

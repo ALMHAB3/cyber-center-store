@@ -107,20 +107,22 @@ npx supabase db reset
 npm run dev
 ```
 
-## إنشاء أول حساب أدمن
+## إنشاء حساب المالك الأول
 
-الأمر التالي ينشئ الحساب، أو يرقّي حساباً موجوداً إلى أدمن. يستخدم `SUPABASE_SERVICE_ROLE_KEY`، فشغّله على جهازك فقط.
+الأمر التالي ينشئ حساب المالك، أو يرقّي حساباً موجوداً إلى مالك. يرسل رابطاً آمناً لاختيار كلمة المرور؛ لا تضع كلمة المرور في الأمر. يستخدم `SUPABASE_SERVICE_ROLE_KEY`، فشغّله على جهازك فقط.
 
 ```bash
-npm run create-admin -- you@example.com 'كلمة-مرور-قوية'
+npm run create-admin -- owner@example.com
 ```
 
-بعدها ادخل من `/account/login` وافتح `/admin`.
+بعدها يضبط المالك كلمة المرور من البريد ويدخل مباشرة من `/admin`.
 
-بديل يدوي: سجّل حساباً عادياً من الموقع، ثم نفّذ هذا في Supabase ← SQL Editor:
+لا تنشئ المدير المحدود عبر التسجيل العام. يرسل المالك دعوته من `/admin/admins`؛ يستطيع المدير المحدود إضافة منتجات جديدة ومشاهدة إجماليات المبيعات اليومية فقط.
+
+للاختبارات المحلية التي تحتاج كلمة مرور ثابتة، عيّن `SUPABASE_ADMIN_PASSWORD` كمتغير بيئة قبل تشغيل الأمر. لا تستخدم هذا الخيار للإنتاج.
 
 ```sql
-update public.profiles set role = 'admin'
+update public.profiles set role = 'admin', is_owner = true
 where id = (select id from auth.users where email = 'you@example.com');
 ```
 
@@ -141,7 +143,7 @@ npx supabase db reset
 ```
 
 ```bash
-npm run create-admin -- admin@volturacenter.test 'Admin12345!'
+npm run create-admin -- admin@volturacenter.test
 ```
 
 ```bash

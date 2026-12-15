@@ -1,8 +1,11 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireAdmin } from "@/lib/auth";
+import { z } from "zod";
+import { requireAdmin, requireProductManager } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
+import { createServiceRoleClient } from "@/lib/supabase/service-role";
+import { site } from "@/lib/site";
 import {
   bannerSchema,
   accountingExpenseSchema,
@@ -47,9 +50,33 @@ function refreshStore() {
   revalidatePath("/", "layout");
 }
 
+export async function inviteProductAdmin(_previous: ActionResult | null, formData: FormData): Promise<ActionResult> {
+  await requireAdmin();
+  const parsedEmail = z.string().trim().email("أدخل بريداً إلكترونياً صحيحاً").max(200).safeParse(str(formData, "email"));
+  if (!parsedEmail.success) return { ok: false, message: parsedEmail.error.issues[0].message };
+
+  const service = createServiceRoleClient();
+  const redirectTo = new URL("/auth/callback?next=/admin", site.url).toString();
+  const { data, error } = await service.auth.admin.inviteUserByEmail(parsedEmail.data, { redirectTo });
+  if (error || !data.user) {
+    return { ok: false, message: "تعذّر إرسال الدعوة. تحقق من البريد أو من إعدادات البريد في Supabase." };
+  }
+
+  const { error: profileError } = await service
+    .from("profiles")
+    .upsert({ id: data.user.id, role: "admin", is_owner: false }, { onConflict: "id" });
+  if (profileError) {
+    await service.auth.admin.deleteUser(data.user.id);
+    return { ok: false, message: "تعذّر إعداد صلاحيات المدير؛ أُلغيت الدعوة." };
+  }
+
+  revalidatePath("/admin/admins");
+  return { ok: true, message: "أُرسلت الدعوة. سيضبط المدير كلمة مروره من رسالة البريد." };
+}
+
 // ───────────── Products ─────────────
 export async function saveProduct(id: number | null, values: ProductFormValues): Promise<ActionResult> {
-  await requireAdmin();
+  const current = id ? await requireAdmin() : await requireProductManager();
   const parsed = productSchema.safeParse(values);
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
   const d = parsed.data;
@@ -79,20 +106,26 @@ export async function saveProduct(id: number | null, values: ProductFormValues):
     const { error } = await supabase.from("products").update(row).eq("id", id);
     if (error) return dbError(error);
   } else {
-    const { data, error } = await supabase.from("products").insert({ ...row, stock: d.stock }).select("id").single();
+    const { data, error } = await supabase
+      .from("products")
+      .insert({ ...row, stock: d.stock, created_by: current.user.id })
+      .select("id")
+      .single();
     if (error) return dbError(error);
     productId = data.id;
   }
 
-  // Cost prices live in an admin-only table.
-  const { error: costError } =
-    d.costUsd === null
-      ? await supabase.from("product_costs").delete().eq("product_id", productId!)
-      : await supabase.from("product_costs").upsert({ product_id: productId!, cost_usd: d.costUsd, updated_at: new Date().toISOString() });
-  if (costError) return dbError(costError);
+  // Cost prices are owner-only; restricted product admins never write them.
+  if (current.isOwner) {
+    const { error: costError } =
+      d.costUsd === null
+        ? await supabase.from("product_costs").delete().eq("product_id", productId!)
+        : await supabase.from("product_costs").upsert({ product_id: productId!, cost_usd: d.costUsd, updated_at: new Date().toISOString() });
+    if (costError) return dbError(costError);
+  }
 
-  // Replace the image list with the submitted order.
-  await supabase.from("product_images").delete().eq("product_id", productId!);
+  // Restricted admins may add images to products they just created, never replace existing images.
+  if (id) await supabase.from("product_images").delete().eq("product_id", productId!);
   if (d.images.length) {
     const { error } = await supabase
       .from("product_images")
@@ -100,7 +133,7 @@ export async function saveProduct(id: number | null, values: ProductFormValues):
     if (error) return dbError(error);
   }
 
-  const { error: variantsError } = await supabase.rpc("save_product_variants", {
+  const variantPayload = {
     p_product_id: productId!,
     p_variants: d.variants.map((variant) => ({
       variant_id: variant.variantId,
@@ -110,7 +143,10 @@ export async function saveProduct(id: number | null, values: ProductFormValues):
       image_path: variant.imagePath,
       stock: variant.stock,
     })),
-  });
+  };
+  const { error: variantsError } = current.isOwner
+    ? await supabase.rpc("save_product_variants", variantPayload)
+    : await supabase.rpc("add_product_variants", variantPayload);
   if (variantsError) return dbError(variantsError);
 
   revalidatePath("/admin/products");

@@ -2,10 +2,12 @@ import { getAdminOptions } from "@/lib/admin-data";
 import { getUsdRate } from "@/lib/currency-server";
 import { AdminPageHeader } from "@/components/admin/ui";
 import { ProductForm } from "@/components/admin/product-form";
+import { requireProductManager } from "@/lib/auth";
 
 export const metadata = { title: "منتج جديد" };
 
 export default async function NewProductPage() {
+  const current = await requireProductManager();
   const [{ categories, brands }, rate] = await Promise.all([getAdminOptions(), getUsdRate()]);
   return (
     <div>
@@ -15,6 +17,7 @@ export default async function NewProductPage() {
         rate={rate}
         categories={categories}
         brands={brands}
+        isOwner={current.isOwner}
         defaults={{
           name: "",
           slug: "",

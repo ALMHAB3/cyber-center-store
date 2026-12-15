@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BarChart3, Coins, Settings, FolderTree, Image as ImageIcon, LayoutDashboard, MapPinned, Package, Receipt, Store, Tag, Ticket, Truck } from "lucide-react";
+import { BarChart3, Coins, Settings, FolderTree, Image as ImageIcon, LayoutDashboard, MapPinned, Package, Receipt, Store, Tag, Ticket, Truck, Users } from "lucide-react";
 import { cn } from "@/lib/cn";
 
-const links = [
+const ownerLinks = [
   { href: "/admin", label: "الرئيسية", icon: LayoutDashboard },
   { href: "/admin/orders", label: "الطلبات", icon: Receipt },
   { href: "/admin/products", label: "المنتجات", icon: Package },
+  { href: "/admin/daily-sales", label: "المبيعات اليومية", icon: BarChart3 },
   { href: "/admin/reports", label: "التقارير", icon: BarChart3 },
   { href: "/admin/accounting/purchases", label: "الشحنات", icon: Truck },
   { href: "/admin/treasury", label: "الخزينة", icon: Coins },
@@ -18,10 +19,17 @@ const links = [
   { href: "/admin/coupons", label: "الكوبونات", icon: Ticket },
   { href: "/admin/cities", label: "المدن والتوصيل", icon: MapPinned },
   { href: "/admin/settings", label: "سعر الصرف", icon: Settings },
+  { href: "/admin/admins", label: "إدارة المديرين", icon: Users },
 ];
 
-export function AdminNav() {
+const productManagerLinks = [
+  { href: "/admin/products", label: "المنتجات", icon: Package },
+  { href: "/admin/daily-sales", label: "المبيعات اليومية", icon: BarChart3 },
+];
+
+export function AdminNav({ isOwner }: { isOwner: boolean }) {
   const pathname = usePathname();
+  const links = isOwner ? ownerLinks : productManagerLinks;
   return (
     <nav aria-label="لوحة التحكم" className="scrollbar-none flex gap-1 overflow-x-auto lg:flex-col">
       {links.map(({ href, label, icon: Icon }) => {

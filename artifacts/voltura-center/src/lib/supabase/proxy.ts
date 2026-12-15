@@ -48,5 +48,37 @@ export async function updateSession(request: NextRequest) {
     return NextResponse.redirect(url);
   }
 
+  const adminArea = pathname === "/admin" || pathname.startsWith("/admin/");
+  if (adminArea && isSignedIn) {
+    const userId = String(data?.claims?.sub ?? "");
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("role, is_owner")
+      .eq("id", userId)
+      .maybeSingle();
+
+    if (profile?.role !== "admin") {
+      const url = request.nextUrl.clone();
+      url.pathname = "/";
+      url.search = "";
+      return NextResponse.redirect(url);
+    }
+
+    if (!profile.is_owner) {
+      const restrictedAdminRoutes = new Set([
+        "/admin/products",
+        "/admin/products/new",
+        "/admin/daily-sales",
+        "/admin/reset-password",
+      ]);
+      if (pathname === "/admin" || !restrictedAdminRoutes.has(pathname)) {
+        const url = request.nextUrl.clone();
+        url.pathname = "/admin/products";
+        url.search = "";
+        return NextResponse.redirect(url);
+      }
+    }
+  }
+
   return response;
 }

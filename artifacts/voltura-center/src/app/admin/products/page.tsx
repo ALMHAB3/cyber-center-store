@@ -11,11 +11,13 @@ import { LinkButton } from "@/components/ui/button";
 import { Pagination } from "@/components/listing/pagination";
 import { DeleteButton } from "@/components/admin/delete-button";
 import { deleteProduct } from "@/app/actions/admin";
+import { requireProductManager } from "@/lib/auth";
 
 export const metadata = { title: "المنتجات" };
 const PAGE = 20;
 
 export default async function AdminProductsPage({ searchParams }: PageProps<"/admin/products">) {
+  const current = await requireProductManager();
   const sp = await searchParams;
   const q = typeof sp.q === "string" ? sp.q : "";
   const page = Math.max(1, Number(sp.page) || 1);
@@ -65,15 +67,19 @@ export default async function AdminProductsPage({ searchParams }: PageProps<"/ad
               return (
                 <tr key={p.id}>
                   <td>
-                    <Link href={`/admin/products/${p.id}`} className="flex items-center gap-3">
+                    <div className="flex items-center gap-3">
                       <span className="relative size-11 shrink-0 overflow-hidden rounded-lg bg-surface-2">
                         {img && <Image src={imageUrl(img.path)!} alt="" fill sizes="44px" className="object-cover" />}
                       </span>
                       <span>
-                        <span className="line-clamp-1 font-semibold hover:text-primary-strong">{p.name}</span>
+                        {current.isOwner ? (
+                          <Link href={`/admin/products/${p.id}`} className="line-clamp-1 font-semibold hover:text-primary-strong">{p.name}</Link>
+                        ) : (
+                          <span className="line-clamp-1 font-semibold">{p.name}</span>
+                        )}
                         <span className="num block text-xs text-muted">{p.sku}</span>
                       </span>
-                    </Link>
+                    </div>
                   </td>
                   <td className="text-xs">{p.category?.name}</td>
                   <td className="num">
@@ -90,12 +96,14 @@ export default async function AdminProductsPage({ searchParams }: PageProps<"/ad
                     {p.is_featured && <span className="ms-1 text-primary-strong">· مميز</span>}
                   </td>
                   <td>
-                    <div className="flex gap-1">
-                      <Link href={`/admin/products/${p.id}`} className="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-primary-strong hover:bg-surface-2">
-                        تعديل
-                      </Link>
-                      <DeleteButton onDelete={deleteProduct.bind(null, p.id)} />
-                    </div>
+                    {current.isOwner && (
+                      <div className="flex gap-1">
+                        <Link href={`/admin/products/${p.id}`} className="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-primary-strong hover:bg-surface-2">
+                          تعديل
+                        </Link>
+                        <DeleteButton onDelete={deleteProduct.bind(null, p.id)} />
+                      </div>
+                    )}
                   </td>
                 </tr>
               );
