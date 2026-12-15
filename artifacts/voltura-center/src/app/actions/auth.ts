@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { createServiceRoleClient } from "@/lib/supabase/service-role";
 import { getCurrentUser } from "@/lib/auth";
 import { emailSchema, loginSchema, newPasswordSchema } from "@/lib/validation";
 import { site } from "@/lib/site";
@@ -23,7 +24,16 @@ export async function adminSignIn(input: unknown): Promise<Result> {
       message: error.code === "email_not_confirmed" ? "أكّد بريدك الإلكتروني أولاً من الرسالة التي أرسلناها" : "البريد أو كلمة المرور غير صحيحة",
     };
   }
-  const { data: profile } = await supabase.from("profiles").select("role").eq("id", data.user.id).maybeSingle();
+  const { data: profile, error: profileError } = await createServiceRoleClient()
+    .from("profiles")
+    .select("role")
+    .eq("id", data.user.id)
+    .maybeSingle();
+  if (profileError) {
+    await supabase.auth.signOut();
+    console.error("[admin-sign-in] Could not verify profile role", { code: profileError.code });
+    return { ok: false, message: "تعذّر التحقق من صلاحية المدير. أعد المحاولة بعد قليل." };
+  }
   if (profile?.role !== "admin") {
     await supabase.auth.signOut();
     revalidatePath("/", "layout");

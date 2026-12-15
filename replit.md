@@ -8,7 +8,7 @@ Arabic RTL electronics storefront from `ALMHAB3/Voltura.Center`, using Supabase 
 - Typecheck all packages: `pnpm run typecheck`
 - Web-only typecheck: `pnpm --filter @workspace/voltura-center run typecheck`
 - Required app configuration: `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_SUPABASE_URL`, and `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
-- `SUPABASE_SERVICE_ROLE_KEY` is only for the admin setup script; never expose it to the browser.
+- `SUPABASE_SERVICE_ROLE_KEY` is server-only for admin setup and role verification; never expose it to the browser.
 
 ## Stack
 
