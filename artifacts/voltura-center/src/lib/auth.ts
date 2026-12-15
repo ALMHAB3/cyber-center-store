@@ -18,16 +18,10 @@ export const getCurrentUser = cache(async () => {
   return { user, profile, isAdmin: profile?.role === "admin" };
 });
 
-export async function requireUser(next = "/account") {
-  const current = await getCurrentUser();
-  if (!current) redirect(`/account/login?next=${encodeURIComponent(next)}`);
-  return current;
-}
-
 /** Use at the top of every admin page and admin server action. Non-admins get a 404. */
 export async function requireAdmin() {
   const current = await getCurrentUser();
-  if (!current) redirect("/account/login?next=/admin");
+  if (!current) redirect("/admin");
   if (!current.isAdmin) notFound();
   return current;
 }

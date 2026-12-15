@@ -5,9 +5,9 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { useController, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Banknote, Building2, Loader2, Smartphone, Ticket, Wallet } from "lucide-react";
+import { Banknote, Loader2, Smartphone, Ticket, Wallet } from "lucide-react";
 import { checkoutSchema, type CheckoutInput } from "@/lib/validation";
-import { deliveryNote, deliveryRegions, paymentMethods, type DeliveryRegion, type PaymentMethod } from "@/lib/site";
+import { deliveryNote, deliveryRegions, paymentMethods, type DeliveryRegion } from "@/lib/site";
 import { formatPrice } from "@/lib/format";
 import { imageUrl } from "@/lib/images";
 import { formatLibyanNationalDigits, libyanNationalDigits } from "@/lib/phone";
@@ -21,22 +21,20 @@ import { cn } from "@/lib/cn";
 import { useCartProducts } from "./use-cart-products";
 
 type City = { id: number; name: string; region: DeliveryRegion };
-type Address = { id: number; label: string; recipient_name: string; phone: string; city_id: number; details: string; is_default: boolean };
+type CheckoutPaymentMethod = CheckoutInput["paymentMethod"];
 
-const paymentIcons: Record<PaymentMethod, typeof Banknote> = {
+const checkoutPaymentMethods: CheckoutPaymentMethod[] = ["cash", "onepay", "lypay"];
+const paymentIcons: Record<CheckoutPaymentMethod, typeof Banknote> = {
   cash: Banknote,
-  bank_transfer: Building2,
   onepay: Smartphone,
   lypay: Wallet,
 };
 
 export function CheckoutForm({
   cities,
-  addresses,
   defaults,
 }: {
   cities: City[];
-  addresses: Address[];
   defaults: { name: string; phone: string };
 }) {
   const router = useRouter();
@@ -50,24 +48,23 @@ export function CheckoutForm({
   const [couponMessage, setCouponMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [checkingCoupon, startCoupon] = useTransition();
 
-  const defaultAddress = addresses.find((a) => a.is_default) ?? addresses[0];
   const form = useForm<CheckoutInput>({
     resolver: zodResolver(checkoutSchema),
     defaultValues: {
-      customerName: defaultAddress?.recipient_name ?? defaults.name,
-      phone: defaultAddress?.phone ?? defaults.phone,
-      cityId: defaultAddress?.city_id ?? ("" as unknown as number),
-      address: defaultAddress?.details ?? "",
+      customerName: defaults.name,
+      phone: defaults.phone,
+      cityId: "" as unknown as number,
+      address: "",
       notes: "",
       paymentMethod: "cash",
     },
   });
-  const { register, handleSubmit, formState, setValue, control } = form;
+  const { register, handleSubmit, formState, control } = form;
   const phone = useController({ control, name: "phone" });
   const [phoneFocused, setPhoneFocused] = useState(false);
   const phoneDigits = libyanNationalDigits(phone.field.value);
   const cityId = Number(useWatch({ control, name: "cityId" }));
-  const payment = useWatch({ control, name: "paymentMethod" }) as PaymentMethod;
+  const payment = useWatch({ control, name: "paymentMethod" });
   const city = cities.find((c) => c.id === cityId);
   const couponDiscount = coupon ? Math.min(coupon.discount, saleTotal) : 0;
   // Delivery is not charged at checkout ("calculated with the price").
@@ -118,25 +115,6 @@ export function CheckoutForm({
       <div className="flex flex-col gap-6">
         <section className="rounded-2xl border border-border bg-surface p-5">
           <h2 className="mb-4 text-lg font-bold">بيانات التوصيل</h2>
-          {addresses.length > 0 && (
-            <div className="mb-4 flex flex-wrap gap-2">
-              {addresses.map((a) => (
-                <button
-                  key={a.id}
-                  type="button"
-                  onClick={() => {
-                    setValue("customerName", a.recipient_name);
-                    setValue("phone", a.phone);
-                    setValue("cityId", a.city_id);
-                    setValue("address", a.details);
-                  }}
-                  className="rounded-xl border border-border px-3 py-1.5 text-sm hover:border-primary-strong"
-                >
-                  {a.label}
-                </button>
-              ))}
-            </div>
-          )}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label="الاسم الكامل" htmlFor="customerName" error={errors.customerName?.message}>
               <Input id="customerName" autoComplete="name" aria-invalid={!!errors.customerName} {...register("customerName")} />
@@ -205,7 +183,7 @@ export function CheckoutForm({
         <section className="rounded-2xl border border-border bg-surface p-5">
           <h2 className="mb-4 text-lg font-bold">طريقة الدفع</h2>
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2" role="radiogroup" aria-label="طريقة الدفع">
-            {(Object.keys(paymentMethods) as PaymentMethod[]).map((key) => {
+            {checkoutPaymentMethods.map((key) => {
               const Icon = paymentIcons[key];
               const active = payment === key;
               return (

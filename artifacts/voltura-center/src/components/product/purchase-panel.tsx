@@ -5,18 +5,15 @@ import { useState } from "react";
 import { Minus, Plus, ShoppingCart, Zap } from "lucide-react";
 import { useCart } from "@/components/store/cart-provider";
 import { Button } from "@/components/ui/button";
-import { WishlistButton } from "@/components/store/wishlist-button";
 
 export function PurchasePanel({
   productId,
   stock,
-  wished,
   variantId = null,
   variantName,
 }: {
   productId: number;
   stock: number;
-  wished: boolean;
   variantId?: number | null;
   variantName?: string;
 }) {
@@ -28,11 +25,8 @@ export function PurchasePanel({
 
   if (stock <= 0) {
     return (
-      <div className="flex flex-col gap-3">
-        <div className="rounded-2xl bg-surface-2 px-4 py-3 text-center font-semibold text-muted">
-          {variantName ? `نفد اللون ${variantName} حالياً` : "نفد المخزون حالياً"}
-        </div>
-        <WishlistButton productId={productId} initial={wished} withLabel className="h-11 rounded-xl border border-border bg-surface text-sm font-semibold hover:border-primary-strong" />
+      <div className="rounded-2xl bg-surface-2 px-4 py-3 text-center font-semibold text-muted">
+        {variantName ? `نفد اللون ${variantName} حالياً` : "نفد المخزون حالياً"}
       </div>
     );
   }
@@ -75,7 +69,6 @@ export function PurchasePanel({
           </Button>
         </div>
       )}
-      <WishlistButton productId={productId} initial={wished} withLabel className="h-11 rounded-xl border border-border bg-surface text-sm font-semibold hover:border-primary-strong" />
     </div>
   );
 }

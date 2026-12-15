@@ -3,9 +3,6 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BadgeCheck, Clock, Flame, ShieldCheck, Truck } from "lucide-react";
 import { getProduct, getRelatedProducts, getReviews } from "@/lib/queries";
-import { getCurrentUser } from "@/lib/auth";
-import { getWishlistIds } from "@/app/actions/wishlist";
-import { createClient } from "@/lib/supabase/server";
 import { imageUrl } from "@/lib/images";
 import { formatDate, formatPrice } from "@/lib/format";
 import { site } from "@/lib/site";
@@ -16,7 +13,6 @@ import { Stars } from "@/components/ui/stars";
 import { Countdown } from "@/components/ui/countdown";
 import { SectionHeader } from "@/components/ui/section-header";
 import { ProductVariantExperience } from "@/components/product/product-variant-experience";
-import { ReviewForm } from "@/components/product/review-form";
 import { ProductGrid } from "@/components/store/product-card";
 
 export async function generateMetadata({ params }: PageProps<"/product/[slug]">): Promise<Metadata> {
@@ -40,16 +36,10 @@ export default async function ProductPage({ params }: PageProps<"/product/[slug]
   const product = await getProduct(slug);
   if (!product) notFound();
 
-  const supabase = await createClient();
-  const [related, reviews, wished, current] = await Promise.all([
+  const [related, reviews] = await Promise.all([
     getRelatedProducts(product.id, product.category_id),
     getReviews(product.id),
-    getWishlistIds(),
-    getCurrentUser(),
   ]);
-  const canReview = current
-    ? Boolean((await supabase.rpc("has_purchased", { p_product_id: product.id })).data)
-    : false;
 
   const salePrice = product.sale_price ?? product.price;
   const inStock = product.stock > 0;
@@ -95,7 +85,6 @@ export default async function ProductPage({ params }: PageProps<"/product/[slug]
         images={product.product_images}
         variants={product.product_variants.filter((variant) => variant.is_active)}
         unassignedStock={product.unassigned_stock}
-        wished={wished.includes(product.id)}
         details={
           <>
             <div className="flex flex-wrap gap-2">
@@ -207,19 +196,6 @@ export default async function ProductPage({ params }: PageProps<"/product/[slug]
             </ul>
           </div>
 
-          {canReview ? (
-            <ReviewForm productId={product.id} slug={product.slug} />
-          ) : (
-            <p className="rounded-xl bg-surface-2 px-4 py-3 text-sm text-muted">
-              {current ? "يمكنك تقييم المنتج بعد استلام طلبك." : (
-                <>
-                  <Link href={`/account/login?next=/product/${product.slug}`} className="font-semibold text-primary-strong">سجّل دخولك</Link>{" "}
-                  لتقييم المنتجات التي اشتريتها.
-                </>
-              )}
-            </p>
-          )}
-
           {reviews.length ? (
             <ul className="flex flex-col divide-y divide-border">
               {reviews.map((r) => (
@@ -249,7 +225,7 @@ export default async function ProductPage({ params }: PageProps<"/product/[slug]
       {related.length > 0 && (
         <section className="mt-12">
           <SectionHeader title="منتجات مشابهة" href={product.category ? `/category/${product.category.slug}` : "/products"} />
-          <ProductGrid products={related} wishedIds={wished} />
+          <ProductGrid products={related} />
         </section>
       )}
     </div>

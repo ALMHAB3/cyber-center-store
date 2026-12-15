@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ChevronDown, Flame, LayoutDashboard, Menu, PackageSearch, User, X } from "lucide-react";
+import { ChevronDown, Flame, Menu, PackageSearch, X } from "lucide-react";
 import type { Category } from "@/lib/queries";
 import { CategoryIcon } from "./category-icon";
 import { Logo } from "./logo";
@@ -11,7 +11,7 @@ import { CurrencySwitch } from "./currency-switch";
 
 type Tree = (Category & { children: Category[] })[];
 
-export function MobileDrawer({ tree, isSignedIn, isAdmin }: { tree: Tree; isSignedIn: boolean; isAdmin: boolean }) {
+export function MobileDrawer({ tree }: { tree: Tree }) {
   const pathname = usePathname();
   // The drawer belongs to the page it was opened on, so navigating closes it.
   const [openOn, setOpenOn] = useState<string | null>(null);
@@ -102,18 +102,6 @@ export function MobileDrawer({ tree, isSignedIn, isAdmin }: { tree: Tree; isSign
                     <PackageSearch size={18} aria-hidden /> تتبع طلبك
                   </Link>
                 </li>
-                <li>
-                  <Link href={isSignedIn ? "/account" : "/account/login"} className="flex items-center gap-3 rounded-xl px-3 py-2.5 hover:bg-surface-2">
-                    <User size={18} aria-hidden /> {isSignedIn ? "حسابي" : "تسجيل الدخول"}
-                  </Link>
-                </li>
-                {isAdmin && (
-                  <li>
-                    <Link href="/admin" className="flex items-center gap-3 rounded-xl px-3 py-2.5 hover:bg-surface-2">
-                      <LayoutDashboard size={18} aria-hidden /> لوحة التحكم
-                    </Link>
-                  </li>
-                )}
               </ul>
             </nav>
           </div>

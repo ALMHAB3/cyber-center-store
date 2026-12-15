@@ -6,16 +6,13 @@ import { Price } from "@/components/ui/price";
 import { Stars } from "@/components/ui/stars";
 import { cn } from "@/lib/cn";
 import { CardCartActions } from "./add-to-cart-button";
-import { WishlistButton } from "./wishlist-button";
 
 export function ProductCard({
   product,
-  wished = false,
   layout = "grid",
   priority = false,
 }: {
   product: ProductCardData;
-  wished?: boolean;
   layout?: "grid" | "list";
   priority?: boolean;
 }) {
@@ -61,12 +58,6 @@ export function ProductCard({
           <span className="rounded-lg bg-ink px-2 py-0.5 text-xs font-semibold text-primary">الأكثر مبيعاً</span>
         )}
       </div>
-      <WishlistButton
-        productId={product.id}
-        initial={wished}
-        className="absolute end-2.5 top-2.5 z-10 size-9 rounded-full bg-surface/90 text-foreground shadow-card backdrop-blur hover:text-sale"
-      />
-
       <div className="flex min-w-0 flex-1 flex-col gap-1.5 p-3 sm:p-4">
         {product.brand && (
           <span className="text-[11px] font-semibold uppercase tracking-wider text-primary-strong">{product.brand.name}</span>
@@ -95,12 +86,10 @@ export function ProductCard({
 
 export function ProductGrid({
   products,
-  wishedIds = [],
   layout = "grid",
   prioritizeFirst = false,
 }: {
   products: ProductCardData[];
-  wishedIds?: number[];
   layout?: "grid" | "list";
   prioritizeFirst?: boolean;
 }) {
@@ -113,7 +102,7 @@ export function ProductGrid({
       }
     >
       {products.map((p, i) => (
-        <ProductCard key={p.id} product={p} wished={wishedIds.includes(p.id)} layout={layout} priority={prioritizeFirst && i < 4} />
+        <ProductCard key={p.id} product={p} layout={layout} priority={prioritizeFirst && i < 4} />
       ))}
     </div>
   );

@@ -1,7 +1,6 @@
 import { Suspense } from "react";
 import { PackageSearch } from "lucide-react";
 import { getCategories, getListing, getListingFacets, parseListingParams, SORTS } from "@/lib/queries";
-import { getWishlistIds } from "@/app/actions/wishlist";
 import { getDisplayCurrency, getUsdRate } from "@/lib/currency-server";
 import { ProductGrid } from "@/components/store/product-card";
 import { Breadcrumbs, type Crumb } from "@/components/ui/breadcrumbs";
@@ -31,11 +30,10 @@ export async function ProductListing({
   const params = parseListingParams(searchParams, categorySlug);
   if (forceOffers) params.offers = true;
   const [currency, rate] = await Promise.all([getDisplayCurrency(), getUsdRate()]);
-  const [listing, facets, categories, wished] = await Promise.all([
+  const [listing, facets, categories] = await Promise.all([
     getListing(params, currency === "USD" && rate > 0 ? rate : undefined),
     getListingFacets(categorySlug),
     getCategories(),
-    getWishlistIds(),
   ]);
   const view = searchParams.view === "list" ? "list" : "grid";
 
@@ -69,7 +67,7 @@ export async function ProductListing({
           </div>
 
           {listing.products.length ? (
-            <ProductGrid products={listing.products} wishedIds={wished} layout={view} prioritizeFirst />
+            <ProductGrid products={listing.products} layout={view} prioritizeFirst />
           ) : (
             <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-border bg-surface px-4 py-16 text-center">
               <PackageSearch size={40} className="text-muted" aria-hidden />

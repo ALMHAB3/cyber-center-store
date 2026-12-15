@@ -32,13 +32,13 @@ Arabic RTL electronics storefront from `ALMHAB3/Voltura.Center`, using Supabase 
 
 ## Product
 
-The app is an Arabic electronics storefront with search, categories, product pages, carts, checkout, order tracking, customer accounts, and an admin dashboard.
+The app is an Arabic electronics storefront with search, categories, product pages, guest carts and checkout, and order tracking. Customer self-registration is disabled because it requires a paid subscription; existing administrators sign in directly at `/admin`.
 
 ## Gotchas
 
 - Apply the Supabase migrations and seed before using store pages or admin tools.
 - Use `next/script` with `afterInteractive` for theme initialization; a raw script in the root layout causes React warnings, and putting it in `<head>` can conflict with Replit's injected devtools script.
 - The seed has no products or admin user; add products in `/admin` and create the first admin with `scripts/create-admin.mjs`.
-- Password reset email delivery is not configured; signed-in users can change their password.
+- Keep Supabase Auth signups disabled; it is used only for existing administrator sign-in and password recovery.
 - Vanex shipment requests still need to be checked against Vanex's current API documentation.
 - Do not include browser-submitted product prices or admin permissions as trusted values; validate and calculate them on the server.

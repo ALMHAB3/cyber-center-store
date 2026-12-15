@@ -1,6 +1,5 @@
 import { Flame } from "lucide-react";
 import { getBanners, getBrands, getCategories, getNextOfferEnd, getProductCards } from "@/lib/queries";
-import { getWishlistIds } from "@/app/actions/wishlist";
 import { HeroSlider } from "@/components/home/hero-slider";
 import { CategoryGrid } from "@/components/home/category-grid";
 import { Features } from "@/components/home/features";
@@ -12,7 +11,7 @@ import { site } from "@/lib/site";
 import { jsonLd } from "@/lib/json-ld";
 
 export default async function HomePage() {
-  const [banners, categories, brands, offers, latest, bestsellers, featured, offerEnd, wished] = await Promise.all([
+  const [banners, categories, brands, offers, latest, bestsellers, featured, offerEnd] = await Promise.all([
     getBanners(),
     getCategories(),
     getBrands(),
@@ -21,7 +20,6 @@ export default async function HomePage() {
     getProductCards("bestsellers", 8),
     getProductCards("featured", 8),
     getNextOfferEnd(),
-    getWishlistIds(),
   ]);
 
   const storeJsonLd = {
@@ -62,14 +60,14 @@ export default async function HomePage() {
               ينتهي العرض خلال <Countdown endsAt={offerEnd} compact className="font-bold text-foreground" />
             </div>
           )}
-          <ProductGrid products={offers} wishedIds={wished} />
+          <ProductGrid products={offers} />
         </section>
       )}
 
       {latest.length > 0 ? (
         <section>
           <SectionHeader eyebrow="وصل حديثاً" title="أحدث المنتجات" href="/products" />
-          <ProductGrid products={latest} wishedIds={wished} />
+          <ProductGrid products={latest} />
         </section>
       ) : (
         <section className="rounded-3xl border border-dashed border-border bg-surface px-6 py-12 text-center">
@@ -83,14 +81,14 @@ export default async function HomePage() {
       {bestsellers.length > 0 && (
         <section>
           <SectionHeader eyebrow="الأكثر مبيعاً" title="المنتجات الأكثر طلباً" href="/products?sort=popular" />
-          <ProductGrid products={bestsellers} wishedIds={wished} />
+          <ProductGrid products={bestsellers} />
         </section>
       )}
 
       {featured.length > 0 && (
         <section>
           <SectionHeader eyebrow="مختارة لك" title="منتجات مميزة" href="/products?sort=popular" />
-          <ProductGrid products={featured} wishedIds={wished} />
+          <ProductGrid products={featured} />
         </section>
       )}
 

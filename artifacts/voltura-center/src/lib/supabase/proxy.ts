@@ -28,22 +28,25 @@ export async function updateSession(request: NextRequest) {
   const isSignedIn = Boolean(data?.claims?.sub);
 
   const { pathname } = request.nextUrl;
-  const needsAuth =
-    pathname.startsWith("/admin") ||
+  const removedCustomerArea =
+    pathname === "/account" ||
+    pathname.startsWith("/account/") ||
     pathname === "/wishlist" ||
-    (pathname.startsWith("/account") && !isPublicAccountPage(pathname));
+    pathname.startsWith("/wishlist/");
 
-  if (needsAuth && !isSignedIn) {
+  if (removedCustomerArea) {
     const url = request.nextUrl.clone();
-    url.pathname = "/account/login";
+    url.pathname = "/";
     url.search = "";
-    url.searchParams.set("next", pathname);
+    return NextResponse.redirect(url);
+  }
+
+  if (pathname.startsWith("/admin/") && !isSignedIn) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/admin";
+    url.search = "";
     return NextResponse.redirect(url);
   }
 
   return response;
-}
-
-function isPublicAccountPage(pathname: string) {
-  return ["/account/login", "/account/register", "/account/forgot-password"].includes(pathname);
 }

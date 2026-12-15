@@ -1,7 +1,6 @@
 import Link from "next/link";
-import { ChevronDown, Flame, Heart, ShoppingCart, User } from "lucide-react";
+import { ChevronDown, Flame, ShoppingCart } from "lucide-react";
 import { getCategoryTree } from "@/lib/queries";
-import { getCurrentUser } from "@/lib/auth";
 import { Logo } from "./logo";
 import { SearchBox } from "./search-box";
 import { ThemeToggle } from "./theme-toggle";
@@ -14,27 +13,17 @@ const iconButton =
   "relative flex size-10 items-center justify-center rounded-xl text-ink-foreground transition-colors hover:bg-white/10";
 
 export async function Header() {
-  const [tree, current] = await Promise.all([getCategoryTree(), getCurrentUser()]);
+  const tree = await getCategoryTree();
 
   return (
     <header className="sticky top-0 z-40 bg-ink-gradient text-ink-foreground shadow-[0_1px_0_rgb(255_255_255/0.06)]">
       <div className="mx-auto flex h-16 max-w-7xl items-center gap-3 px-4 sm:h-[72px] sm:gap-5 lg:px-6">
-        <MobileDrawer tree={tree} isSignedIn={Boolean(current)} isAdmin={Boolean(current?.isAdmin)} />
+        <MobileDrawer tree={tree} />
         <Logo />
         <SearchBox className="hidden flex-1 md:block md:max-w-xl lg:max-w-2xl" />
         <nav className="ms-auto flex items-center gap-1" aria-label="أدوات">
           <CurrencySwitch className="me-1 hidden sm:flex" />
           <ThemeToggle className={iconButton} />
-          <Link href="/wishlist" className={`${iconButton} hidden sm:flex`} aria-label="المفضلة">
-            <Heart size={20} aria-hidden />
-          </Link>
-          <Link
-            href={current ? "/account" : "/account/login"}
-            className={`${iconButton} hidden sm:flex`}
-            aria-label={current ? "حسابي" : "تسجيل الدخول"}
-          >
-            <User size={20} aria-hidden />
-          </Link>
           <Link
             href="/cart"
             className="relative flex h-10 items-center gap-2 rounded-xl bg-primary px-3 font-semibold text-primary-foreground transition-colors hover:bg-primary-hover sm:px-4"

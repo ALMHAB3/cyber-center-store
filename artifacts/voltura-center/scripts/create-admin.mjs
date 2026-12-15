@@ -51,4 +51,4 @@ const { data: profile, error } = await supabase
   .single();
 if (error) throw error;
 if (profile.role !== "admin") throw new Error("Admin role was not applied.");
-console.log(`${email} is now an admin. Sign in at /account/login, then open /admin.`);
+console.log(`${email} is now an admin. Sign in at /admin.`);

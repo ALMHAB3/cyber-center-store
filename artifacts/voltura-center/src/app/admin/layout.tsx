@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
-import { requireAdmin } from "@/lib/auth";
+import { getCurrentUser } from "@/lib/auth";
+import { signOut } from "@/app/actions/auth";
+import { AdminLoginForm } from "@/components/admin/admin-login-form";
 import { AdminNav } from "@/components/admin/admin-nav";
 import { Logo } from "@/components/store/logo";
 import { ThemeToggle } from "@/components/store/theme-toggle";
@@ -7,8 +9,22 @@ import { ThemeToggle } from "@/components/store/theme-toggle";
 export const metadata: Metadata = { title: { default: "لوحة التحكم", template: "%s | لوحة التحكم" }, robots: { index: false } };
 
 export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
-  // Server-side role check on every admin page (the proxy only checks that someone is signed in).
-  const { profile } = await requireAdmin();
+  const current = await getCurrentUser();
+  if (!current?.isAdmin) {
+    return (
+      <main className="flex min-h-dvh items-center justify-center bg-surface-2 px-4 py-10">
+        <section className="w-full max-w-md rounded-3xl border border-border bg-surface p-6 shadow-card sm:p-8">
+          <p dir="ltr" className="text-sm font-black tracking-[0.16em] text-primary-strong">VOLTURA CENTER</p>
+          <h1 className="mt-8 text-2xl font-bold">دخول الإدارة</h1>
+          <p className="mt-2 text-sm leading-6 text-muted">استخدم بيانات حساب المدير المسجّل للدخول.</p>
+          <div className="mt-6">
+            <AdminLoginForm />
+          </div>
+        </section>
+      </main>
+    );
+  }
+
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[240px_1fr]">
       <aside className="min-w-0 bg-ink-gradient text-ink-foreground lg:sticky lg:top-0 lg:h-dvh lg:overflow-y-auto">
@@ -19,7 +35,12 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
         <div className="px-3 pb-3 lg:pb-6">
           <AdminNav />
         </div>
-        <p className="hidden px-4 text-xs text-ink-muted lg:block">{profile?.full_name ?? "مدير المتجر"}</p>
+        <p className="hidden px-4 text-xs text-ink-muted lg:block">{current.profile?.full_name ?? "مدير المتجر"}</p>
+        <form action={signOut} className="px-3 pb-4 pt-3">
+          <button type="submit" className="w-full rounded-xl px-3 py-2 text-start text-sm text-ink-muted transition hover:bg-white/10 hover:text-ink-foreground">
+            تسجيل الخروج
+          </button>
+        </form>
       </aside>
       <main className="min-w-0 px-4 py-6 lg:px-8">{children}</main>
     </div>

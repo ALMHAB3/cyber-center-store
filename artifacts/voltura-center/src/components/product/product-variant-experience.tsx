@@ -22,7 +22,6 @@ export function ProductVariantExperience({
   images,
   variants,
   unassignedStock,
-  wished,
   details,
   footer,
 }: {
@@ -31,7 +30,6 @@ export function ProductVariantExperience({
   images: ProductImage[];
   variants: ProductVariant[];
   unassignedStock: number;
-  wished: boolean;
   details: ReactNode;
   footer: ReactNode;
 }) {
@@ -109,7 +107,6 @@ export function ProductVariantExperience({
         <PurchasePanel
           productId={productId}
           stock={stock}
-          wished={wished}
           variantId={selected?.id ?? null}
           variantName={selected?.color_name}
         />
