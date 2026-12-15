@@ -252,10 +252,6 @@ otp_expiry = 3600
 # admin_email = "admin@email.com"
 # sender_name = "Admin"
 
-[auth.email.template.confirmation]
-subject = "أكّد بريدك الإلكتروني | Voltura Center"
-content_path = "./supabase/templates/confirmation.html"
-
 # Uncomment to customize notification email template
 # [auth.email.notification.password_changed]
 # enabled = true
