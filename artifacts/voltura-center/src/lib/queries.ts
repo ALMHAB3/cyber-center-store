@@ -89,7 +89,7 @@ export async function getProductCards(
   if (kind === "featured") query = query.eq("is_featured", true).order("created_at", { ascending: false });
   if (kind === "latest") query = query.order("created_at", { ascending: false });
   if (kind === "offers") query = query.gt("discount_percent", 0).gt("stock", 0).order("discount_percent", { ascending: false });
-  if (kind === "bestsellers") query = query.order("sold_count", { ascending: false });
+  if (kind === "bestsellers") query = query.gt("sold_count", 0).order("sold_count", { ascending: false }).order("created_at", { ascending: false });
   const { data } = await query.limit(limit);
   return ((data ?? []) as unknown as CardRow[]).map(toCard);
 }

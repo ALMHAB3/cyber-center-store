@@ -12,13 +12,14 @@ import { site } from "@/lib/site";
 import { jsonLd } from "@/lib/json-ld";
 
 export default async function HomePage() {
-  const [banners, categories, brands, featured, latest, offers, offerEnd, wished] = await Promise.all([
+  const [banners, categories, brands, offers, latest, bestsellers, featured, offerEnd, wished] = await Promise.all([
     getBanners(),
     getCategories(),
     getBrands(),
-    getProductCards("featured", 8),
-    getProductCards("latest", 8),
     getProductCards("offers", 4),
+    getProductCards("latest", 8),
+    getProductCards("bestsellers", 8),
+    getProductCards("featured", 8),
     getNextOfferEnd(),
     getWishlistIds(),
   ]);
@@ -65,15 +66,6 @@ export default async function HomePage() {
         </section>
       )}
 
-      {featured.length > 0 && (
-        <section>
-          <SectionHeader eyebrow="مختارة لك" title="منتجات مميزة" href="/products?sort=popular" />
-          <ProductGrid products={featured} wishedIds={wished} />
-        </section>
-      )}
-
-      <Features />
-
       {latest.length > 0 ? (
         <section>
           <SectionHeader eyebrow="وصل حديثاً" title="أحدث المنتجات" href="/products" />
@@ -87,6 +79,22 @@ export default async function HomePage() {
           </p>
         </section>
       )}
+
+      {bestsellers.length > 0 && (
+        <section>
+          <SectionHeader eyebrow="الأكثر مبيعاً" title="المنتجات الأكثر طلباً" href="/products?sort=popular" />
+          <ProductGrid products={bestsellers} wishedIds={wished} />
+        </section>
+      )}
+
+      {featured.length > 0 && (
+        <section>
+          <SectionHeader eyebrow="مختارة لك" title="منتجات مميزة" href="/products?sort=popular" />
+          <ProductGrid products={featured} wishedIds={wished} />
+        </section>
+      )}
+
+      <Features />
 
       {brands.length > 0 && (
         <section>
