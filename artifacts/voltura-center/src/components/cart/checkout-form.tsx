@@ -145,7 +145,6 @@ export function CheckoutForm({
               label="رقم الهاتف"
               htmlFor="phone"
               error={errors.phone?.message}
-              hint="رمز ليبيا +218 ثابت. أدخل الرقم بدونه الصفر الأول، مثال: 91 234 5678"
             >
               <div className="relative" dir="ltr">
                 <span
