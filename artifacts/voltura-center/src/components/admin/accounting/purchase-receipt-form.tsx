@@ -3,6 +3,12 @@
 import { useActionState, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { getShipmentProductVariants, receiveInventoryShipment } from "@/app/actions/admin";
+import {
+  emptyShipmentProductDraft,
+  ShipmentProductFields,
+  type ShipmentProductDraft,
+  type ShipmentProductOption,
+} from "@/components/admin/accounting/shipment-product-fields";
 import { formatUsd } from "@/lib/currency";
 import { imageUrl } from "@/lib/images";
 import { Button } from "@/components/ui/button";
@@ -11,15 +17,11 @@ import { Field, FormMessage, Input, Select } from "@/components/ui/form";
 type SupplierOption = { id: number; name: string };
 type ProductOption = { id: number; name: string; sku: string | null; stock: number };
 type VariantOption = { id: number; colorName: string; colorHex: string; imagePath: string; stock: number; sku: string | null };
-type CategoryOption = { id: number; name: string; parentId: number | null };
 type ReceiptLine = {
   mode: "existing" | "new";
   productId: string;
   variantId: string;
-  name: string;
-  categoryId: string;
-  priceUsd: string;
-  sku: string;
+  newProduct: ShipmentProductDraft;
   quantity: string;
   unitCostUsd: string;
 };
@@ -28,10 +30,7 @@ const emptyLine = (mode: ReceiptLine["mode"], categoryId = ""): ReceiptLine => (
   mode,
   productId: "",
   variantId: "",
-  name: "",
-  categoryId,
-  priceUsd: "",
-  sku: "",
+  newProduct: emptyShipmentProductDraft(categoryId),
   quantity: "1",
   unitCostUsd: "",
 });
@@ -40,13 +39,15 @@ export function PurchaseReceiptForm({
   suppliers,
   products,
   categories,
+  brands,
   today,
   rate,
   initialIdempotencyKey,
 }: {
   suppliers: SupplierOption[];
   products: ProductOption[];
-  categories: CategoryOption[];
+  categories: ShipmentProductOption[];
+  brands: ShipmentProductOption[];
   today: string;
   rate: number;
   initialIdempotencyKey: string;
@@ -81,18 +82,20 @@ export function PurchaseReceiptForm({
     }
   }
 
-  function updateLine(index: number, key: keyof ReceiptLine, value: string) {
-    if (key === "sku") {
-      const match = products.find((product) => product.sku === value.trim());
-      if (match) {
-        setLines((current) => current.map((line, i) => i === index
-          ? { ...line, mode: "existing", productId: String(match.id), variantId: "", sku: value }
-          : line));
-        void loadVariants(String(match.id));
-        return;
-      }
-    }
+  function updateLine(index: number, key: "productId" | "variantId" | "quantity" | "unitCostUsd", value: string) {
     setLines((current) => current.map((line, i) => (i === index ? { ...line, [key]: value } : line)));
+  }
+
+  function updateNewProduct(index: number, newProduct: ShipmentProductDraft) {
+    const match = products.find((product) => product.sku === newProduct.sku.trim());
+    if (match) {
+      setLines((current) => current.map((line, i) => i === index
+        ? { ...line, mode: "existing", productId: String(match.id), variantId: "", newProduct }
+        : line));
+      void loadVariants(String(match.id));
+      return;
+    }
+    setLines((current) => current.map((line, i) => (i === index ? { ...line, newProduct } : line)));
   }
 
   function selectProduct(index: number, productId: string) {
@@ -112,10 +115,21 @@ export function PurchaseReceiptForm({
     productId: line.mode === "existing" && line.productId ? Number(line.productId) : null,
     variantId: line.mode === "existing" && line.variantId ? Number(line.variantId) : null,
     newProduct: line.mode === "new" ? {
-      name: line.name.trim(),
-      categoryId: line.categoryId ? Number(line.categoryId) : null,
-      priceUsd: line.priceUsd.trim() ? Number(line.priceUsd) : null,
-      sku: line.sku.trim(),
+      ...line.newProduct,
+      categoryId: line.newProduct.categoryId ? Number(line.newProduct.categoryId) : null,
+      brandId: line.newProduct.brandId ? Number(line.newProduct.brandId) : null,
+      priceUsd: line.newProduct.priceUsd.trim() ? Number(line.newProduct.priceUsd) : null,
+      discountPercent: Number(line.newProduct.discountPercent),
+      warrantyMonths: Number(line.newProduct.warrantyMonths),
+      offerEndsAt: line.newProduct.offerEndsAt
+        ? new Date(line.newProduct.offerEndsAt).toISOString()
+        : "",
+      variants: line.newProduct.variants.map((variant) => ({
+        ...variant,
+        shipmentQuantity: Number(variant.shipmentQuantity) || 0,
+      })),
+      specs: line.newProduct.specs.filter((spec) => spec.key.trim() && spec.value.trim()),
+      images: line.newProduct.images.map((path) => ({ path })),
     } : null,
     quantity: line.quantity.trim() ? Number(line.quantity) : null,
     unitCostUsd: line.unitCostUsd.trim() ? Number(line.unitCostUsd) : null,
@@ -297,61 +311,22 @@ export function PurchaseReceiptForm({
                     </p>
                   </>
                 ) : (
-                  <Field label="اسم المنتج الجديد" htmlFor={`receipt-product-name-${index}`}>
-                    <Input
-                      id={`receipt-product-name-${index}`}
-                      value={line.name}
-                      onChange={(event) => updateLine(index, "name", event.target.value)}
-                      minLength={3}
-                      maxLength={200}
-                      required
-                    />
-                  </Field>
+                  <p className="self-center text-sm text-muted">
+                    أضف بيانات المنتج كما تظهر في نموذج المنتجات.
+                  </p>
                 )}
               </div>
 
               {line.mode === "new" && (
-                <div className="grid gap-3 sm:grid-cols-3">
-                  <Field label="فئة المنتج" htmlFor={`receipt-category-${index}`}>
-                    <Select
-                      id={`receipt-category-${index}`}
-                      value={line.categoryId}
-                      onChange={(event) => updateLine(index, "categoryId", event.target.value)}
-                      required
-                    >
-                      <option value="">اختر الفئة</option>
-                      {categories.map((category) => {
-                        const parent = categories.find((candidate) => candidate.id === category.parentId);
-                        return <option key={category.id} value={category.id}>{parent ? `${parent.name} / ` : ""}{category.name}</option>;
-                      })}
-                    </Select>
-                  </Field>
-                  <Field label="سعر البيع بالدولار" htmlFor={`receipt-product-price-${index}`}>
-                    <Input
-                      id={`receipt-product-price-${index}`}
-                      type="number"
-                      min="0.01"
-                      max="1000000"
-                      step="0.01"
-                      value={line.priceUsd}
-                      onChange={(event) => updateLine(index, "priceUsd", event.target.value)}
-                      dir="ltr"
-                      required
-                    />
-                  </Field>
-                  <Field label="رمز المنتج SKU اختياري" htmlFor={`receipt-product-sku-${index}`}>
-                    <Input
-                      id={`receipt-product-sku-${index}`}
-                      value={line.sku}
-                      onChange={(event) => updateLine(index, "sku", event.target.value)}
-                      maxLength={60}
-                      dir="ltr"
-                    />
-                  </Field>
-                  <p className="text-xs text-muted sm:col-span-3">
-                    عند تطابق SKU مع منتج نشط، تُضاف القطع إليه وتُحدّث تكلفته؛ سعر البيع لا يتغير.
-                  </p>
-                </div>
+                <ShipmentProductFields
+                  prefix={`shipment-product-${index}`}
+                  value={line.newProduct}
+                  onChange={(newProduct) => updateNewProduct(index, newProduct)}
+                  categories={categories}
+                  brands={brands}
+                  quantity={line.quantity}
+                  rate={rate}
+                />
               )}
 
               <div className="grid gap-3 sm:grid-cols-[1fr_1fr_auto]">

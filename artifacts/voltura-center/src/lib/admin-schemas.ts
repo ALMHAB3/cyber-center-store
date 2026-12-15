@@ -56,6 +56,18 @@ export const productSchema = z.object({
 });
 export type ProductFormValues = z.input<typeof productSchema>;
 
+const shipmentProductVariantSchema = productVariantSchema
+  .omit({ variantId: true, stock: true })
+  .extend({
+    shipmentQuantity: z.coerce.number().int().min(0).max(1_000_000),
+  });
+
+export const shipmentNewProductSchema = productSchema
+  .omit({ costUsd: true, stock: true, variants: true })
+  .extend({
+    variants: z.array(shipmentProductVariantSchema).max(24, "الحد الأقصى 24 لوناً"),
+  });
+
 export const settingsSchema = z.object({
   usdToLyd: z.coerce.number({ message: "أدخل سعر الصرف" }).positive("سعر الصرف أكبر من صفر").max(1000),
 });
@@ -89,18 +101,15 @@ export const inventoryReceiptSchema = z.object({
   items: z.array(z.object({
     productId: z.number().int().positive().nullable(),
     variantId: z.number().int().positive().nullable().default(null),
-    newProduct: z.object({
-      name: z.string().trim().min(3, "اكتب اسم المنتج").max(200),
-      categoryId: z.number().int().positive("اختر فئة المنتج"),
-      priceUsd: usd,
-      sku: z.string().trim().max(60).optional().or(z.literal("")),
-    }).nullable(),
+    newProduct: shipmentNewProductSchema.nullable(),
     quantity: z.number().int().positive().max(1_000_000),
     unitCostUsd: z.number().min(0).max(1_000_000).refine((v) => Math.round(v * 100) === v * 100, "سنتان كحد أقصى بعد الفاصلة"),
   }).refine((item) => (item.productId !== null) !== (item.newProduct !== null), {
     message: "اختر منتجاً موجوداً أو أدخل بيانات منتج جديد",
   }).refine((item) => item.productId !== null || item.variantId === null, {
     message: "اختر لوناً لمنتج موجود فقط",
+  }).refine((item) => item.newProduct === null || item.newProduct.variants.reduce((sum, variant) => sum + variant.shipmentQuantity, 0) <= item.quantity, {
+    message: "مجموع القطع الموزعة على الألوان أكبر من كمية هذا الصنف",
   })).min(1, "أضف صنفاً واحداً على الأقل").max(100),
 }).refine((d) => {
   const keys = d.items

@@ -24,12 +24,14 @@ export default async function PurchasesPage() {
     { data: suppliers, error: supplierError },
     { data: products, error: productError },
     { data: categories, error: categoryError },
+    { data: brands, error: brandError },
     { data: receipts, error: receiptError },
     rate,
   ] = await Promise.all([
     supabase.from("accounting_suppliers").select("id,name,phone,email,is_active").order("name"),
     supabase.from("products").select("id,name,sku,stock").eq("is_active", true).order("name").limit(2000),
     supabase.from("categories").select("id,name,parent_id").eq("is_active", true).order("sort_order").order("name"),
+    supabase.from("brands").select("id,name").eq("is_active", true).order("sort_order").order("name"),
     supabase.from("inventory_receipts").select("*").order("received_on", { ascending: false }).limit(30),
     getUsdRate(),
   ]);
@@ -54,7 +56,7 @@ export default async function PurchasesPage() {
   ]);
   const currentStockByProduct = new Map((stockResponse.data ?? []).map((product) => [product.id, Number(product.stock)]));
   const currentVariantById = new Map((variantsResponse.data ?? []).map((variant) => [variant.id, variant]));
-  const loadError = supplierError ?? productError ?? categoryError ?? receiptError ?? itemsResponse?.error ?? paymentsResponse?.error ?? stockResponse.error ?? variantsResponse.error;
+  const loadError = supplierError ?? productError ?? categoryError ?? brandError ?? receiptError ?? itemsResponse?.error ?? paymentsResponse?.error ?? stockResponse.error ?? variantsResponse.error;
   const supplierNames = new Map((suppliers ?? []).map((supplier) => [supplier.id, supplier.name]));
   const itemsByReceipt = new Map<string, typeof items>();
   for (const item of items) {
@@ -100,6 +102,7 @@ export default async function PurchasesPage() {
             suppliers={(suppliers ?? []).filter((supplier) => supplier.is_active).map(({ id, name }) => ({ id, name }))}
             products={(products ?? []).map(({ id, name, sku, stock }) => ({ id, name, sku, stock }))}
             categories={(categories ?? []).map(({ id, name, parent_id }) => ({ id, name, parentId: parent_id }))}
+            brands={(brands ?? []).map(({ id, name }) => ({ id, name }))}
             today={today}
             rate={rate}
             initialIdempotencyKey={randomUUID()}
