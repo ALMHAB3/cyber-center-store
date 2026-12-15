@@ -55,7 +55,7 @@ export function ProductForm({
   const exact = priceUsd * rate;
   const price = priceUsd > 0 ? lydFromUsd(priceUsd, rate) : 0;
   const sale = discountedPrice(price, percent);
-  const cost = Math.round(costUsd * rate);
+  const profitUsd = usdAfterDiscount(priceUsd, percent) - costUsd;
   const e = formState.errors;
 
   const onSubmit = handleSubmit((values) =>
@@ -255,7 +255,12 @@ export function ProductForm({
                   خصم {percent}%: {price} × {100 - percent}% = {Number(((price * (100 - percent)) / 100).toFixed(2))} ← {sale} د.ل · بالدولار {formatUsd(usdAfterDiscount(priceUsd, percent))}
                 </p>
               )}
-              {cost > 0 && <p className={`num mt-1 text-xs font-semibold ${sale - cost >= 0 ? "text-success" : "text-danger"}`}>الربح للقطعة: {formatPrice(sale - cost)}</p>}
+              {costUsd > 0 && priceUsd > 0 && (
+                <p className={`num mt-1 text-xs font-semibold ${profitUsd >= 0 ? "text-success" : "text-danger"}`}>
+                  ربح القطعة بالدولار: {formatUsd(profitUsd)}
+                  <span className="ms-1 font-normal text-muted">(سعر البيع بعد الخصم − تكلفة القطعة)</span>
+                </p>
+              )}
             </div>
             <Field label="سعر التكلفة بالدولار (لحساب الأرباح)" htmlFor="costUsd" hint="لا يظهر للعملاء">
               <Input id="costUsd" inputMode="decimal" dir="ltr" className="num text-end" {...register("costUsd")} />
