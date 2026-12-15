@@ -645,6 +645,9 @@ isOneToOne: false
             "admin_treasury_report":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"record_treasury_cash_out":
+{ Args: { "p_amount": number,"p_category": string,"p_created_by": string,"p_currency": string,"p_description": string,"p_notes": string,"p_paid_on": string,"p_payment_method": Database["public"]['Enums']["payment_method"] }; Returns: number
+                           },
             "admin_report":
 { Args: { "p_from": string,"p_to": string }; Returns: Json
                            },

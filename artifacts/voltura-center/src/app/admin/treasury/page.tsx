@@ -9,15 +9,18 @@ import {
   Scale,
   Wallet,
 } from "lucide-react";
-import { saveTreasuryExternalIncome } from "@/app/actions/admin";
+import { recordSupplierPayment, saveTreasuryCashOut, saveTreasuryExternalIncome } from "@/app/actions/admin";
 import { TreasuryCharts } from "@/components/admin/treasury/treasury-charts";
+import { AccountingPaymentForm } from "@/components/admin/accounting/accounting-payment-form";
 import { EntityForm } from "@/components/admin/entity-form";
 import { SelectField, TextField } from "@/components/admin/fields";
 import { AdminPageHeader, Panel, StatCard, Table } from "@/components/admin/ui";
+import { Button } from "@/components/ui/button";
+import { Field, Input } from "@/components/ui/form";
 import { createClient } from "@/lib/supabase/server";
 import { formatDate, formatPrice } from "@/lib/format";
 
-export const metadata = { title: "الخزنة" };
+export const metadata = { title: "الخزينة" };
 
 type TreasuryReport = {
   current_rate: number;
@@ -63,6 +66,16 @@ type TreasuryPeriodReport = {
   estimated_sales_collected: number;
   supplier_payments: number;
   expense_payments: number;
+};
+
+type TreasuryReceipt = {
+  id: string;
+  invoice_ref: string | null;
+  supplier_id: number;
+  received_on: string;
+  total_cost_lyd: number;
+  total_cost_usd: number | null;
+  exchange_rate: number | null;
 };
 
 const usd = (value: number, rate: number) =>
@@ -158,16 +171,95 @@ export default async function TreasuryPage() {
   const supabase = await createClient();
   const today = todayInTripoli();
   const ranges = lastSixMonthRanges(today);
-  const [reportResponse, incomeResponse, periodResponses, externalIncomeForChart] = await Promise.all([
+  const [reportResponse, incomeResponse, periodResponses, externalIncomeForChart, receiptsResponse, expensePaymentsResponse] = await Promise.all([
     supabase.rpc("admin_treasury_report"),
     supabase.from("accounting_external_income").select("*").order("received_on", { ascending: false }).order("created_at", { ascending: false }).limit(40),
     Promise.all(ranges.map((range) => supabase.rpc("admin_accounting_report", { p_from: range.from, p_to: range.to }))),
     loadExternalIncomeForChart(supabase, ranges[0].from, today),
+    supabase.from("inventory_receipts").select("id,invoice_ref,supplier_id,received_on,total_cost_lyd,total_cost_usd,exchange_rate").order("received_on", { ascending: false }).limit(100),
+    supabase.from("accounting_expense_payments").select("id,expense_id,amount_lyd,paid_on,payment_method,notes").order("paid_on", { ascending: false }).order("id", { ascending: false }).limit(40),
   ]);
   const rawReport = reportResponse.data as unknown;
   const report = (Array.isArray(rawReport) ? rawReport[0] : rawReport) as TreasuryReport | null;
   const reportError = reportResponse.error;
   const income = (incomeResponse.data ?? []) as ExternalIncome[];
+  const receipts = (receiptsResponse.data ?? []) as TreasuryReceipt[];
+  const expensePayments = expensePaymentsResponse.data ?? [];
+  const [supplierPaymentsResponse, suppliersResponse, expensesResponse] = await Promise.all([
+    receipts.length
+      ? supabase.from("supplier_payments").select("id,receipt_id,amount_lyd,amount_usd,exchange_rate,paid_on,payment_method,notes").in("receipt_id", receipts.map((receipt) => receipt.id)).order("paid_on", { ascending: false }).order("id", { ascending: false }).limit(100)
+      : Promise.resolve({ data: [], error: null }),
+    supabase.from("accounting_suppliers").select("id,name"),
+    expensePayments.length
+      ? supabase.from("accounting_expenses").select("id,category,description,currency,exchange_rate_lyd").in("id", [...new Set(expensePayments.map((payment) => payment.expense_id))])
+      : Promise.resolve({ data: [], error: null }),
+  ]);
+  const supplierPaidByReceipt = new Map<string, number>();
+  for (const payment of supplierPaymentsResponse.data ?? []) {
+    supplierPaidByReceipt.set(payment.receipt_id, (supplierPaidByReceipt.get(payment.receipt_id) ?? 0) + Number(payment.amount_lyd));
+  }
+  const unpaidReceipts = receipts.filter((receipt) => Number(receipt.total_cost_lyd) > (supplierPaidByReceipt.get(receipt.id) ?? 0));
+  const supplierNames = new Map((suppliersResponse.data ?? []).map((supplier) => [supplier.id, supplier.name]));
+  const expenses = new Map((expensesResponse.data ?? []).map((expense) => [expense.id, expense]));
+  const recordsError = receiptsResponse.error ?? expensePaymentsResponse.error ?? supplierPaymentsResponse.error ?? suppliersResponse.error ?? expensesResponse.error;
+  const receiptById = new Map(receipts.map((receipt) => [receipt.id, receipt]));
+  const treasuryEntries = [
+    ...income.map((row) => ({
+      id: `in-${row.id}`,
+      date: row.received_on,
+      type: "قبض",
+      description: `${row.category} · ${row.description}`,
+      amountOriginal: Number(row.amount_original),
+      currency: row.currency,
+      rate: Number(row.exchange_rate_lyd),
+      amountLyd: Number(row.amount_lyd),
+      method: row.payment_method,
+      notes: "",
+    })),
+    ...expensePayments.map((payment) => {
+      const expense = expenses.get(payment.expense_id);
+      return {
+        id: `out-${payment.id}`,
+        date: payment.paid_on,
+        type: "صرف",
+        description: `${expense?.category ?? "مصروف"} · ${expense?.description ?? ""}`,
+        amountOriginal: expense?.currency === "USD" && Number(expense.exchange_rate_lyd) > 0
+          ? Number(payment.amount_lyd) / Number(expense.exchange_rate_lyd)
+          : Number(payment.amount_lyd),
+        currency: expense?.currency ?? "LYD",
+        rate: Number(expense?.exchange_rate_lyd ?? 1),
+        amountLyd: Number(payment.amount_lyd),
+        method: payment.payment_method,
+        notes: payment.notes ?? "",
+      };
+    }),
+    ...(supplierPaymentsResponse.data ?? []).map((payment) => {
+      const receipt = receiptById.get(payment.receipt_id);
+      const receiptRate = Number(receipt?.exchange_rate ?? (
+        Number(receipt?.total_cost_usd) > 0
+          ? Number(receipt?.total_cost_lyd) / Number(receipt?.total_cost_usd)
+          : 0
+      ));
+      const fxDifference = payment.amount_usd !== null && payment.exchange_rate !== null && receiptRate > 0
+        ? Number(payment.amount_lyd) - Number(payment.amount_usd) * receiptRate
+        : null;
+      const fxNote = fxDifference === null || Math.abs(fxDifference) < 0.5
+        ? ""
+        : `${fxDifference > 0 ? "خسارة صرف" : "ربح صرف"} ${formatPrice(Math.abs(fxDifference))}`;
+      return {
+        id: `supplier-${payment.id}`,
+        date: payment.paid_on,
+        type: "صرف مورد",
+        description: `${supplierNames.get(receipt?.supplier_id ?? -1) ?? "مورد"} · ${receipt?.invoice_ref ?? payment.receipt_id}`,
+        amountOriginal: payment.amount_usd === null ? Number(payment.amount_lyd) : Number(payment.amount_usd),
+        currency: payment.amount_usd === null ? "LYD" : "USD",
+        rate: payment.exchange_rate === null ? 1 : Number(payment.exchange_rate),
+        amountLyd: Number(payment.amount_lyd),
+        method: payment.payment_method,
+        notes: [payment.notes, fxNote].filter(Boolean).join(" · "),
+      };
+    }),
+  ].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 40);
   const incomeError = incomeResponse.error;
   const rate = num(report?.current_rate);
   const chartError = periodResponses.find((response) => response.error)?.error ?? externalIncomeForChart.error;
@@ -190,7 +282,7 @@ export default async function TreasuryPage() {
   return (
     <div className="flex flex-col gap-6">
       <AdminPageHeader
-        title="الخزنة"
+        title="الخزينة"
         description="صورة مالية عملية للنقد والمبيعات والمخزون والالتزامات المسجلة."
       />
 
@@ -257,7 +349,7 @@ export default async function TreasuryPage() {
 
           {!report.has_opening_balance && (
             <div className="rounded-xl border border-warning/40 bg-warning/10 px-4 py-3 text-sm leading-6 text-warning" role="status">
-              لا توجد أرصدة افتتاحية مسجلة. النقد الافتتاحي والبنك والذمم قد لا يعكسان أرصدة بدء العمل؛ سجّل الأرصدة الفعلية من صفحة المحاسبة.
+              لا توجد أرصدة افتتاحية. يبدأ الرصيد من دون مبلغ افتتاحي، ويُحدّث بإيصالات القبض والصرف وسداد فواتير الشحنات.
             </div>
           )}
 
@@ -295,14 +387,14 @@ export default async function TreasuryPage() {
             </Panel>
           </div>
 
-          <div className="grid gap-4 xl:grid-cols-3">
-            <Panel title="الإيرادات الخارجية">
+          <div className="grid gap-4 xl:grid-cols-2">
+            <Panel title="إيصال قبض">
               <div className="px-4 py-1">
-                <LedgerLine label="إجمالي المدخول الخارجي" value={num(report.external_income_lyd)} rate={rate} icon={ArrowDownLeft} tone="positive" />
+                <LedgerLine label="إجمالي المقبوضات الخارجية" value={num(report.external_income_lyd)} rate={rate} icon={ArrowDownLeft} tone="positive" />
               </div>
               <div className="border-t border-border p-4">
-                <h3 className="mb-3 text-sm font-semibold">تسجيل مدخول جديد</h3>
-                <EntityForm action={saveTreasuryExternalIncome} submitLabel="حفظ المدخول" resetOnSuccess>
+                <h3 className="mb-3 text-sm font-semibold">تسجيل إيصال قبض</h3>
+                <EntityForm action={saveTreasuryExternalIncome} submitLabel="حفظ إيصال القبض" resetOnSuccess>
                   <TextField prefix="treasury-income" name="category" label="التصنيف" />
                   <TextField prefix="treasury-income" name="description" label="البيان" />
                   <TextField prefix="treasury-income" name="amount" label="المبلغ" type="number" step="0.01" ltr />
@@ -321,51 +413,99 @@ export default async function TreasuryPage() {
               </div>
             </Panel>
 
-            <Panel title="المصاريف والرواتب">
+            <Panel title="إيصال صرف">
               <div className="px-4 py-1">
-                <LedgerLine label="مصروفات الرواتب" value={num(report.salary_expenses_lyd)} rate={rate} icon={BriefcaseBusiness} />
-                <LedgerLine label="الرواتب المدفوعة" value={num(report.salary_paid_lyd)} rate={rate} />
-                <LedgerLine label="المصاريف التشغيلية" value={num(report.operating_expenses_lyd)} rate={rate} icon={ArrowUpRight} />
-                <LedgerLine label="المصاريف المدفوعة" value={num(report.expense_paid_lyd)} rate={rate} />
+                <LedgerLine label="إجمالي المصروفات المدفوعة" value={num(report.expense_paid_lyd)} rate={rate} icon={ArrowUpRight} />
               </div>
-            </Panel>
-
-            <Panel title="الديون والالتزامات">
-              <div className="px-4 py-1">
-                <LedgerLine label="مستحقات الموردين الافتتاحية" value={num(report.opening_supplier_payables_lyd)} rate={rate} icon={Landmark} tone="negative" />
-                <LedgerLine label="مستحقات الموردين الحالية" value={num(report.supplier_due_lyd)} rate={rate} tone="negative" />
-                <LedgerLine label="المدفوع للموردين" value={num(report.supplier_paid_lyd)} rate={rate} />
-                <LedgerLine label="مصروفات مستحقة" value={num(report.expense_due_lyd)} rate={rate} tone="negative" />
-                <LedgerLine label="التزامات أخرى" value={num(report.other_liabilities_lyd)} rate={rate} tone="negative" />
-                <LedgerLine label="إجمالي الالتزامات" value={num(report.total_liabilities_lyd)} rate={rate} tone="negative" />
+              <div className="border-t border-border p-4">
+                <h3 className="mb-3 text-sm font-semibold">تسجيل إيصال صرف</h3>
+                <EntityForm action={saveTreasuryCashOut} submitLabel="حفظ إيصال الصرف" resetOnSuccess>
+                  <TextField prefix="treasury-cash-out" name="category" label="التصنيف" />
+                  <TextField prefix="treasury-cash-out" name="description" label="البيان" />
+                  <TextField prefix="treasury-cash-out" name="amount" label="المبلغ المصروف" type="number" step="0.01" ltr />
+                  <SelectField prefix="treasury-cash-out" name="currency" label="العملة" defaultValue="LYD">
+                    <option value="LYD">دينار ليبي · LYD</option>
+                    <option value="USD">دولار أمريكي · USD</option>
+                  </SelectField>
+                  <TextField prefix="treasury-cash-out" name="paidOn" label="تاريخ الصرف" type="date" defaultValue={today} />
+                  <SelectField prefix="treasury-cash-out" name="paymentMethod" label="طريقة الصرف" defaultValue="cash">
+                    <option value="cash">نقداً</option>
+                    <option value="bank_transfer">تحويل مصرفي</option>
+                    <option value="onepay">ون باي</option>
+                    <option value="lypay">لي باي</option>
+                  </SelectField>
+                  <TextField prefix="treasury-cash-out" name="notes" label="ملاحظات" />
+                </EntityForm>
               </div>
             </Panel>
           </div>
+
+          <Panel title="سداد فواتير الشحنات من الخزينة">
+            {recordsError ? (
+              <p className="p-4 text-sm text-danger" role="alert">تعذر تحميل فواتير الموردين: {recordsError.message}</p>
+            ) : unpaidReceipts.length ? (
+              <Table>
+                <thead><tr><th>الفاتورة والمورد</th><th>تاريخ الاستلام</th><th>قيمة الفاتورة</th><th>المتبقي</th><th>إيصال الصرف</th></tr></thead>
+                <tbody>
+                  {unpaidReceipts.map((receipt) => {
+                    const paid = supplierPaidByReceipt.get(receipt.id) ?? 0;
+                    const due = Math.max(0, Number(receipt.total_cost_lyd) - paid);
+                    return (
+                      <tr key={receipt.id}>
+                        <td><p className="font-semibold">{receipt.invoice_ref || receipt.id.slice(0, 8)}</p><p className="text-xs text-muted">{supplierNames.get(receipt.supplier_id) ?? "مورد غير معروف"}</p></td>
+                        <td>{formatDate(receipt.received_on)}</td>
+                        <td className="num">
+                          {receipt.total_cost_usd !== null ? originalUsd(Number(receipt.total_cost_usd)) : formatPrice(Number(receipt.total_cost_lyd))}
+                          <span className="block text-xs text-muted">{formatPrice(Number(receipt.total_cost_lyd))}</span>
+                        </td>
+                        <td className="num font-semibold text-warning">{formatPrice(due)}<span className="block text-xs font-normal text-muted">{usd(due, rate)}</span></td>
+                        <td>
+                          <AccountingPaymentForm
+                            action={recordSupplierPayment}
+                            idName="receiptId"
+                            recordId={receipt.id}
+                            defaultDate={today}
+                            remaining={rate > 0 ? Math.max(0.01, Math.round((due / rate) * 100) / 100) : 0}
+                            currency="USD"
+                          />
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </Table>
+            ) : <p className="p-4 text-sm text-muted">لا توجد فواتير شحنات مسجلة.</p>}
+          </Panel>
+
         </>
       )}
 
-      <Panel title="سجل المدخولات الخارجية" actions={<span className="text-xs text-muted">أحدث ٤٠ قيداً</span>}>
-        {incomeError ? (
-          <p className="p-4 text-sm text-danger" role="alert">تعذر تحميل سجل المدخولات: {incomeError.message}</p>
-        ) : income.length ? (
+      <Panel title="سجل حركات الخزينة" actions={<span className="text-xs text-muted">أحدث ٤٠ حركة</span>}>
+        {incomeError || recordsError ? (
+          <p className="p-4 text-sm text-danger" role="alert">تعذر تحميل سجل الحركات: {(incomeError ?? recordsError)?.message}</p>
+        ) : treasuryEntries.length ? (
           <Table>
             <thead>
               <tr>
-                <th>البيان / التصنيف</th>
-                <th>تاريخ الاستلام</th>
+                <th>التاريخ</th>
+                <th>نوع الحركة</th>
+                <th>البيان</th>
                 <th>المبلغ الأصلي</th>
                 <th>المكافئ بالدينار</th>
-                <th>طريقة الاستلام</th>
+                <th>طريقة الدفع</th>
+                <th>ملاحظات</th>
               </tr>
             </thead>
             <tbody>
-              {income.map((row) => (
-                <tr key={row.id}>
-                  <td><p className="font-semibold">{row.description}</p><p className="text-xs text-muted">{row.category}</p></td>
-                  <td className="whitespace-nowrap">{formatDate(row.received_on)}</td>
-                  <td className="num whitespace-nowrap">{row.currency === "USD" ? originalUsd(num(row.amount_original)) : formatPrice(num(row.amount_original))}</td>
-                  <td className="num whitespace-nowrap"><p className="font-semibold">{formatPrice(num(row.amount_lyd))}</p><p className="text-xs text-muted">سعر التحويل {num(row.exchange_rate_lyd)}</p></td>
-                  <td>{paymentLabel(row.payment_method)}</td>
+              {treasuryEntries.map((entry) => (
+                <tr key={entry.id}>
+                  <td className="whitespace-nowrap">{formatDate(entry.date)}</td>
+                  <td className={entry.type === "قبض" ? "text-success" : "text-warning"}>{entry.type}</td>
+                  <td className="font-medium">{entry.description}</td>
+                  <td className="num whitespace-nowrap">{entry.currency === "USD" ? originalUsd(entry.amountOriginal) : formatPrice(entry.amountOriginal)}</td>
+                  <td className="num whitespace-nowrap"><p className="font-semibold">{formatPrice(entry.amountLyd)}</p><p className="text-xs text-muted">سعر التحويل {entry.rate}</p></td>
+                  <td>{paymentLabel(entry.method)}</td>
+                  <td>{entry.notes || "—"}</td>
                 </tr>
               ))}
             </tbody>
@@ -373,16 +513,31 @@ export default async function TreasuryPage() {
         ) : (
           <div className="px-5 py-8 text-center">
             <div className="mx-auto flex size-11 items-center justify-center rounded-2xl bg-surface-2 text-muted"><Banknote size={20} aria-hidden /></div>
-            <p className="mt-3 text-sm font-semibold">لا توجد مدخولات خارجية مسجلة</p>
-            <p className="mt-1 text-xs text-muted">ستظهر القيود الجديدة هنا بعد حفظها.</p>
+            <p className="mt-3 text-sm font-semibold">لا توجد حركات خزينة مسجلة</p>
+            <p className="mt-1 text-xs text-muted">ستظهر إيصالات القبض والصرف ودفعات الموردين هنا.</p>
           </div>
         )}
+      </Panel>
+
+      <Panel title="تصدير كشف الخزينة">
+        <form action="/api/admin/treasury/export" method="get" className="flex flex-wrap items-end gap-3 p-4">
+          <Field label="من تاريخ" htmlFor="treasury-export-from">
+            <Input id="treasury-export-from" name="from" type="date" defaultValue={`${today.slice(0, 7)}-01`} required dir="ltr" />
+          </Field>
+          <Field label="إلى تاريخ" htmlFor="treasury-export-to">
+            <Input id="treasury-export-to" name="to" type="date" defaultValue={today} required dir="ltr" />
+          </Field>
+          <Button type="submit">تنزيل كشف CSV</Button>
+          <p className="w-full text-xs text-muted">
+            يتضمن القبض الخارجي ودفعات الموردين والمصروفات المدفوعة، مع العملة الأصلية وسعر الصرف والمكافئ بالدينار.
+          </p>
+        </form>
       </Panel>
 
       <div className="rounded-xl border border-border bg-surface-2/60 px-4 py-3 text-xs leading-6 text-muted">
         <p className="font-semibold text-foreground">ملاحظة تحويل العملات</p>
         <p>تُعرض مكافئات الدولار في ملخص اليوم باستخدام سعر الصرف الحالي {rate > 0 ? `(${rate} د.ل لكل دولار)` : ""}؛ لذلك قد تتغير المكافئات التاريخية بالدولار مع تغيّر السعر. القيود الأصلية تحتفظ بعملة ومبلغ وسعر التحويل المسجل عند الإدخال.</p>
-        {report?.opening_date && <p className="mt-1">تاريخ الأرصدة الافتتاحية: {formatDate(report.opening_date)}{report.has_opening_balance ? "" : " · غير مسجلة"}</p>}
+        {report?.opening_date && report.has_opening_balance && <p className="mt-1">تاريخ الأرصدة الافتتاحية: {formatDate(report.opening_date)}</p>}
       </div>
     </div>
   );

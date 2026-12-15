@@ -153,6 +153,16 @@ export const treasuryExternalIncomeSchema = z.object({
   paymentMethod: accountingPaymentMethod,
 });
 
+export const treasuryCashOutSchema = z.object({
+  category: z.string().trim().min(2, "أدخل تصنيف المصروف").max(80),
+  description: z.string().trim().min(2, "أدخل بيان المصروف").max(240),
+  amount: z.coerce.number().positive("المبلغ أكبر من صفر").max(1_000_000_000_000),
+  currency: z.enum(["LYD", "USD"]),
+  paidOn: accountingDate,
+  paymentMethod: accountingPaymentMethod,
+  notes: z.string().trim().max(500).optional().or(z.literal("")),
+});
+
 export const accountingExpenseTemplateSchema = z.object({
   title: z.string().trim().min(2).max(160),
   expenseType: z.literal("operating"),

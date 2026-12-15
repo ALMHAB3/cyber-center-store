@@ -17,6 +17,7 @@ import {
   salaryTemplateUpdateSchema,
   supplierPaymentSchema,
   treasuryExternalIncomeSchema,
+  treasuryCashOutSchema,
   zakatAssessmentSchema,
   annualGoalsSchema,
   settingsSchema,
@@ -317,6 +318,7 @@ export async function recordSupplierPayment(_: ActionResult | null, fd: FormData
   if (error) return dbError(error);
   revalidatePath("/admin/accounting/purchases");
   revalidatePath("/admin/accounting");
+  revalidatePath("/admin/treasury");
   revalidatePath("/admin/zakat");
   return { ok: true, message: "تم تسجيل دفعة المورد بالدولار وخصم مقابلها بالدينار" };
 }
@@ -532,6 +534,37 @@ export async function saveTreasuryExternalIncome(_: ActionResult | null, fd: For
   revalidatePath("/admin/accounting");
   revalidatePath("/admin/reports");
   return { ok: true, message: "تم تسجيل المدخول الخارجي" };
+}
+
+export async function saveTreasuryCashOut(_: ActionResult | null, fd: FormData): Promise<ActionResult> {
+  const { user } = await requireAdmin();
+  const parsed = treasuryCashOutSchema.safeParse({
+    category: str(fd, "category"),
+    description: str(fd, "description"),
+    amount: fd.get("amount"),
+    currency: str(fd, "currency"),
+    paidOn: str(fd, "paidOn"),
+    paymentMethod: str(fd, "paymentMethod"),
+    notes: str(fd, "notes"),
+  });
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
+  const d = parsed.data;
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("record_treasury_cash_out", {
+    p_category: d.category,
+    p_description: d.description,
+    p_amount: d.amount,
+    p_currency: d.currency,
+    p_paid_on: d.paidOn,
+    p_payment_method: d.paymentMethod,
+    p_notes: d.notes || "",
+    p_created_by: user.id,
+  });
+  if (error) return dbError(error);
+  revalidatePath("/admin/treasury");
+  revalidatePath("/admin/accounting/expenses");
+  revalidatePath("/admin/reports");
+  return { ok: true, message: "تم تسجيل إيصال الصرف" };
 }
 
 export async function recordAccountingExpensePayment(_: ActionResult | null, fd: FormData): Promise<ActionResult> {

@@ -1,9 +1,8 @@
-import { saveAccountingSupplier, recordSupplierPayment } from "@/app/actions/admin";
+import { saveAccountingSupplier } from "@/app/actions/admin";
 import { randomUUID } from "node:crypto";
-import { AccountingPaymentForm } from "@/components/admin/accounting/accounting-payment-form";
 import { PurchaseReceiptForm } from "@/components/admin/accounting/purchase-receipt-form";
 import { AdminPageHeader, Panel, StatCard, Table } from "@/components/admin/ui";
-import { Button } from "@/components/ui/button";
+import { Button, LinkButton } from "@/components/ui/button";
 import { EntityForm } from "@/components/admin/entity-form";
 import { TextField } from "@/components/admin/fields";
 import { Field, Input } from "@/components/ui/form";
@@ -12,7 +11,7 @@ import { formatUsd } from "@/lib/currency";
 import { createClient } from "@/lib/supabase/server";
 import { formatDate, formatNumber, formatPrice } from "@/lib/format";
 
-export const metadata = { title: "الموردون والشحنات" };
+export const metadata = { title: "الشحنات" };
 
 const todayInTripoli = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Tripoli" }).format(new Date());
 
@@ -39,7 +38,11 @@ export default async function PurchasesPage() {
   const [itemsResponse, paymentsResponse] = receiptIds.length
     ? await Promise.all([
       supabase.from("inventory_receipt_items").select("*").in("receipt_id", receiptIds),
-      supabase.from("supplier_payments").select("receipt_id,amount_lyd,amount_usd,exchange_rate").in("receipt_id", receiptIds),
+      supabase.from("supplier_payments")
+        .select("id,receipt_id,amount_lyd,amount_usd,exchange_rate,paid_on,payment_method,notes")
+        .in("receipt_id", receiptIds)
+        .order("paid_on", { ascending: true })
+        .order("id", { ascending: true }),
     ])
     : [null, null];
   const items = itemsResponse?.data ?? [];
@@ -63,19 +66,21 @@ export default async function PurchasesPage() {
     itemsByReceipt.set(item.receipt_id, [...(itemsByReceipt.get(item.receipt_id) ?? []), item]);
   }
   const paidByReceipt = new Map<string, { lyd: number; usd: number; legacyLyd: number }>();
+  const paymentsByReceipt = new Map<string, NonNullable<typeof paymentsResponse>["data"]>();
   for (const payment of payments) {
     const summary = paidByReceipt.get(payment.receipt_id) ?? { lyd: 0, usd: 0, legacyLyd: 0 };
     summary.lyd += Number(payment.amount_lyd);
     if (payment.amount_usd === null) summary.legacyLyd += Number(payment.amount_lyd);
     else summary.usd += Number(payment.amount_usd);
     paidByReceipt.set(payment.receipt_id, summary);
+    paymentsByReceipt.set(payment.receipt_id, [...(paymentsByReceipt.get(payment.receipt_id) ?? []), payment]);
   }
   const totalDue = (receipts ?? []).reduce((sum, receipt) => sum + Math.max(0, Number(receipt.total_cost_lyd) - (paidByReceipt.get(receipt.id)?.lyd ?? 0)), 0);
 
   return (
     <div className="flex flex-col gap-6">
       <AdminPageHeader
-        title="الموردون والشحنات"
+        title="الشحنات"
         description="سجّل كميات البضائع بالقطع فقط، وقيمة البضاعة والشحن والجمارك بالدولار. تتحول القيم إلى الدينار بسعر الصرف المحفوظ وقت الاستلام."
       />
 
@@ -167,8 +172,18 @@ export default async function PurchasesPage() {
                 const paidSummary = paidByReceipt.get(receipt.id) ?? { lyd: 0, usd: 0, legacyLyd: 0 };
                 const paid = paidSummary.lyd;
                 const due = Math.max(0, Number(receipt.total_cost_lyd) - paid);
-                const dueUsd = due > 0 && rate > 0 ? Math.max(0.01, Math.round((due / rate) * 100) / 100) : 0;
                 const receiptItems = itemsByReceipt.get(receipt.id) ?? [];
+                const receiptPayments = paymentsByReceipt.get(receipt.id) ?? [];
+                const receiptRate = Number(receipt.exchange_rate ?? (
+                  Number(receipt.total_cost_usd) > 0
+                    ? Number(receipt.total_cost_lyd) / Number(receipt.total_cost_usd)
+                    : 0
+                ));
+                const exchangeDifference = receipt.total_cost_usd !== null && receiptRate > 0
+                  ? receiptPayments.reduce((sum, payment) => payment.amount_usd !== null && payment.exchange_rate !== null
+                    ? sum + Number(payment.amount_lyd) - Number(payment.amount_usd) * receiptRate
+                    : sum, 0)
+                  : null;
                 return (
                   <tr key={receipt.id}>
                     <td>
@@ -218,21 +233,34 @@ export default async function PurchasesPage() {
                     <td className="num">
                       <p>{paidSummary.legacyLyd > 0 ? "≈ " : ""}{formatUsd(paidSummary.usd + (rate > 0 ? paidSummary.legacyLyd / rate : 0))}</p>
                       <p className="mt-1 text-xs text-muted">{formatPrice(paid)} محول للدينار</p>
+                      {receiptPayments.length > 0 && (
+                        <div className="mt-2 space-y-2 border-t border-border pt-2 text-start">
+                          {receiptPayments.map((payment) => (
+                            <div key={payment.id} className="text-xs leading-5">
+                              <p className="font-medium">{formatDate(payment.paid_on)} · {payment.amount_usd === null ? formatPrice(Number(payment.amount_lyd)) : formatUsd(Number(payment.amount_usd))}</p>
+                              <p className="text-muted">
+                                {formatPrice(Number(payment.amount_lyd))}
+                                {payment.exchange_rate !== null ? ` · 1$ = ${Number(payment.exchange_rate).toLocaleString("ar-LY")} د.ل` : ""}
+                                {payment.payment_method === "cash" ? " · نقداً" : payment.payment_method === "bank_transfer" ? " · تحويل مصرفي" : ` · ${payment.payment_method}`}
+                              </p>
+                              {payment.notes && <p className="text-muted">{payment.notes}</p>}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                      {exchangeDifference !== null && Math.abs(exchangeDifference) >= 0.5 && (
+                        <p className={`mt-2 text-xs font-semibold ${exchangeDifference > 0 ? "text-danger" : "text-success"}`}>
+                          {exchangeDifference > 0 ? "خسارة صرف" : "ربح صرف"}: {formatPrice(Math.abs(exchangeDifference))}
+                        </p>
+                      )}
                     </td>
                     <td className="min-w-56">
                       {due > 0 ? (
                         <div className="flex flex-col gap-2">
                           <p className="num font-semibold text-warning">
-                            {formatPrice(due)} <span className="text-xs font-normal">({formatUsd(dueUsd)} تقريباً)</span>
+                            {formatPrice(due)} <span className="text-xs font-normal">({formatUsd(rate > 0 ? due / rate : 0)} تقريباً)</span>
                           </p>
-                          <AccountingPaymentForm
-                            action={recordSupplierPayment}
-                            idName="receiptId"
-                            recordId={receipt.id}
-                            defaultDate={today}
-                            remaining={dueUsd}
-                            currency="USD"
-                          />
+                          <LinkButton href="/admin/treasury" variant="outline" size="sm">إصدار إيصال السداد</LinkButton>
                         </div>
                       ) : <span className="text-xs text-success">مسددة بالكامل</span>}
                     </td>
