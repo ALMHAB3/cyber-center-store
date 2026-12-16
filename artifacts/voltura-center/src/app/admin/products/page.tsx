@@ -37,9 +37,12 @@ export default async function AdminProductsPage({ searchParams }: PageProps<"/ad
         title="المنتجات"
         description={`${count ?? 0} منتج`}
         actions={
-          <LinkButton href="/admin/products/new">
-            <Plus size={16} aria-hidden /> منتج جديد
-          </LinkButton>
+          <div className="flex flex-wrap gap-2">
+            {current.isOwner && <LinkButton href="/api/admin/products/export" variant="outline">تنزيل المنتجات CSV</LinkButton>}
+            <LinkButton href="/admin/products/new">
+              <Plus size={16} aria-hidden /> منتج جديد
+            </LinkButton>
+          </div>
         }
       />
       <form className="mb-4 flex flex-wrap gap-2" action="/admin/products">

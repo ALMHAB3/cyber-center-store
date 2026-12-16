@@ -59,7 +59,13 @@ type ExternalIncome = {
   exchange_rate_lyd: number;
   received_on: string;
   payment_method: string;
+  bank_name: string | null;
   created_at: string;
+};
+
+type TreasuryBalances = {
+  cash_balance_lyd: number;
+  bank_balance_lyd: number;
 };
 
 type TreasuryPeriodReport = {
@@ -176,16 +182,19 @@ export default async function TreasuryPage() {
   const supabase = await createClient();
   const today = todayInTripoli();
   const ranges = lastSixMonthRanges(today);
-  const [reportResponse, incomeResponse, periodResponses, externalIncomeForChart, receiptsResponse, expensePaymentsResponse] = await Promise.all([
+  const [reportResponse, balancesResponse, incomeResponse, periodResponses, externalIncomeForChart, receiptsResponse, expensePaymentsResponse] = await Promise.all([
     supabase.rpc("admin_treasury_report"),
+    supabase.rpc("admin_treasury_method_balances"),
     supabase.from("accounting_external_income").select("*").order("received_on", { ascending: false }).order("created_at", { ascending: false }).limit(40),
     Promise.all(ranges.map((range) => supabase.rpc("admin_accounting_report", { p_from: range.from, p_to: range.to }))),
     loadExternalIncomeForChart(supabase, ranges[0].from, today),
     supabase.from("inventory_receipts").select("id,invoice_ref,supplier_id,received_on,goods_cost_usd,shipping_cost_usd,customs_cost_usd,total_cost_lyd,total_cost_usd,exchange_rate,paid_before_system_lyd,paid_before_system_note").order("received_on", { ascending: false }).limit(100),
-    supabase.from("accounting_expense_payments").select("id,expense_id,amount_lyd,paid_on,payment_method,notes").order("paid_on", { ascending: false }).order("id", { ascending: false }).limit(40),
+    supabase.from("accounting_expense_payments").select("id,expense_id,amount_lyd,paid_on,payment_method,bank_name,notes").order("paid_on", { ascending: false }).order("id", { ascending: false }).limit(40),
   ]);
   const rawReport = reportResponse.data as unknown;
   const report = (Array.isArray(rawReport) ? rawReport[0] : rawReport) as TreasuryReport | null;
+  const balancesRaw = balancesResponse.data as unknown;
+  const balances = (Array.isArray(balancesRaw) ? balancesRaw[0] : balancesRaw) as TreasuryBalances | null;
   const reportError = reportResponse.error;
   const income = (incomeResponse.data ?? []) as ExternalIncome[];
   const receipts = (receiptsResponse.data ?? []) as TreasuryReceipt[];
@@ -219,6 +228,7 @@ export default async function TreasuryPage() {
       rate: Number(row.exchange_rate_lyd),
       amountLyd: Number(row.amount_lyd),
       method: row.payment_method,
+      bankName: row.bank_name ?? "",
       notes: "",
     })),
     ...expensePayments.map((payment) => {
@@ -235,6 +245,7 @@ export default async function TreasuryPage() {
         rate: Number(expense?.exchange_rate_lyd ?? 1),
         amountLyd: Number(payment.amount_lyd),
         method: payment.payment_method,
+        bankName: payment.bank_name ?? "",
         notes: payment.notes ?? "",
       };
     }),
@@ -261,11 +272,13 @@ export default async function TreasuryPage() {
         rate: payment.exchange_rate === null ? 1 : Number(payment.exchange_rate),
         amountLyd: Number(payment.amount_lyd),
         method: payment.payment_method,
-        notes: [payment.bank_name, payment.notes, fxNote].filter(Boolean).join(" · "),
+        bankName: payment.bank_name ?? "",
+        notes: [payment.notes, fxNote].filter(Boolean).join(" · "),
       };
     }),
   ].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 40);
   const incomeError = incomeResponse.error;
+  const balancesError = balancesResponse.error;
   const rate = num(report?.current_rate);
   const chartError = periodResponses.find((response) => response.error)?.error ?? externalIncomeForChart.error;
   const externalIncomeByMonth = new Map<string, number>();
@@ -333,12 +346,12 @@ export default async function TreasuryPage() {
               </div>
               <div className="grid grid-cols-2 gap-px bg-border">
                 <div className="bg-surface p-4 sm:p-5">
-                  <div className="flex items-center gap-2 text-xs text-muted"><Landmark size={15} aria-hidden /> النقدية الافتتاحية</div>
-                  <DualAmount value={num(report.opening_cash_lyd)} rate={rate} />
+                  <div className="flex items-center gap-2 text-xs text-muted"><Landmark size={15} aria-hidden /> الرصيد النقدي الحالي</div>
+                  <DualAmount value={num(balances?.cash_balance_lyd)} rate={rate} />
                 </div>
                 <div className="bg-surface p-4 sm:p-5">
-                  <div className="flex items-center gap-2 text-xs text-muted"><BriefcaseBusiness size={15} aria-hidden /> الرصيد المصرفي</div>
-                  <DualAmount value={num(report.opening_bank_lyd)} rate={rate} />
+                  <div className="flex items-center gap-2 text-xs text-muted"><BriefcaseBusiness size={15} aria-hidden /> رصيد التحويلات المصرفية</div>
+                  <DualAmount value={num(balances?.bank_balance_lyd)} rate={rate} />
                 </div>
                 <div className="bg-surface p-4 sm:p-5">
                   <div className="flex items-center gap-2 text-xs text-muted"><Scale size={15} aria-hidden /> إجمالي الأصول</div>
@@ -352,6 +365,12 @@ export default async function TreasuryPage() {
             </div>
           </section>
 
+          {balancesError && (
+            <Panel title="تعذر فصل النقد والتحويلات">
+              <p className="p-4 text-sm text-danger" role="alert">{balancesError.message}</p>
+            </Panel>
+          )}
+
           {!report.has_opening_balance && (
             <div className="rounded-xl border border-warning/40 bg-warning/10 px-4 py-3 text-sm leading-6 text-warning" role="status">
               لا توجد أرصدة افتتاحية. يبدأ الرصيد من دون مبلغ افتتاحي، ويُحدّث بإيصالات القبض والصرف وسداد فواتير الشحنات.
@@ -364,6 +383,22 @@ export default async function TreasuryPage() {
             <StatCard label="قيمة المخزون بالتكلفة" value={formatPrice(num(report.inventory_cost_lyd))} hint="التكلفة المسجلة للبضاعة المتاحة" />
             <StatCard label="قيمة المخزون بسعر البيع" value={formatPrice(num(report.inventory_retail_lyd))} hint="قيمة البيع الحالية للمخزون المتاح" />
           </div>
+
+          <Panel title="تفصيل الأصول والخزينة">
+            <div className="px-4 py-1">
+              <LedgerLine label="الرصيد النقدي الحالي" value={num(balances?.cash_balance_lyd)} rate={rate} icon={Landmark} />
+              <LedgerLine label="الرصيد المصرفي الحالي" value={num(balances?.bank_balance_lyd)} rate={rate} icon={BriefcaseBusiness} />
+              <LedgerLine label="قيمة البضائع بالتكلفة" value={num(report.inventory_cost_lyd)} rate={rate} icon={Package} note="هذه القيمة تدخل في إجمالي الأصول." />
+              <LedgerLine label="الذمم المدينة" value={num(report.receivables_lyd)} rate={rate} />
+              <LedgerLine label="إجمالي الأصول" value={num(report.total_assets_lyd)} rate={rate} tone="positive" />
+              <LedgerLine label="إجمالي الالتزامات" value={num(report.total_liabilities_lyd)} rate={rate} tone="negative" />
+              <LedgerLine label="صافي الأصول" value={num(report.net_assets_lyd)} rate={rate} tone={num(report.net_assets_lyd) >= 0 ? "positive" : "negative"} />
+            </div>
+            <p className="border-t border-border px-4 py-3 text-xs leading-5 text-muted">
+              قيمة البضائع بسعر البيع الحالي {formatPrice(num(report.inventory_retail_lyd))} هي قيمة متوقعة قبل بيع المخزون، وليست ربحاً محققاً ولا تُضاف إلى إجمالي الأصول.
+              تقدير النقد المحصّل من الطلبات المسلّمة موزع حسب طريقة الدفع، ولا يُعد مطابقة فعلية لكشف المصرف.
+            </p>
+          </Panel>
 
           {!chartError && rate > 0 && (
             <TreasuryCharts
@@ -412,6 +447,7 @@ export default async function TreasuryPage() {
                     <option value="cash">نقداً</option>
                     <option value="bank_transfer">تحويل مصرفي</option>
                   </SelectField>
+                  <TextField prefix="treasury-income" name="bankName" label="اسم المصرف" hint="اكتبه عند اختيار التحويل المصرفي، واتركه فارغاً عند الاستلام النقدي." />
                 </EntityForm>
               </div>
             </Panel>
@@ -435,6 +471,7 @@ export default async function TreasuryPage() {
                     <option value="cash">نقداً</option>
                     <option value="bank_transfer">تحويل مصرفي</option>
                   </SelectField>
+                  <TextField prefix="treasury-cash-out" name="bankName" label="اسم المصرف" hint="اكتبه عند اختيار التحويل المصرفي، واتركه فارغاً عند الصرف النقدي." />
                   <TextField prefix="treasury-cash-out" name="notes" label="ملاحظات" />
                 </EntityForm>
               </div>
@@ -515,6 +552,7 @@ export default async function TreasuryPage() {
                 <th>المبلغ الأصلي</th>
                 <th>المكافئ بالدينار</th>
                 <th>طريقة الدفع</th>
+                <th>المصرف</th>
                 <th>ملاحظات</th>
               </tr>
             </thead>
@@ -527,6 +565,7 @@ export default async function TreasuryPage() {
                   <td className="num whitespace-nowrap">{entry.currency === "USD" ? originalUsd(entry.amountOriginal) : formatPrice(entry.amountOriginal)}</td>
                   <td className="num whitespace-nowrap"><p className="font-semibold">{formatPrice(entry.amountLyd)}</p><p className="text-xs text-muted">سعر التحويل {entry.rate}</p></td>
                   <td>{paymentLabel(entry.method)}</td>
+                  <td>{entry.bankName || "—"}</td>
                   <td>{entry.notes || "—"}</td>
                 </tr>
               ))}

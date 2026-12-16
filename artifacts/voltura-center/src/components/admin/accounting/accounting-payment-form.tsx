@@ -66,11 +66,7 @@ export function AccountingPaymentForm({
         <option value="bank_transfer">تحويل مصرفي</option>
       </Select>
       {paymentMethod === "bank_transfer" && (
-        <Select name="bankName" defaultValue="" required aria-label="المصرف المستلم">
-          <option value="" disabled>اختر المصرف</option>
-          <option value="مصرف شمال أفريقيا">مصرف شمال أفريقيا</option>
-          <option value="مصرف التجاري الوطني">مصرف التجاري الوطني</option>
-        </Select>
+        <Input name="bankName" maxLength={120} required aria-label="اسم المصرف" placeholder="اكتب اسم المصرف" />
       )}
       {state && <FormMessage tone={state.ok ? "success" : "danger"}>{state.message}</FormMessage>}
       <Button type="submit" size="sm" disabled={pending}>

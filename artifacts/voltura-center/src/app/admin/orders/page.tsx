@@ -6,9 +6,12 @@ import { AdminPageHeader, Panel, Table } from "@/components/admin/ui";
 import { StatusBadge } from "@/components/cart/order-details";
 import { Pagination } from "@/components/listing/pagination";
 import { cn } from "@/lib/cn";
+import { Button } from "@/components/ui/button";
+import { Field, Input } from "@/components/ui/form";
 
 export const metadata = { title: "الطلبات" };
 const PAGE = 20;
+const todayInTripoli = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Tripoli" }).format(new Date());
 
 export default async function AdminOrdersPage({ searchParams }: PageProps<"/admin/orders">) {
   const sp = await searchParams;
@@ -18,6 +21,9 @@ export default async function AdminOrdersPage({ searchParams }: PageProps<"/admi
       ? sp.q.normalize("NFKC").replace(/[^\p{L}\p{N}\s-]/gu, " ").replace(/\s+/g, " ").trim().slice(0, 80)
       : "";
   const page = Math.max(1, Number(sp.page) || 1);
+  const today = todayInTripoli();
+  const from = typeof sp.from === "string" && /^\d{4}-\d{2}-\d{2}$/.test(sp.from) ? sp.from : `${today.slice(0, 7)}-01`;
+  const to = typeof sp.to === "string" && /^\d{4}-\d{2}-\d{2}$/.test(sp.to) ? sp.to : today;
 
   const supabase = await createClient();
   let query = supabase
@@ -33,6 +39,19 @@ export default async function AdminOrdersPage({ searchParams }: PageProps<"/admi
   return (
     <div>
       <AdminPageHeader title="الطلبات" description={`${count ?? 0} طلب`} />
+      <Panel title="تصدير سجل المبيعات والطلبات">
+        <form action="/api/admin/orders/export" method="get" className="flex flex-wrap items-end gap-3 p-4">
+          <Field label="من تاريخ" htmlFor="orders-export-from">
+            <Input id="orders-export-from" name="from" type="date" defaultValue={from} required dir="ltr" />
+          </Field>
+          <Field label="إلى تاريخ" htmlFor="orders-export-to">
+            <Input id="orders-export-to" name="to" type="date" defaultValue={to} required dir="ltr" />
+          </Field>
+          {status && <input type="hidden" name="status" value={status} />}
+          <Button type="submit">تنزيل CSV</Button>
+          <p className="w-full text-xs text-muted">صف لكل منتج داخل الطلب، مع إجماليات الطلب وبيانات العميل الأساسية.</p>
+        </form>
+      </Panel>
       <div className="mb-4 flex flex-wrap items-center gap-2">
         {tabs.map((t) => (
           <Link

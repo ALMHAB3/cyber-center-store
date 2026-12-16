@@ -7,6 +7,8 @@ import { cn } from "@/lib/cn";
 import { EntityForm } from "@/components/admin/entity-form";
 import { TextField } from "@/components/admin/fields";
 import { saveAnnualGoals } from "@/app/actions/admin";
+import { Button } from "@/components/ui/button";
+import { Field, Input } from "@/components/ui/form";
 
 export const metadata = { title: "التقارير" };
 
@@ -166,6 +168,19 @@ export default async function ReportsPage({ searchParams }: PageProps<"/admin/re
           <button type="submit" className="h-9 rounded-xl bg-ink px-4 text-sm font-semibold text-primary">عرض</button>
         </form>
       </div>
+
+      <Panel title="تنزيل التقرير بصيغة CSV" className="mb-6">
+        <form action="/api/admin/reports/export" method="get" className="flex flex-wrap items-end gap-3 p-4">
+          <Field label="من تاريخ" htmlFor="report-export-from">
+            <Input id="report-export-from" name="from" type="date" defaultValue={from} required dir="ltr" />
+          </Field>
+          <Field label="إلى تاريخ" htmlFor="report-export-to">
+            <Input id="report-export-to" name="to" type="date" defaultValue={to} required dir="ltr" />
+          </Field>
+          <Button type="submit">تنزيل التقرير</Button>
+          <p className="w-full text-xs text-muted">يشمل ملخص المبيعات والأرباح، الأداء اليومي، طرق الدفع، والمنتجات الأكثر مبيعاً.</p>
+        </form>
+      </Panel>
 
       <Panel title={`الأهداف السنوية · ${goalYear}`} className="mb-6">
         {annualGoalError || !annual ? (

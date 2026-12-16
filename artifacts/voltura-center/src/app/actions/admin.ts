@@ -688,6 +688,7 @@ export async function saveTreasuryExternalIncome(_: ActionResult | null, fd: For
     currency: str(fd, "currency"),
     receivedOn: str(fd, "receivedOn"),
     paymentMethod: str(fd, "paymentMethod"),
+    bankName: str(fd, "bankName"),
   });
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
   const d = parsed.data;
@@ -701,6 +702,7 @@ export async function saveTreasuryExternalIncome(_: ActionResult | null, fd: For
     exchange_rate_lyd: 1,
     received_on: d.receivedOn,
     payment_method: d.paymentMethod,
+    bank_name: d.bankName || null,
     created_by: user.id,
   });
   if (error) return dbError(error);
@@ -719,6 +721,7 @@ export async function saveTreasuryCashOut(_: ActionResult | null, fd: FormData):
     currency: str(fd, "currency"),
     paidOn: str(fd, "paidOn"),
     paymentMethod: str(fd, "paymentMethod"),
+    bankName: str(fd, "bankName"),
     notes: str(fd, "notes"),
   });
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
@@ -733,6 +736,7 @@ export async function saveTreasuryCashOut(_: ActionResult | null, fd: FormData):
     p_payment_method: d.paymentMethod,
     p_notes: d.notes || "",
     p_created_by: user.id,
+    p_bank_name: d.bankName || null,
   });
   if (error) return dbError(error);
   revalidatePath("/admin/treasury");
@@ -748,6 +752,7 @@ export async function recordAccountingExpensePayment(_: ActionResult | null, fd:
     amountLyd: fd.get("amountLyd"),
     paidOn: str(fd, "paidOn"),
     paymentMethod: str(fd, "paymentMethod"),
+    bankName: str(fd, "bankName"),
     notes: str(fd, "notes"),
   });
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
@@ -758,6 +763,7 @@ export async function recordAccountingExpensePayment(_: ActionResult | null, fd:
     p_amount_lyd: d.amountLyd,
     p_paid_on: d.paidOn,
     p_payment_method: d.paymentMethod,
+    p_bank_name: d.bankName || null,
     p_notes: d.notes || "",
   });
   if (error) return dbError(error);

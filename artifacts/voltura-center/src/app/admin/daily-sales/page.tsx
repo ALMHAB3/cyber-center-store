@@ -1,4 +1,5 @@
 import { AdminPageHeader, Panel, StatCard } from "@/components/admin/ui";
+import { LinkButton } from "@/components/ui/button";
 import { formatNumber, formatPrice } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import { requireProductManager } from "@/lib/auth";
@@ -34,6 +35,9 @@ export default async function DailySalesPage({ searchParams }: PageProps<"/admin
           <button type="submit" className="h-11 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground">
             عرض
           </button>
+          <LinkButton href={`/api/admin/daily-sales/export?day=${day}`} variant="outline">
+            تنزيل CSV
+          </LinkButton>
         </form>
       </Panel>
       <div className="mt-4 grid gap-3 sm:grid-cols-3">

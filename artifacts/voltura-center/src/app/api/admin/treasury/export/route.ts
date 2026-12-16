@@ -17,6 +17,7 @@ function isValidDate(value: string | null): value is string {
 }
 
 function csvCell(value: unknown) {
+  if (typeof value === "number" && Number.isFinite(value)) return String(value);
   let text = value === null || value === undefined ? "" : String(value);
   if (/^[\u0000-\u0020]*[=+\-@]/.test(text)) text = `'${text}`;
   return `"${text.replaceAll('"', '""')}"`;
@@ -120,7 +121,7 @@ export async function GET(request: NextRequest) {
     rows.push([
       income.received_on, "قبض خارجي", `${income.category} · ${income.description}`, `IN-${income.id}`,
       income.amount_original, income.currency, income.exchange_rate_lyd, income.amount_lyd,
-      paymentLabel(income.payment_method), "", "",
+      paymentLabel(income.payment_method), income.bank_name ?? "", "",
     ].map(csvCell));
   }
   for (const payment of supplierPayments) {
@@ -156,7 +157,7 @@ export async function GET(request: NextRequest) {
       rate,
       payment.amount_lyd,
       paymentLabel(payment.payment_method),
-      "",
+      payment.bank_name ?? "",
       payment.notes,
     ].map(csvCell));
   }
@@ -172,6 +173,7 @@ export async function GET(request: NextRequest) {
       "LYD",
       1,
       Number(opening.cash_lyd) + Number(opening.bank_lyd),
+      "",
       "",
       `ذمم مدينة ${opening.receivables_lyd} · مستحقات موردين ${opening.supplier_payables_lyd} · التزامات أخرى ${opening.other_liabilities_lyd}`,
     ].map(csvCell));

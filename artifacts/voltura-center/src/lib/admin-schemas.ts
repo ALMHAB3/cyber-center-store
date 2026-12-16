@@ -83,8 +83,6 @@ export const annualGoalsSchema = z.object({
 const accountingAmount = z.coerce.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
 const accountingDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "أدخل تاريخاً صحيحاً");
 const accountingPaymentMethod = z.enum(["cash", "bank_transfer"]);
-const treasuryBankName = z.enum(["مصرف شمال أفريقيا", "مصرف التجاري الوطني"]);
-
 export const accountingSupplierSchema = z.object({
   name: z.string().trim().min(2, "اكتب اسم المورد").max(160),
   phone: z.string().trim().max(40).optional().or(z.literal("")),
@@ -143,7 +141,7 @@ export const supplierPaymentSchema = z.object({
   currency: z.enum(["USD", "LYD"]),
   paidOn: accountingDate,
   paymentMethod: accountingPaymentMethod,
-  bankName: treasuryBankName.optional().or(z.literal("")),
+  bankName: z.string().trim().max(120).optional().or(z.literal("")),
   notes: z.string().trim().max(500).optional().or(z.literal("")),
 }).superRefine((value, context) => {
   if (value.currency === "USD" && Math.round(value.amount * 100) !== value.amount * 100) {
@@ -153,7 +151,10 @@ export const supplierPaymentSchema = z.object({
     context.addIssue({ code: "custom", path: ["amount"], message: "أدخل الدينار كعدد صحيح" });
   }
   if (value.paymentMethod === "bank_transfer" && !value.bankName) {
-    context.addIssue({ code: "custom", path: ["bankName"], message: "اختر المصرف الذي حُولت إليه الدفعة" });
+    context.addIssue({ code: "custom", path: ["bankName"], message: "اكتب اسم المصرف الذي حُولت إليه الدفعة" });
+  }
+  if (value.paymentMethod === "cash" && value.bankName) {
+    context.addIssue({ code: "custom", path: ["bankName"], message: "احذف اسم المصرف عند الدفع النقدي" });
   }
 });
 
@@ -173,6 +174,14 @@ export const treasuryExternalIncomeSchema = z.object({
   currency: z.enum(["LYD", "USD"]),
   receivedOn: accountingDate,
   paymentMethod: accountingPaymentMethod,
+  bankName: z.string().trim().max(120).optional().or(z.literal("")),
+}).superRefine((value, context) => {
+  if (value.paymentMethod === "bank_transfer" && !value.bankName) {
+    context.addIssue({ code: "custom", path: ["bankName"], message: "اكتب اسم المصرف الذي وصل إليه التحويل" });
+  }
+  if (value.paymentMethod === "cash" && value.bankName) {
+    context.addIssue({ code: "custom", path: ["bankName"], message: "احذف اسم المصرف عند الاستلام النقدي" });
+  }
 });
 
 export const treasuryCashOutSchema = z.object({
@@ -182,7 +191,15 @@ export const treasuryCashOutSchema = z.object({
   currency: z.enum(["LYD", "USD"]),
   paidOn: accountingDate,
   paymentMethod: accountingPaymentMethod,
+  bankName: z.string().trim().max(120).optional().or(z.literal("")),
   notes: z.string().trim().max(500).optional().or(z.literal("")),
+}).superRefine((value, context) => {
+  if (value.paymentMethod === "bank_transfer" && !value.bankName) {
+    context.addIssue({ code: "custom", path: ["bankName"], message: "اكتب اسم المصرف الذي خرج منه التحويل" });
+  }
+  if (value.paymentMethod === "cash" && value.bankName) {
+    context.addIssue({ code: "custom", path: ["bankName"], message: "احذف اسم المصرف عند الصرف النقدي" });
+  }
 });
 
 export const accountingExpenseTemplateSchema = z.object({
@@ -221,7 +238,15 @@ export const expensePaymentSchema = z.object({
   amountLyd: z.coerce.number().int().positive().max(Number.MAX_SAFE_INTEGER),
   paidOn: accountingDate,
   paymentMethod: accountingPaymentMethod,
+  bankName: z.string().trim().max(120).optional().or(z.literal("")),
   notes: z.string().trim().max(500).optional().or(z.literal("")),
+}).superRefine((value, context) => {
+  if (value.paymentMethod === "bank_transfer" && !value.bankName) {
+    context.addIssue({ code: "custom", path: ["bankName"], message: "اكتب اسم المصرف الذي خرج منه التحويل" });
+  }
+  if (value.paymentMethod === "cash" && value.bankName) {
+    context.addIssue({ code: "custom", path: ["bankName"], message: "احذف اسم المصرف عند الصرف النقدي" });
+  }
 });
 
 export const recurringMonthSchema = z.object({
