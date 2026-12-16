@@ -5,7 +5,7 @@ import { WhatsAppIcon } from "@/components/ui/brand-icons";
 import { buttonClass } from "@/components/ui/button";
 
 /** Sends a new customer to WhatsApp with the order details, after a short visible countdown. */
-export function WhatsAppRedirect({ href, auto }: { href: string; auto: boolean }) {
+export function WhatsAppRedirect({ href, auto, label }: { href: string; auto: boolean; label: string }) {
   const [seconds, setSeconds] = useState(auto ? 4 : 0);
 
   useEffect(() => {
@@ -24,7 +24,7 @@ export function WhatsAppRedirect({ href, auto }: { href: string; auto: boolean }
     <div className="flex flex-col items-center gap-2">
       <a href={href} target="_blank" rel="noopener noreferrer" className={buttonClass("whatsapp", "lg", "w-full sm:w-auto")}>
         <WhatsAppIcon size={22} />
-        أرسل الطلب على واتساب للتأكيد
+        {label}
       </a>
       {auto && seconds > 0 && (
         <p className="num text-sm text-muted" aria-live="polite">

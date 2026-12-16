@@ -4,7 +4,7 @@ import { CircleCheck } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import type { OrderSummary } from "@/lib/orders";
 import { paymentMethods } from "@/lib/site";
-import { orderConfirmationMessage, whatsappLink } from "@/lib/whatsapp";
+import { customerOrderStatusContent, whatsappLink } from "@/lib/whatsapp";
 import { OrderDetails, StatusSteps } from "@/components/cart/order-details";
 import { PaymentInstructions } from "@/components/cart/payment-instructions";
 import { WhatsAppRedirect } from "@/components/cart/whatsapp-redirect";
@@ -23,10 +23,12 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/or
   const { data } = await supabase.rpc("get_order_by_id", { p_order_id: id });
   if (!data) notFound();
   const order = data as unknown as OrderSummary;
-  const message = orderConfirmationMessage({
+  const statusContent = customerOrderStatusContent({
     ...order,
     items: order.items.map((i) => ({ name: i.name, quantity: i.quantity, line_total: i.line_total })),
   });
+  const showPaymentInstructions = ["pending", "confirmed", "processing", "shipped"].includes(order.status);
+  const showPaymentAccount = ["confirmed", "processing", "shipped"].includes(order.status);
 
   return (
     <div className="mx-auto max-w-3xl px-4 pt-8 lg:px-6">
@@ -34,23 +36,25 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/or
         <span className="flex size-16 items-center justify-center rounded-full bg-success/15 text-success">
           <CircleCheck size={36} aria-hidden />
         </span>
-        <h1 className="text-2xl font-bold sm:text-3xl">شكراً {order.customer_name.split(" ")[0]}، تم استلام طلبك</h1>
+         <h1 className="text-2xl font-bold sm:text-3xl">{statusContent.title}</h1>
         <p className="text-muted">
           رقم الطلب:{" "}
           <strong className="num rounded-lg bg-ink px-2.5 py-1 text-lg text-primary" dir="ltr">
             {order.order_number}
           </strong>
         </p>
-        <p className="max-w-md text-sm leading-6 text-muted">
-          الخطوة الأخيرة: أرسل تفاصيل الطلب لنا على واتساب حتى نتأكد منه ونجهّزه للتوصيل. احتفظ برقم الطلب لتتبعه.
-        </p>
-        <WhatsAppRedirect href={whatsappLink(message)} auto={isNew === "1"} />
+        <p className="max-w-md text-sm leading-6 text-muted">{statusContent.description}</p>
+        <WhatsAppRedirect
+          href={whatsappLink(statusContent.message)}
+          auto={isNew === "1" && order.status === "pending"}
+          label={statusContent.buttonLabel}
+        />
       </div>
 
-      {order.payment_method !== "cash" && (
+      {order.payment_method !== "cash" && showPaymentInstructions && (
         <div className="mt-6 rounded-2xl border border-warning/30 bg-warning/10 p-4">
           <strong>{paymentMethods[order.payment_method].label}</strong>
-          <PaymentInstructions method={order.payment_method} />
+          <PaymentInstructions method={order.payment_method} showAccount={showPaymentAccount} />
         </div>
       )}
 

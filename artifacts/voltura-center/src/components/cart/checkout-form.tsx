@@ -204,7 +204,7 @@ export function CheckoutForm({
               );
             })}
           </div>
-          <PaymentInstructions method={payment} />
+          <PaymentInstructions method={payment} showAccount={false} />
         </section>
       </div>
 

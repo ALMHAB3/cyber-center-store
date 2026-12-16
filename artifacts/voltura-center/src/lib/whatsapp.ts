@@ -1,6 +1,8 @@
 import { deliveryNote, site, paymentMethods, type OrderStatus, type PaymentMethod } from "./site";
 import { formatPrice } from "./format";
 
+const ltr = (value: string | number) => `\u2066${value}\u2069`;
+
 export function whatsappLink(text?: string) {
   const base = `https://wa.me/${site.whatsapp}`;
   return text ? `${base}?text=${encodeURIComponent(text)}` : base;
@@ -18,49 +20,59 @@ export function confirmedOrderStatusMessage(order: {
   order_number: string;
   payment_method: PaymentMethod;
 }) {
-  const approved = `تمت الموافقة على طلبك ${order.order_number}، وجارٍ تجهيزه الآن.`;
+  const approved = `تم تأكيد طلبك رقم ${ltr(order.order_number)}، ويجري تجهيزه الآن.`;
   const paymentInstructions: Record<PaymentMethod, string> = {
     cash: "طريقة الدفع: نقداً عند الاستلام.",
-    bank_transfer: "طريقة الدفع: حوالة مصرفية. سننسق معك تفاصيل الدفع عند التواصل معك.",
+    bank_transfer: [
+      "طريقة الدفع: حوالة مصرفية.",
+      "يتم تنسيق بيانات الحوالة عبر واتساب.",
+      "يمكنك التحويل في الوقت الذي يناسبك قبل استلام الطلب، أو عند تواصل مندوب التوصيل معك.",
+    ].join("\n"),
     onepay: [
       "طريقة الدفع: ون باي.",
-      `رقم الحساب: ${paymentMethods.onepay.account.number}`,
+      `رقم الحساب: ${ltr(paymentMethods.onepay.account.number)}`,
       `المصرف: ${paymentMethods.onepay.account.bank}`,
-      `المستفيد: ${paymentMethods.onepay.account.holder}`,
-      "يرجى الانتظار وعدم التحويل الآن؛ يكون الدفع بعد أن يتواصل معك مندوب التوصيل.",
+      `اسم صاحب الحساب: ${paymentMethods.onepay.account.holder}`,
+      "يمكنك التحويل في الوقت الذي يناسبك قبل استلام الطلب، أو عند تواصل مندوب التوصيل معك.",
     ].join("\n"),
     lypay: [
       "طريقة الدفع: LyPay.",
-      `IBAN: ${paymentMethods.lypay.account.number}`,
+      `رقم الآيبان (IBAN): ${ltr(paymentMethods.lypay.account.number)}`,
       `المصرف: ${paymentMethods.lypay.account.bank}`,
-      `المستفيد: ${paymentMethods.lypay.account.holder}`,
-      "يرجى الانتظار وعدم التحويل الآن؛ يكون الدفع بعد أن يتواصل معك مندوب التوصيل.",
+      `اسم صاحب الحساب: ${paymentMethods.lypay.account.holder}`,
+      "يمكنك التحويل في الوقت الذي يناسبك قبل استلام الطلب، أو عند تواصل مندوب التوصيل معك.",
     ].join("\n"),
   };
-  return `${approved}\n${paymentInstructions[order.payment_method]}`;
+  return `${approved}\n\n${paymentInstructions[order.payment_method]}`;
 }
 
 export function orderStatusMessage(order: {
   order_number: string;
-  customer_name: string;
   payment_method: PaymentMethod;
   status: OrderStatus;
   vanex_tracking: string | null;
   rejection_reason?: string | null;
 }) {
   const messages: Record<OrderStatus, string> = {
-    pending: `تم استلام طلبك ${order.order_number} وهو بانتظار المراجعة.`,
+    pending: `تم استلام طلبك رقم ${ltr(order.order_number)}، وهو بانتظار التأكيد.`,
     confirmed: confirmedOrderStatusMessage(order),
-    rejected: `نعتذر، ${order.rejection_reason || "المنتج المطلوب في طلبك غير متوفر حالياً"}. هل ترغب باستبداله بمنتج آخر؟ أرسل لنا اسم المنتج البديل لنساعدك في تحديث طلبك.`,
-    processing: `تم تجهيز طلبك ${order.order_number}، وسيبدأ إرساله للتوصيل.`,
+    rejected: [
+      `نعتذر، لم نتمكن من قبول طلبك رقم ${ltr(order.order_number)}.`,
+      `السبب: ${order.rejection_reason || "المنتج غير متوفر حالياً"}.`,
+      "إذا رغبت بمنتج بديل، أرسل لنا اسمه.",
+    ].join("\n"),
+    processing: `تم تجهيز طلبك رقم ${ltr(order.order_number)}، وسيُسلّم للتوصيل قريباً.`,
     shipped: order.vanex_tracking
-      ? `طلبك ${order.order_number} جاري التوصيل الآن. رقم التتبع: ${order.vanex_tracking}.`
-      : `طلبك ${order.order_number} جاري التوصيل الآن.`,
-    delivered: `تم تسليم طلبك ${order.order_number}. شكراً لثقتك بفولتورا سنتر.`,
-    not_delivered: `لم يتم تسليم طلبك ${order.order_number}. يرجى التواصل معنا لترتيب الخطوة التالية.`,
-    cancelled: `تم تأكيد إلغاء طلبك ${order.order_number}.`,
+      ? `طلبك رقم ${ltr(order.order_number)} قيد التوصيل الآن.\nرقم التتبع: ${ltr(order.vanex_tracking)}.`
+      : `طلبك رقم ${ltr(order.order_number)} قيد التوصيل الآن.`,
+    delivered: `تم تسليم طلبك رقم ${ltr(order.order_number)} بنجاح.\nشكراً لثقتك بفولتورا سنتر.`,
+    not_delivered: [
+      `تعذّر تسليم طلبك رقم ${ltr(order.order_number)}.`,
+      "نعتذر عن ذلك. يرجى مراسلتنا لترتيب الخطوة التالية.",
+    ].join("\n"),
+    cancelled: `تم تأكيد إلغاء طلبك رقم ${ltr(order.order_number)}.`,
   };
-  return `مرحباً ${order.customer_name}، ${messages[order.status]}`;
+  return `السلام عليكم،\n\n${messages[order.status]}`;
 }
 
 type OrderForMessage = {
@@ -78,8 +90,10 @@ type OrderForMessage = {
 /** The message the customer sends to confirm a new order. */
 export function orderConfirmationMessage(order: OrderForMessage) {
   const lines = [
-    `مرحباً ${site.nameAr}، أريد تأكيد طلبي رقم ${order.order_number}`,
+    `السلام عليكم، أرجو تأكيد طلبي لدى ${site.nameAr}.`,
+    `رقم الطلب: ${ltr(order.order_number)}`,
     "",
+    "تفاصيل المنتجات:",
     ...order.items.map((i) => `• ${i.name} × ${i.quantity} = ${formatPrice(i.line_total)}`),
     "",
     `سعر التوصيل: ${order.delivery_fee > 0 ? formatPrice(order.delivery_fee) : deliveryNote}`,
@@ -91,4 +105,73 @@ export function orderConfirmationMessage(order: OrderForMessage) {
     `العنوان: ${order.city_name}، ${order.address}`,
   ];
   return lines.join("\n");
+}
+
+export function customerOrderStatusContent(
+  order: OrderForMessage & { status: OrderStatus; rejection_reason?: string | null },
+) {
+  const content: Record<OrderStatus, {
+    title: string;
+    description: string;
+    buttonLabel: string;
+    message: (currentOrder: typeof order) => string;
+  }> = {
+    pending: {
+      title: "شكراً لك، تم استلام طلبك",
+      description: "أرسل تفاصيل الطلب لنا على واتساب حتى نؤكده ونجهزه للتوصيل.",
+      buttonLabel: "أرسل الطلب على واتساب للتأكيد",
+      message: () => orderConfirmationMessage(order),
+    },
+    confirmed: {
+      title: "تم تأكيد طلبك",
+      description: "تم تأكيد الطلب وجارٍ تجهيزه. يمكنك التحويل في الوقت الذي يناسبك قبل استلام الطلب، أو عند تواصل مندوب التوصيل معك.",
+      buttonLabel: "راسلنا بخصوص طلبك",
+      message: (currentOrder) => `تم تأكيد طلبي رقم ${ltr(currentOrder.order_number)} وجارٍ تجهيزه.\nسأحوّل في الوقت الذي يناسبني قبل الاستلام، أو عند تواصل المندوب معي.`,
+    },
+    rejected: {
+      title: "المنتج غير متوفر",
+      description: "نعتذر، لم يتوفر المنتج المطلوب. راسلنا إذا رغبت باختيار بديل.",
+      buttonLabel: "راسلنا لاختيار بديل",
+      message: (currentOrder) => `تم إبلاغي بعدم توفر المنتج في طلبي رقم ${ltr(currentOrder.order_number)}.\nأرجو مساعدتي في اختيار بديل.`,
+    },
+    processing: {
+      title: "طلبك قيد التجهيز",
+      description: "تم تجهيز الطلب وسيبدأ إرساله للتوصيل.",
+      buttonLabel: "استفسر عن التجهيز",
+      message: (currentOrder) => `أتابع تجهيز طلبي رقم ${ltr(currentOrder.order_number)}.\nيرجى إبلاغي عند بدء التوصيل.`,
+    },
+    shipped: {
+      title: "طلبك في طريقه إليك",
+      description: "طلبك الآن في مرحلة التوصيل.",
+      buttonLabel: "استفسر عن التوصيل",
+      message: (currentOrder) => `أتابع توصيل طلبي رقم ${ltr(currentOrder.order_number)}.\nأرجو تزويدي بموعد الوصول.`,
+    },
+    delivered: {
+      title: "تم تسليم طلبك",
+      description: "تم تسليم الطلب. شكراً لثقتك بفولتورا سنتر.",
+      buttonLabel: "تواصل معنا",
+      message: (currentOrder) => `تم استلام طلبي رقم ${ltr(currentOrder.order_number)}.\nشكراً لكم.`,
+    },
+    not_delivered: {
+      title: "لم يتم تسليم الطلب",
+      description: "تعذر تسليم الطلب وأُعيدت الكمية إلى المخزون. تواصل معنا لترتيب طلب جديد.",
+      buttonLabel: "تواصل لترتيب طلب جديد",
+      message: (currentOrder) => `لم يتم تسليم طلبي رقم ${ltr(currentOrder.order_number)}.\nأرجو التواصل معي لترتيب الخطوة التالية.`,
+    },
+    cancelled: {
+      title: "تم إلغاء الطلب",
+      description: "تم تأكيد إلغاء الطلب.",
+      buttonLabel: "استفسر عن الإلغاء",
+      message: (currentOrder) => `أستفسر عن إلغاء طلبي رقم ${ltr(currentOrder.order_number)}.`,
+    },
+  };
+  const selected = content[order.status];
+  return {
+    title: selected.title,
+    description: selected.description,
+    buttonLabel: selected.buttonLabel,
+    message: order.status === "pending"
+      ? selected.message(order)
+      : `السلام عليكم،\n\n${selected.message(order)}`,
+  };
 }

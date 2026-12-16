@@ -1123,7 +1123,6 @@ export async function updateOrder(_: ActionResult | null, fd: FormData): Promise
   if (status !== order.status) {
     whatsappUrl = customerWhatsAppLink(order.phone, orderStatusMessage({
       order_number: order.order_number,
-      customer_name: order.customer_name,
       payment_method: order.payment_method,
       status,
       vanex_tracking: tracking,
@@ -1162,7 +1161,6 @@ export async function sendToVanex(orderId: string): Promise<ActionResult> {
     updatedStatus: "shipped",
     whatsappUrl: customerWhatsAppLink(order.phone, orderStatusMessage({
       order_number: order.order_number,
-      customer_name: order.customer_name,
       payment_method: order.payment_method,
       status: "shipped",
       vanex_tracking: result.tracking,

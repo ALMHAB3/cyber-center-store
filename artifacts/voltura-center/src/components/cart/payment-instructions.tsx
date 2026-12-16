@@ -5,9 +5,9 @@ import { Check, Copy } from "lucide-react";
 import { paymentMethods, type PaymentMethod } from "@/lib/site";
 import { Button } from "@/components/ui/button";
 
-export function PaymentInstructions({ method }: { method: PaymentMethod }) {
+export function PaymentInstructions({ method, showAccount = true }: { method: PaymentMethod; showAccount?: boolean }) {
   const details = paymentMethods[method];
-  const account = "account" in details ? details.account : undefined;
+  const account = showAccount && "account" in details ? details.account : undefined;
   const [copiedNumber, setCopiedNumber] = useState("");
   const [copyFailed, setCopyFailed] = useState(false);
 
