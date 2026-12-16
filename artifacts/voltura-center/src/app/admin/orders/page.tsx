@@ -12,10 +12,12 @@ import { Field, Input } from "@/components/ui/form";
 export const metadata = { title: "الطلبات" };
 const PAGE = 20;
 const todayInTripoli = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Tripoli" }).format(new Date());
+const isFilterableOrderStatus = (key: string): key is keyof typeof orderStatuses =>
+  key in orderStatuses && key !== "cancelled";
 
 export default async function AdminOrdersPage({ searchParams }: PageProps<"/admin/orders">) {
   const sp = await searchParams;
-  const status = typeof sp.status === "string" && sp.status in orderStatuses ? (sp.status as keyof typeof orderStatuses) : undefined;
+  const status = typeof sp.status === "string" && isFilterableOrderStatus(sp.status) ? sp.status : undefined;
   const q =
     typeof sp.q === "string"
       ? sp.q.normalize("NFKC").replace(/[^\p{L}\p{N}\s-]/gu, " ").replace(/\s+/g, " ").trim().slice(0, 80)
@@ -36,7 +38,7 @@ export default async function AdminOrdersPage({ searchParams }: PageProps<"/admi
 
   const tabs = [
     { key: undefined, label: "الكل" },
-    ...Object.entries(orderStatuses).map(([key, s]) => ({
+    ...Object.entries(orderStatuses).filter(([key]) => isFilterableOrderStatus(key)).map(([key, s]) => ({
       key,
       label: key === "not_delivered" ? "الطلبيات الراجعة" : s.label,
     })),
