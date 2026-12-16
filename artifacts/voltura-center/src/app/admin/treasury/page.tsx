@@ -1,7 +1,6 @@
 import {
   ArrowDownLeft,
   ArrowUpRight,
-  Banknote,
   BriefcaseBusiness,
   CircleDollarSign,
   Landmark,
@@ -66,6 +65,20 @@ type ExternalIncome = {
 type TreasuryBalances = {
   cash_balance_lyd: number;
   bank_balance_lyd: number;
+};
+
+type TreasuryEntry = {
+  id: string;
+  date: string;
+  type: string;
+  description: string;
+  amountOriginal: number;
+  currency: string;
+  rate: number;
+  amountLyd: number;
+  method: string;
+  bankName: string;
+  notes: string;
 };
 
 type TreasuryPeriodReport = {
@@ -165,6 +178,40 @@ function LedgerLine({
         <DualAmount value={value} rate={rate} />
       </div>
     </div>
+  );
+}
+
+function TreasuryEntriesTable({ entries }: { entries: TreasuryEntry[] }) {
+  if (!entries.length) return <p className="p-4 text-sm text-muted">لا توجد حركات في هذا القسم ضمن أحدث السجلات.</p>;
+  return (
+    <Table>
+      <thead>
+        <tr>
+          <th>التاريخ</th>
+          <th>نوع الحركة</th>
+          <th>البيان</th>
+          <th>المبلغ الأصلي</th>
+          <th>المكافئ بالدينار</th>
+          <th>طريقة الدفع</th>
+          <th>المصرف</th>
+          <th>ملاحظات</th>
+        </tr>
+      </thead>
+      <tbody>
+        {entries.map((entry) => (
+          <tr key={entry.id}>
+            <td className="whitespace-nowrap">{formatDate(entry.date)}</td>
+            <td className={entry.type === "قبض" ? "text-success" : "text-warning"}>{entry.type}</td>
+            <td className="font-medium">{entry.description}</td>
+            <td className="num whitespace-nowrap">{entry.currency === "USD" ? originalUsd(entry.amountOriginal) : formatPrice(entry.amountOriginal)}</td>
+            <td className="num whitespace-nowrap"><p className="font-semibold">{formatPrice(entry.amountLyd)}</p><p className="text-xs text-muted">سعر التحويل {entry.rate}</p></td>
+            <td>{paymentLabel(entry.method)}</td>
+            <td>{entry.bankName || "—"}</td>
+            <td>{entry.notes || "—"}</td>
+          </tr>
+        ))}
+      </tbody>
+    </Table>
   );
 }
 
@@ -277,6 +324,8 @@ export default async function TreasuryPage() {
       };
     }),
   ].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 40);
+  const cashEntries = treasuryEntries.filter((entry) => entry.method === "cash");
+  const bankEntries = treasuryEntries.filter((entry) => entry.method !== "cash");
   const incomeError = incomeResponse.error;
   const balancesError = balancesResponse.error;
   const rate = num(report?.current_rate);
@@ -539,46 +588,18 @@ export default async function TreasuryPage() {
         </>
       )}
 
-      <Panel title="سجل حركات الخزينة" actions={<span className="text-xs text-muted">أحدث ٤٠ حركة</span>}>
-        {incomeError || recordsError ? (
-          <p className="p-4 text-sm text-danger" role="alert">تعذر تحميل سجل الحركات: {(incomeError ?? recordsError)?.message}</p>
-        ) : treasuryEntries.length ? (
-          <Table>
-            <thead>
-              <tr>
-                <th>التاريخ</th>
-                <th>نوع الحركة</th>
-                <th>البيان</th>
-                <th>المبلغ الأصلي</th>
-                <th>المكافئ بالدينار</th>
-                <th>طريقة الدفع</th>
-                <th>المصرف</th>
-                <th>ملاحظات</th>
-              </tr>
-            </thead>
-            <tbody>
-              {treasuryEntries.map((entry) => (
-                <tr key={entry.id}>
-                  <td className="whitespace-nowrap">{formatDate(entry.date)}</td>
-                  <td className={entry.type === "قبض" ? "text-success" : "text-warning"}>{entry.type}</td>
-                  <td className="font-medium">{entry.description}</td>
-                  <td className="num whitespace-nowrap">{entry.currency === "USD" ? originalUsd(entry.amountOriginal) : formatPrice(entry.amountOriginal)}</td>
-                  <td className="num whitespace-nowrap"><p className="font-semibold">{formatPrice(entry.amountLyd)}</p><p className="text-xs text-muted">سعر التحويل {entry.rate}</p></td>
-                  <td>{paymentLabel(entry.method)}</td>
-                  <td>{entry.bankName || "—"}</td>
-                  <td>{entry.notes || "—"}</td>
-                </tr>
-              ))}
-            </tbody>
-          </Table>
-        ) : (
-          <div className="px-5 py-8 text-center">
-            <div className="mx-auto flex size-11 items-center justify-center rounded-2xl bg-surface-2 text-muted"><Banknote size={20} aria-hidden /></div>
-            <p className="mt-3 text-sm font-semibold">لا توجد حركات خزينة مسجلة</p>
-            <p className="mt-1 text-xs text-muted">ستظهر إيصالات القبض والصرف ودفعات الموردين هنا.</p>
-          </div>
-        )}
-      </Panel>
+      <div className="grid gap-4 xl:grid-cols-2">
+        <Panel title="الحركات النقدية" actions={<span className="text-xs text-muted">{cashEntries.length} من أحدث الحركات</span>}>
+          {incomeError || recordsError ? (
+            <p className="p-4 text-sm text-danger" role="alert">تعذر تحميل سجل الحركات: {(incomeError ?? recordsError)?.message}</p>
+          ) : <TreasuryEntriesTable entries={cashEntries} />}
+        </Panel>
+        <Panel title="التحويلات المصرفية" actions={<span className="text-xs text-muted">{bankEntries.length} من أحدث الحركات</span>}>
+          {incomeError || recordsError ? (
+            <p className="p-4 text-sm text-danger" role="alert">تعذر تحميل سجل الحركات: {(incomeError ?? recordsError)?.message}</p>
+          ) : <TreasuryEntriesTable entries={bankEntries} />}
+        </Panel>
+      </div>
 
       <Panel title="تصدير كشف الخزينة">
         <form action="/api/admin/treasury/export" method="get" className="flex flex-wrap items-end gap-3 p-4">

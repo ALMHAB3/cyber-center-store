@@ -69,12 +69,12 @@ export async function GET() {
   for (const variant of variants) variantsByProduct.set(variant.product_id, [...(variantsByProduct.get(variant.product_id) ?? []), variant]);
 
   const rows: unknown[][] = [[
-    "معرّف المنتج", "اسم المنتج", "SKU", "القسم", "الماركة", "اللون", "SKU اللون",
+    "معرّف المنتج", "اسم المنتج", "SKU", "القسم", "الماركة", "اللون", "SKU اللون", "حالة اللون",
     "المخزون", "سعر البيع بالدولار", "سعر البيع بالدينار", "نسبة الخصم",
     "تكلفة الوحدة بالدولار", "الحالة", "مميز",
   ]];
   for (const product of products) {
-    const productVariants = variantsByProduct.get(product.id)?.filter((variant) => variant.is_active) ?? [];
+    const productVariants = variantsByProduct.get(product.id) ?? [];
     const rowsForProduct = productVariants.length ? productVariants : [null];
     for (const variant of rowsForProduct) {
       const saleLyd = Number(product.sale_price ?? product.price_usd * rate);
@@ -86,6 +86,7 @@ export async function GET() {
         brands.get(product.brand_id ?? -1) ?? "",
         variant?.color_name ?? "",
         variant?.sku ?? "",
+        variant ? (variant.is_active ? "متاح" : "مخفي") : "",
         variant?.stock ?? product.stock,
         product.price_usd,
         saleLyd,
