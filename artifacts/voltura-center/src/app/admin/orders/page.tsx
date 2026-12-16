@@ -13,7 +13,7 @@ export const metadata = { title: "الطلبات" };
 const PAGE = 20;
 const todayInTripoli = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Tripoli" }).format(new Date());
 const isFilterableOrderStatus = (key: string): key is keyof typeof orderStatuses =>
-  key in orderStatuses && key !== "cancelled";
+  key in orderStatuses;
 
 export default async function AdminOrdersPage({ searchParams }: PageProps<"/admin/orders">) {
   const sp = await searchParams;

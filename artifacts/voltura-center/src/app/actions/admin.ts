@@ -1079,15 +1079,14 @@ export async function deleteRow(table: (typeof deletable)[number], id: number): 
 }
 
 // ───────────── Orders ─────────────
-const statuses: OrderStatus[] = ["pending", "confirmed", "rejected", "processing", "shipped", "delivered", "not_delivered", "cancelled"];
-const terminalOrderStatuses: OrderStatus[] = ["rejected", "cancelled", "delivered", "not_delivered"];
+const statuses: OrderStatus[] = ["pending", "confirmed", "rejected", "processing", "shipped", "delivered", "not_delivered"];
+const terminalOrderStatuses: OrderStatus[] = ["rejected", "delivered", "not_delivered"];
 const allowedOrderTransitions: Record<OrderStatus, readonly OrderStatus[]> = {
   pending: ["confirmed", "rejected"],
   confirmed: ["processing"],
   processing: ["shipped"],
   shipped: ["delivered", "not_delivered"],
   rejected: [],
-  cancelled: [],
   delivered: [],
   not_delivered: [],
 };

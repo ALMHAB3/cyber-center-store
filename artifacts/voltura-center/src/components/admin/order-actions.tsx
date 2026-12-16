@@ -10,7 +10,7 @@ import { WhatsAppIcon } from "@/components/ui/brand-icons";
 import { toast } from "@/components/ui/toaster";
 
 type StatusAction = { status: OrderStatus; label: string; variant: "primary" | "danger" };
-const terminalStatuses: OrderStatus[] = ["rejected", "cancelled", "delivered", "not_delivered"];
+const terminalStatuses: OrderStatus[] = ["rejected", "delivered", "not_delivered"];
 const nextActions: Record<OrderStatus, StatusAction[]> = {
   pending: [
     { status: "confirmed", label: "تم التأكيد", variant: "primary" },
@@ -23,7 +23,6 @@ const nextActions: Record<OrderStatus, StatusAction[]> = {
     { status: "not_delivered", label: "لم يتم التسليم", variant: "danger" },
   ],
   rejected: [],
-  cancelled: [],
   delivered: [],
   not_delivered: [],
 };

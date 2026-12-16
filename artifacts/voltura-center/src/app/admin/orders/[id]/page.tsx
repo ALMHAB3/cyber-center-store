@@ -24,7 +24,7 @@ export default async function AdminOrderPage({ params }: PageProps<"/admin/order
   if (!order) notFound();
   const costTotal = orderCost?.cost_total ?? 0;
   const profit = order.subtotal - order.product_discount - order.coupon_discount - costTotal;
-  const isTerminalStatus = ["rejected", "cancelled", "delivered", "not_delivered"].includes(order.status);
+  const isTerminalStatus = ["rejected", "delivered", "not_delivered"].includes(order.status);
 
   return (
     <div>

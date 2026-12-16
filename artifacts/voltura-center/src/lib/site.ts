@@ -62,7 +62,6 @@ export const orderStatuses = {
   shipped: { label: "جاري التوصيل", tone: "info" },
   delivered: { label: "تم التسليم", tone: "success" },
   not_delivered: { label: "لم يتم التسليم", tone: "danger" },
-  cancelled: { label: "ملغي", tone: "danger" },
 } as const;
 
 export type OrderStatus = keyof typeof orderStatuses;

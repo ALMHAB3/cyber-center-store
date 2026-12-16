@@ -35,7 +35,6 @@ export async function GET(request: NextRequest) {
 
   const report = data as {
     orders_count: number;
-    cancelled_count: number;
     rejected_count: number;
     returned_orders_count: number;
     returned_orders_total: number;
@@ -58,7 +57,6 @@ export async function GET(request: NextRequest) {
     ["ملخص", "من تاريخ", from, ""],
     ["ملخص", "إلى تاريخ", to, ""],
     ["ملخص", "عدد الطلبات المسلّمة", report.orders_count, "طلب"],
-    ["ملخص", "الطلبات الملغاة", report.cancelled_count, "طلب"],
     ["ملخص", "الطلبات المرفوضة", report.rejected_count, "طلب"],
     ["ملخص", "الطلبيات الراجعة", report.returned_orders_count, "طلب"],
     ["ملخص", "قيمة الطلبيات الراجعة", report.returned_orders_total, "LYD"],

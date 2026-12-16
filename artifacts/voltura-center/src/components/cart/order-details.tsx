@@ -26,7 +26,7 @@ export function StatusBadge({ status }: { status: OrderSummary["status"] }) {
 }
 
 export function StatusSteps({ status }: { status: OrderSummary["status"] }) {
-  if (status === "cancelled" || status === "rejected" || status === "not_delivered") return <StatusBadge status={status} />;
+  if (status === "rejected" || status === "not_delivered") return <StatusBadge status={status} />;
   const current = statusFlow.indexOf(status);
   return (
     <ol className="grid grid-cols-5 gap-1 text-center text-[11px] sm:text-xs">

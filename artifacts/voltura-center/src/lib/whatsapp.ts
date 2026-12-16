@@ -70,7 +70,6 @@ export function orderStatusMessage(order: {
       `تعذّر تسليم طلبك رقم ${ltr(order.order_number)}.`,
       "نعتذر عن ذلك. يرجى مراسلتنا لترتيب الخطوة التالية.",
     ].join("\n"),
-    cancelled: `تم تأكيد إلغاء طلبك رقم ${ltr(order.order_number)}.`,
   };
   return `السلام عليكم،\n\n${messages[order.status]}`;
 }
@@ -157,12 +156,6 @@ export function customerOrderStatusContent(
       description: "تعذر تسليم الطلب وأُعيدت الكمية إلى المخزون. تواصل معنا لترتيب طلب جديد.",
       buttonLabel: "تواصل لترتيب طلب جديد",
       message: (currentOrder) => `لم يتم تسليم طلبي رقم ${ltr(currentOrder.order_number)}.\nأرجو التواصل معي لترتيب الخطوة التالية.`,
-    },
-    cancelled: {
-      title: "تم إلغاء الطلب",
-      description: "تم تأكيد إلغاء الطلب.",
-      buttonLabel: "استفسر عن الإلغاء",
-      message: (currentOrder) => `أستفسر عن إلغاء طلبي رقم ${ltr(currentOrder.order_number)}.`,
     },
   };
   const selected = content[order.status];

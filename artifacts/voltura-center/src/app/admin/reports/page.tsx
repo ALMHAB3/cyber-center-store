@@ -14,7 +14,6 @@ export const metadata = { title: "التقارير" };
 
 type Report = {
   orders_count: number;
-  cancelled_count: number;
   rejected_count: number;
   returned_orders_count: number;
   returned_orders_total: number;
@@ -143,7 +142,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/admin/re
 
   return (
     <div>
-      <AdminPageHeader title="تقرير المبيعات والأرباح" description="تُحتسب المبيعات عند تسليم الطلب فقط. الطلبات الملغاة والمرفوضة وغير المسلّمة تظهر منفصلة." />
+      <AdminPageHeader title="تقرير المبيعات والأرباح" description="تُحتسب المبيعات عند تسليم الطلب فقط. الطلبات المرفوضة وغير المسلّمة تظهر منفصلة." />
 
       <div className="mb-6 flex flex-wrap items-end gap-2">
         {ranges.map((p) => (
@@ -241,7 +240,6 @@ export default async function ReportsPage({ searchParams }: PageProps<"/admin/re
         <StatCard label="المبيعات قبل الخصومات" value={formatPrice(r.gross_sales)} />
         <StatCard label="خصومات المنتجات" value={formatPrice(r.product_discounts)} tone="warning" hint="الفرق بين السعر الأصلي وسعر البيع المقرّب" />
         <StatCard label="خصومات الكوبونات" value={formatPrice(r.coupon_discounts)} tone="warning" />
-        <StatCard label="طلبات ملغاة" value={formatNumber(r.cancelled_count)} hint="مستبعدة من المبيعات" />
         <StatCard label="طلبات مرفوضة" value={formatNumber(r.rejected_count)} hint="مستبعدة من المبيعات" />
         <StatCard label="الطلبيات الراجعة" value={formatNumber(r.returned_orders_count)} hint={`قيمة الطلبات: ${formatPrice(r.returned_orders_total)} · غير محسوبة كمبيعات`} />
       </div>

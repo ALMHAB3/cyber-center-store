@@ -28,7 +28,7 @@ export default async function AdminHome() {
 
   return (
     <div>
-      <AdminPageHeader title="نظرة عامة" description="أرقام اليوم والشهر الحالي (الطلبات الملغاة غير محسوبة)." />
+      <AdminPageHeader title="نظرة عامة" description="أرقام اليوم والشهر الحالي، وتُحتسب المبيعات عند تسليم الطلب فقط." />
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard label="مبيعات اليوم" value={formatPrice(t?.net_sales)} hint={`${formatNumber(t?.orders_count)} طلب`} />
         <StatCard label="مبيعات الشهر" value={formatPrice(m?.net_sales)} hint={`${formatNumber(m?.orders_count)} طلب`} />
