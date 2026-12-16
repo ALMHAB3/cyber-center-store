@@ -22,6 +22,7 @@ export function ProductVariantExperience({
   images,
   variants,
   unassignedStock,
+  showStockQuantity,
   details,
   footer,
 }: {
@@ -30,6 +31,7 @@ export function ProductVariantExperience({
   images: ProductImage[];
   variants: ProductVariant[];
   unassignedStock: number;
+  showStockQuantity: boolean;
   details: ReactNode;
   footer: ReactNode;
 }) {
@@ -76,7 +78,11 @@ export function ProductVariantExperience({
                       <Image src={imageUrl(variant.image_path)!} alt="" fill sizes="56px" className="object-cover" />
                     </span>
                     <span className="line-clamp-1 w-full text-center">{variant.color_name}</span>
-                    <span className="num text-[10px] text-muted">{variant.stock > 0 ? `متوفر ${variant.stock}` : "نفد"}</span>
+                    {(showStockQuantity || variant.stock <= 0) && (
+                      <span className="num text-[10px] text-muted">
+                        {variant.stock > 0 ? `متوفر ${variant.stock}` : "نفد"}
+                      </span>
+                    )}
                   </button>
                 );
               })}
@@ -94,16 +100,18 @@ export function ProductVariantExperience({
                     بدون لون
                   </span>
                   <span className="line-clamp-1 w-full text-center">مخزون سابق</span>
-                  <span className="num text-[10px] text-muted">متوفر {unassignedStock}</span>
+                  {showStockQuantity && <span className="num text-[10px] text-muted">متوفر {unassignedStock}</span>}
                 </button>
               )}
             </div>
           </section>
         )}
 
-        <p className="num text-sm text-muted">
-          {stock > 0 ? `المتوفر من هذا الاختيار: ${stock} قطعة` : "هذا الاختيار غير متوفر حالياً"}
-        </p>
+        {(showStockQuantity || stock <= 0) && (
+          <p className="num text-sm text-muted">
+            {stock > 0 ? `المتوفر من هذا الاختيار: ${stock} قطعة` : "هذا الاختيار غير متوفر حالياً"}
+          </p>
+        )}
         <PurchasePanel
           productId={productId}
           stock={stock}

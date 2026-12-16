@@ -85,6 +85,7 @@ export default async function ProductPage({ params }: PageProps<"/product/[slug]
         images={product.product_images}
         variants={product.product_variants.filter((variant) => variant.is_active)}
         unassignedStock={product.unassigned_stock}
+        showStockQuantity={product.show_stock_quantity}
         details={
           <>
             <div className="flex flex-wrap gap-2">
