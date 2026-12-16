@@ -35,7 +35,7 @@ import {
 import { createVanexShipment, vanexConfigured } from "@/lib/vanex";
 import { hijriYearAnniversary } from "@/lib/hijri-calendar";
 import { formatDate } from "@/lib/format";
-import { customerWhatsAppLink } from "@/lib/whatsapp";
+import { confirmedOrderStatusMessage, customerWhatsAppLink } from "@/lib/whatsapp";
 
 export type ActionResult = { ok: boolean; message: string; id?: number; whatsappUrl?: string; updatedStatus?: string };
 
@@ -1102,7 +1102,7 @@ export async function updateOrder(_: ActionResult | null, fd: FormData): Promise
   const supabase = await createClient();
   const { data: order, error: orderError } = await supabase
     .from("orders")
-    .select("id,order_number,customer_name,phone,status")
+    .select("id,order_number,customer_name,phone,status,payment_method")
     .eq("id", id)
     .maybeSingle();
   if (orderError) return dbError(orderError);
@@ -1123,7 +1123,7 @@ export async function updateOrder(_: ActionResult | null, fd: FormData): Promise
   if (status !== order.status) {
     const statusMessages: Record<OrderStatus, string> = {
       pending: `تم استلام طلبك ${order.order_number} وهو بانتظار المراجعة.`,
-      confirmed: `تمت الموافقة على طلبك ${order.order_number}، وجارٍ تجهيزه الآن.`,
+      confirmed: confirmedOrderStatusMessage(order),
       rejected: `نعتذر، المنتج المطلوب في طلبك ${order.order_number} غير متوفر حالياً. هل ترغب باستبداله بمنتج آخر؟ أرسل لنا اسم المنتج البديل لنساعدك في تحديث طلبك.`,
       processing: `تم تجهيز طلبك ${order.order_number}، وسيبدأ إرساله للتوصيل.`,
       shipped: tracking

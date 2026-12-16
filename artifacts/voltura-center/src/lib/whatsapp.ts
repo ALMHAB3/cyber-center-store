@@ -14,6 +14,32 @@ export function customerWhatsAppLink(phone: string, text: string) {
   return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
 }
 
+export function confirmedOrderStatusMessage(order: {
+  order_number: string;
+  payment_method: PaymentMethod;
+}) {
+  const approved = `تمت الموافقة على طلبك ${order.order_number}، وجارٍ تجهيزه الآن.`;
+  const paymentInstructions: Record<PaymentMethod, string> = {
+    cash: "طريقة الدفع: نقداً عند الاستلام.",
+    bank_transfer: "طريقة الدفع: حوالة مصرفية. سننسق معك تفاصيل الدفع عند التواصل معك.",
+    onepay: [
+      "طريقة الدفع: ون باي.",
+      `رقم الحساب: ${paymentMethods.onepay.account.number}`,
+      `المصرف: ${paymentMethods.onepay.account.bank}`,
+      `المستفيد: ${paymentMethods.onepay.account.holder}`,
+      "يرجى الانتظار وعدم التحويل الآن؛ يكون الدفع بعد أن يتواصل معك مندوب التوصيل.",
+    ].join("\n"),
+    lypay: [
+      "طريقة الدفع: LyPay.",
+      `IBAN: ${paymentMethods.lypay.account.number}`,
+      `المصرف: ${paymentMethods.lypay.account.bank}`,
+      `المستفيد: ${paymentMethods.lypay.account.holder}`,
+      "يرجى الانتظار وعدم التحويل الآن؛ يكون الدفع بعد أن يتواصل معك مندوب التوصيل.",
+    ].join("\n"),
+  };
+  return `${approved}\n${paymentInstructions[order.payment_method]}`;
+}
+
 type OrderForMessage = {
   order_number: string;
   customer_name: string;
