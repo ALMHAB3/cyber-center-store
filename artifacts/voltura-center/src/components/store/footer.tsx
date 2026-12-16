@@ -2,7 +2,6 @@ import Image from "next/image";
 import Link from "next/link";
 import { Mail, MapPin, Phone } from "lucide-react";
 import { site, paymentMethods } from "@/lib/site";
-import { getCategoryTree } from "@/lib/queries";
 import { FacebookIcon, InstagramIcon, WhatsAppIcon } from "@/components/ui/brand-icons";
 import { whatsappLink } from "@/lib/whatsapp";
 
@@ -15,10 +14,9 @@ const help = [
 ];
 
 export async function Footer() {
-  const tree = await getCategoryTree();
   return (
     <footer className="mt-16 bg-ink-gradient pb-20 text-ink-foreground sm:pb-0">
-      <div className="mx-auto grid grid-cols-1 max-w-7xl gap-10 px-4 py-12 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1.2fr] lg:px-6">
+      <div className="mx-auto grid grid-cols-1 max-w-7xl gap-10 px-4 py-12 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1.2fr] lg:px-6">
         <div className="flex flex-col gap-4">
           <Image src="/brand/logo-full.png" alt={site.name} width={532} height={485} className="h-24 w-auto self-start" />
           <p className="max-w-xs text-sm leading-7 text-ink-muted">{site.tagline}.</p>
@@ -40,24 +38,6 @@ export async function Footer() {
               </a>
             ))}
           </div>
-        </div>
-
-        <div>
-          <h2 className="mb-4 text-sm font-semibold text-primary">الأقسام</h2>
-          <ul className="flex flex-col gap-2.5 text-sm text-ink-muted">
-            {tree.map((c) => (
-              <li key={c.id}>
-                <Link href={`/category/${c.slug}`} className="hover:text-ink-foreground">
-                  {c.name}
-                </Link>
-              </li>
-            ))}
-            <li>
-              <Link href="/offers" className="hover:text-ink-foreground">
-                العروض
-              </Link>
-            </li>
-          </ul>
         </div>
 
         <div>

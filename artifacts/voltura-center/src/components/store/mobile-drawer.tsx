@@ -17,6 +17,7 @@ export function MobileDrawer({ tree }: { tree: Tree }) {
   const [openOn, setOpenOn] = useState<string | null>(null);
   const open = openOn === pathname;
   const setOpen = (value: boolean) => setOpenOn(value ? pathname : null);
+  const [sectionsExpanded, setSectionsExpanded] = useState(true);
   const [expanded, setExpanded] = useState<number | null>(null);
 
   useEffect(() => {
@@ -53,43 +54,53 @@ export function MobileDrawer({ tree }: { tree: Tree }) {
                 <span className="text-sm font-medium">عملة العرض</span>
                 <CurrencySwitch tone="light" />
               </div>
-              <p className="px-2 pb-2 pt-1 text-xs font-semibold tracking-wide text-muted">الأقسام</p>
-              <ul className="flex flex-col gap-0.5">
-                {tree.map((cat) => (
-                  <li key={cat.id}>
-                    <div className="flex items-center">
-                      <Link href={`/category/${cat.slug}`} className="flex flex-1 items-center gap-3 rounded-xl px-2 py-2.5 font-medium hover:bg-surface-2">
-                        <span className="flex size-9 items-center justify-center rounded-lg bg-surface-2 text-primary-strong">
-                          <CategoryIcon name={cat.icon} size={18} />
-                        </span>
-                        {cat.name}
-                      </Link>
-                      {cat.children.length > 0 && (
-                        <button
-                          type="button"
-                          onClick={() => setExpanded(expanded === cat.id ? null : cat.id)}
-                          aria-label={`أقسام ${cat.name}`}
-                          aria-expanded={expanded === cat.id}
-                          className="flex size-10 items-center justify-center rounded-xl hover:bg-surface-2"
-                        >
-                          <ChevronDown size={18} className={expanded === cat.id ? "rotate-180 transition" : "transition"} aria-hidden />
-                        </button>
+              <button
+                type="button"
+                onClick={() => setSectionsExpanded((value) => !value)}
+                aria-expanded={sectionsExpanded}
+                className="flex w-full items-center justify-between rounded-xl px-2 py-2.5 text-sm font-semibold hover:bg-surface-2"
+              >
+                <span>الأقسام</span>
+                <ChevronDown size={18} className={sectionsExpanded ? "rotate-180 transition" : "transition"} aria-hidden />
+              </button>
+              {sectionsExpanded && (
+                <ul className="ms-2 flex flex-col gap-0.5 border-s border-border ps-2">
+                  {tree.map((cat) => (
+                    <li key={cat.id}>
+                      <div className="flex items-center">
+                        <Link href={`/category/${cat.slug}`} className="flex flex-1 items-center gap-3 rounded-xl px-2 py-2.5 font-medium hover:bg-surface-2">
+                          <span className="flex size-9 items-center justify-center rounded-lg bg-surface-2 text-primary-strong">
+                            <CategoryIcon name={cat.icon} size={18} />
+                          </span>
+                          {cat.name}
+                        </Link>
+                        {cat.children.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => setExpanded(expanded === cat.id ? null : cat.id)}
+                            aria-label={`أقسام ${cat.name}`}
+                            aria-expanded={expanded === cat.id}
+                            className="flex size-10 items-center justify-center rounded-xl hover:bg-surface-2"
+                          >
+                            <ChevronDown size={18} className={expanded === cat.id ? "rotate-180 transition" : "transition"} aria-hidden />
+                          </button>
+                        )}
+                      </div>
+                      {expanded === cat.id && (
+                        <ul className="mb-1 ms-14 flex flex-col border-s border-border ps-3">
+                          {cat.children.map((child) => (
+                            <li key={child.id}>
+                              <Link href={`/category/${child.slug}`} className="block rounded-lg px-2 py-2 text-sm text-muted hover:bg-surface-2 hover:text-foreground">
+                                {child.name}
+                              </Link>
+                            </li>
+                          ))}
+                        </ul>
                       )}
-                    </div>
-                    {expanded === cat.id && (
-                      <ul className="mb-1 ms-14 flex flex-col border-s border-border ps-3">
-                        {cat.children.map((child) => (
-                          <li key={child.id}>
-                            <Link href={`/category/${child.slug}`} className="block rounded-lg px-2 py-2 text-sm text-muted hover:bg-surface-2 hover:text-foreground">
-                              {child.name}
-                            </Link>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </li>
-                ))}
-              </ul>
+                    </li>
+                  ))}
+                </ul>
+              )}
               <div className="my-3 border-t border-border" />
               <ul className="flex flex-col gap-0.5 text-sm">
                 <li>
