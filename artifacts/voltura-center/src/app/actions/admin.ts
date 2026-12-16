@@ -5,7 +5,7 @@ import { z } from "zod";
 import { requireAdmin, requireProductManager } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
-import { site } from "@/lib/site";
+import { site, type OrderStatus } from "@/lib/site";
 import {
   bannerSchema,
   accountingExpenseSchema,
@@ -1079,7 +1079,17 @@ export async function deleteRow(table: (typeof deletable)[number], id: number): 
 }
 
 // ───────────── Orders ─────────────
-const statuses = ["pending", "confirmed", "rejected", "processing", "shipped", "delivered", "cancelled"] as const;
+const statuses: OrderStatus[] = ["pending", "confirmed", "rejected", "processing", "shipped", "delivered", "not_delivered", "cancelled"];
+const allowedOrderTransitions: Record<OrderStatus, readonly OrderStatus[]> = {
+  pending: ["confirmed", "rejected"],
+  confirmed: ["processing"],
+  processing: ["shipped"],
+  shipped: ["delivered", "not_delivered"],
+  rejected: [],
+  cancelled: [],
+  delivered: [],
+  not_delivered: [],
+};
 
 export async function updateOrder(_: ActionResult | null, fd: FormData): Promise<ActionResult> {
   await requireAdmin();
@@ -1097,13 +1107,10 @@ export async function updateOrder(_: ActionResult | null, fd: FormData): Promise
     .maybeSingle();
   if (orderError) return dbError(orderError);
   if (!order) return { ok: false, message: "الطلب غير موجود" };
-  if (["rejected", "cancelled", "delivered"].includes(order.status) && status !== order.status) {
-    return { ok: false, message: "هذه حالة نهائية ولا يمكن تغييرها" };
+  if (status !== order.status && !allowedOrderTransitions[order.status].includes(status)) {
+    return { ok: false, message: "الانتقال غير مسموح؛ استخدم الإجراء التالي المتاح للطلب" };
   }
-  if (status === "rejected" && order.status !== "pending") {
-    return { ok: false, message: "يمكن رفض الطلب قبل تأكيده فقط" };
-  }
-  const rejectionReason = status === "rejected" ? "المنتج غير متوفر" : null;
+  const rejectionReason = status === "rejected" ? "المنتج المطلوب غير متوفر حالياً" : null;
   const { error } = await supabase.from("orders")
     .update({ status, vanex_tracking: tracking, rejection_reason: rejectionReason })
     .eq("id", id);
@@ -1114,15 +1121,16 @@ export async function updateOrder(_: ActionResult | null, fd: FormData): Promise
 
   let whatsappUrl: string | undefined;
   if (status !== order.status) {
-    const statusMessages: Record<(typeof statuses)[number], string> = {
+    const statusMessages: Record<OrderStatus, string> = {
       pending: `تم استلام طلبك ${order.order_number} وهو بانتظار المراجعة.`,
-      confirmed: `تم قبول طلبك ${order.order_number}، وسنبدأ تجهيزه الآن.`,
-      rejected: `نعتذر، تم رفض طلبك ${order.order_number} بسبب عدم توفر المنتج.`,
-      processing: `بدأ تجهيز طلبك ${order.order_number}.`,
+      confirmed: `تمت الموافقة على طلبك ${order.order_number}، وجارٍ تجهيزه الآن.`,
+      rejected: `نعتذر، المنتج المطلوب في طلبك ${order.order_number} غير متوفر حالياً. هل ترغب باستبداله بمنتج آخر؟ أرسل لنا اسم المنتج البديل لنساعدك في تحديث طلبك.`,
+      processing: `تم تجهيز طلبك ${order.order_number}، وسيبدأ إرساله للتوصيل.`,
       shipped: tracking
-        ? `خرج طلبك ${order.order_number} للتوصيل. رقم التتبع: ${tracking}.`
-        : `خرج طلبك ${order.order_number} للتوصيل.`,
+        ? `طلبك ${order.order_number} جاري التوصيل الآن. رقم التتبع: ${tracking}.`
+        : `طلبك ${order.order_number} جاري التوصيل الآن.`,
       delivered: `تم تسليم طلبك ${order.order_number}. شكراً لثقتك بفولتورا سنتر.`,
+      not_delivered: `تعذّر تسليم طلبك ${order.order_number}. يرجى التواصل معنا لترتيب الخطوة التالية.`,
       cancelled: `تم تأكيد إلغاء طلبك ${order.order_number}.`,
     };
     whatsappUrl = customerWhatsAppLink(
@@ -1144,7 +1152,7 @@ export async function sendToVanex(orderId: string): Promise<ActionResult> {
   const supabase = await createClient();
   const { data: order } = await supabase.from("orders").select("*, order_items(*), city:cities(vanex_city_id)").eq("id", orderId).single();
   if (!order) return { ok: false, message: "الطلب غير موجود" };
-  if (order.status !== "processing") return { ok: false, message: "أنشئ شحنة Vanex بعد بدء تجهيز الطلب فقط" };
+  if (order.status !== "processing") return { ok: false, message: "أنشئ شحنة Vanex بعد تجهيز الطلب فقط" };
   const result = await createVanexShipment(order);
   if (!result.ok) return { ok: false, message: result.message };
   const { error } = await supabase.from("orders").update({

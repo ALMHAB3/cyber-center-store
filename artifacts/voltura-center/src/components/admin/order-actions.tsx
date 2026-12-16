@@ -4,20 +4,28 @@ import { useState, useTransition, type FormEvent } from "react";
 import { Loader2, Truck } from "lucide-react";
 import { sendToVanex, updateOrder, type ActionResult } from "@/app/actions/admin";
 import { orderStatuses, type OrderStatus } from "@/lib/site";
-import { Field, FormMessage, Input, Select } from "@/components/ui/form";
+import { Field, FormMessage, Input } from "@/components/ui/form";
 import { Button, buttonClass } from "@/components/ui/button";
 import { WhatsAppIcon } from "@/components/ui/brand-icons";
 import { toast } from "@/components/ui/toaster";
 
-const terminalStatuses: OrderStatus[] = ["rejected", "cancelled", "delivered"];
-const allowedTransitions: Record<OrderStatus, OrderStatus[]> = {
-  pending: ["pending", "confirmed", "rejected", "cancelled"],
-  confirmed: ["confirmed", "processing", "cancelled"],
-  processing: ["processing", "shipped", "cancelled"],
-  shipped: ["shipped", "delivered", "cancelled"],
-  rejected: ["rejected"],
-  cancelled: ["cancelled"],
-  delivered: ["delivered"],
+type StatusAction = { status: OrderStatus; label: string; variant: "primary" | "danger" };
+const terminalStatuses: OrderStatus[] = ["rejected", "cancelled", "delivered", "not_delivered"];
+const nextActions: Record<OrderStatus, StatusAction[]> = {
+  pending: [
+    { status: "confirmed", label: "تم التأكيد", variant: "primary" },
+    { status: "rejected", label: "تم الرفض", variant: "danger" },
+  ],
+  confirmed: [{ status: "processing", label: "تم التجهيز", variant: "primary" }],
+  processing: [{ status: "shipped", label: "جاري التوصيل", variant: "primary" }],
+  shipped: [
+    { status: "delivered", label: "تم التسليم", variant: "primary" },
+    { status: "not_delivered", label: "لم يتم التسليم", variant: "danger" },
+  ],
+  rejected: [],
+  cancelled: [],
+  delivered: [],
+  not_delivered: [],
 };
 
 export function OrderStatusForm({
@@ -32,92 +40,98 @@ export function OrderStatusForm({
   const [state, setState] = useState<ActionResult | null>(null);
   const [pending, startTransition] = useTransition();
   const [status, setStatus] = useState(initialStatus);
-  const [selectedStatus, setSelectedStatus] = useState(initialStatus);
   const isTerminal = terminalStatuses.includes(status);
 
   function submitStatus(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const formData = new FormData(event.currentTarget);
-    const nextStatus = String(formData.get("status")) as OrderStatus;
-    if (!allowedTransitions[status].includes(nextStatus)) {
+    const submitter = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
+    const saveTracking = submitter?.name === "action" && submitter.value === "save_tracking";
+    const nextStatus = saveTracking ? status : submitter?.value as OrderStatus | undefined;
+    if (!nextStatus || (saveTracking
+      ? isTerminal || !["processing", "shipped"].includes(status)
+      : !nextActions[status].some((action) => action.status === nextStatus))) {
       setState({ ok: false, message: "انتقال الحالة غير مسموح" });
       return;
     }
-    if (nextStatus === "cancelled" && nextStatus !== status) {
-      const confirmed = window.confirm("تأكيد نهائي: ستعود الكميات إلى المخزون ولن يمكن إعادة فتح الطلب. هل تتابع؟");
-      if (!confirmed) return;
-    }
-    if (nextStatus === "rejected" && nextStatus !== status) {
-      const confirmed = window.confirm("سيُرفض الطلب نهائياً بسبب عدم توفر المنتج. هل تتابع؟");
-      if (!confirmed) return;
-    }
-    if (nextStatus === "delivered" && nextStatus !== status) {
-      const confirmed = window.confirm("بعد تأكيد التسليم لن يمكن تغيير حالة الطلب. هل تؤكد التسليم؟");
-      if (!confirmed) return;
-    }
+    const confirmations: Partial<Record<OrderStatus, string>> = {
+      rejected: "سيُرفض الطلب نهائياً بسبب عدم توفر المنتج وتعود كمياته للمخزون. هل تتابع؟",
+      delivered: "بعد تأكيد التسليم تصبح حالة الطلب نهائية. هل تؤكد التسليم؟",
+      not_delivered: "ستصبح حالة الطلب نهائية وستعود كمياته إلى المخزون. هل تؤكد تعذر التسليم؟",
+    };
+    const confirmation = confirmations[nextStatus];
+    if (confirmation && !window.confirm(confirmation)) return;
+    const formData = new FormData(event.currentTarget);
+    formData.set("status", nextStatus);
 
     startTransition(async () => {
       const result = await updateOrder(state, formData);
       setState(result);
       if (result.ok && result.updatedStatus) {
-        const updatedStatus = result.updatedStatus as OrderStatus;
-        setStatus(updatedStatus);
-        setSelectedStatus(updatedStatus);
+        setStatus(result.updatedStatus as OrderStatus);
       }
     });
   }
 
+  const actions = nextActions[status];
+
   return (
-    <form onSubmit={submitStatus} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+    <form onSubmit={submitStatus} className="grid grid-cols-1 gap-4">
       <input type="hidden" name="id" value={id} />
-      <Field label="حالة الطلب" htmlFor={`order-status-${id}`} hint="الرفض والإلغاء والتسليم حالات نهائية">
-        <Select
-          id={`order-status-${id}`}
-          name="status"
-          value={selectedStatus}
-          onChange={(event) => setSelectedStatus(event.target.value as OrderStatus)}
-          disabled={isTerminal || pending}
-        >
-          {allowedTransitions[status].map((key) => (
-            <option key={key} value={key}>{orderStatuses[key].label}</option>
-          ))}
-        </Select>
-      </Field>
-      <Field label="رقم تتبع الشحنة (Vanex)" htmlFor={`vanex-tracking-${id}`}>
-        <Input
-          id={`vanex-tracking-${id}`}
-          name="vanexTracking"
-          defaultValue={tracking ?? ""}
-          dir="ltr"
-          className="text-end"
-          disabled={isTerminal || pending}
-        />
-      </Field>
+      <p className="text-sm">
+        الحالة الحالية: <span className="font-semibold">{orderStatuses[status].label}</span>
+      </p>
+      {(status === "processing" || status === "shipped") && (
+        <>
+          <Field label="رقم تتبع الشحنة (Vanex)" htmlFor={`vanex-tracking-${id}`}>
+            <Input
+              key={tracking ?? "empty"}
+              id={`vanex-tracking-${id}`}
+              name="vanexTracking"
+              defaultValue={tracking ?? ""}
+              dir="ltr"
+              className="text-end"
+              disabled={isTerminal || pending}
+            />
+          </Field>
+          <Button type="submit" name="action" value="save_tracking" variant="outline" disabled={pending} className="justify-self-start">
+            حفظ رقم التتبع
+          </Button>
+        </>
+      )}
       {status === "rejected" && (
-        <p className="text-sm text-danger sm:col-span-2">سبب الرفض المحفوظ: المنتج غير متوفر.</p>
+        <p className="text-sm text-danger sm:col-span-2">سبب الرفض المحفوظ: المنتج المطلوب غير متوفر حالياً.</p>
       )}
-      {isTerminal && <p className="text-sm text-muted sm:col-span-2">هذه الحالة نهائية؛ لن يمكن تغييرها لاحقاً.</p>}
-      {state && (
-        <div className="sm:col-span-2">
-          <FormMessage tone={state.ok ? "success" : "danger"}>{state.message}</FormMessage>
-        </div>
-      )}
+      {isTerminal && <p className="text-sm text-muted">هذه حالة نهائية؛ لن يمكن تغييرها لاحقاً.</p>}
+      {state && <FormMessage tone={state.ok ? "success" : "danger"}>{state.message}</FormMessage>}
       {state?.ok && state.whatsappUrl && (
-        <div className="flex flex-col gap-2 sm:col-span-2">
+        <div className="flex flex-col gap-2">
           <a
             href={state.whatsappUrl}
             target="_blank"
             rel="noopener noreferrer"
             className={buttonClass("whatsapp", "md", "w-fit")}
           >
-            <WhatsAppIcon size={18} /> فتح واتساب وإرسال التحديث
+            <WhatsAppIcon size={18} /> فتح رسالة واتساب الجاهزة
           </a>
-          <p className="text-xs text-muted">ستظهر الرسالة جاهزة للمراجعة؛ اضغط إرسال داخل واتساب.</p>
+          <p className="text-xs text-muted">ستفتح الرسالة للمراجعة؛ أرسلها يدوياً من واتساب.</p>
         </div>
       )}
-      <Button type="submit" disabled={pending || isTerminal} className="justify-self-start">
-        {pending ? <><Loader2 size={16} className="animate-spin" aria-hidden /> جارٍ التحديث…</> : "حفظ الحالة"}
-      </Button>
+      {actions.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {actions.map((action) => (
+            <Button
+              key={action.status}
+              type="submit"
+              name="status"
+              value={action.status}
+              variant={action.variant}
+              disabled={pending}
+            >
+              {pending ? <><Loader2 size={16} className="animate-spin" aria-hidden /> جارٍ التحديث…</> : action.label}
+            </Button>
+          ))}
+        </div>
+      )}
     </form>
   );
 }
@@ -143,7 +157,7 @@ export function VanexButton({ id, configured, status }: { id: string; configured
         <Truck size={16} aria-hidden /> إنشاء شحنة في Vanex
       </Button>
       {!configured && <p className="text-xs text-muted">يتفعّل بعد إضافة مفتاح Vanex في إعدادات الخادم.</p>}
-      {configured && status !== "processing" && <p className="text-xs text-muted">يُنشأ الإرسال بعد بدء تجهيز الطلب.</p>}
+      {configured && status !== "processing" && <p className="text-xs text-muted">يتاح إنشاء الشحنة بعد تأكيد تجهيز الطلب.</p>}
       {message && <p className="text-xs text-muted" role="status">{message}</p>}
       {whatsappUrl && (
         <a href={whatsappUrl} target="_blank" rel="noopener noreferrer" className={buttonClass("whatsapp", "md", "w-fit")}>

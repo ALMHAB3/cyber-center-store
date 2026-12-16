@@ -804,7 +804,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "accounting_expense_type": "operating"|"salary","coupon_type": "percent"|"fixed","order_status": "pending"|"confirmed"|"rejected"|"processing"|"shipped"|"delivered"|"cancelled","payment_method": "cash"|"bank_transfer"|"onepay"|"lypay","user_role": "customer"|"admin"
+            "accounting_expense_type": "operating"|"salary","coupon_type": "percent"|"fixed","order_status": "pending"|"confirmed"|"rejected"|"processing"|"shipped"|"delivered"|"not_delivered"|"cancelled","payment_method": "cash"|"bank_transfer"|"onepay"|"lypay","user_role": "customer"|"admin"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -924,7 +924,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            "coupon_type": ["percent", "fixed"],"order_status": ["pending", "confirmed", "rejected", "processing", "shipped", "delivered", "cancelled"],"payment_method": ["cash", "bank_transfer", "onepay", "lypay"],"user_role": ["customer", "admin"]
+            "coupon_type": ["percent", "fixed"],"order_status": ["pending", "confirmed", "rejected", "processing", "shipped", "delivered", "not_delivered", "cancelled"],"payment_method": ["cash", "bank_transfer", "onepay", "lypay"],"user_role": ["customer", "admin"]
           }
         }
 } as const

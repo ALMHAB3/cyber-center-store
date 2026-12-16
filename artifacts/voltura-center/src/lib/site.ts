@@ -58,9 +58,10 @@ export const orderStatuses = {
   pending: { label: "بانتظار التأكيد", tone: "warning" },
   confirmed: { label: "تم التأكيد", tone: "info" },
   rejected: { label: "مرفوض لعدم توفر المنتج", tone: "danger" },
-  processing: { label: "قيد التجهيز", tone: "info" },
-  shipped: { label: "خرج للتوصيل", tone: "info" },
+  processing: { label: "تم التجهيز", tone: "info" },
+  shipped: { label: "جاري التوصيل", tone: "info" },
   delivered: { label: "تم التسليم", tone: "success" },
+  not_delivered: { label: "لم يتم التسليم", tone: "danger" },
   cancelled: { label: "ملغي", tone: "danger" },
 } as const;
 

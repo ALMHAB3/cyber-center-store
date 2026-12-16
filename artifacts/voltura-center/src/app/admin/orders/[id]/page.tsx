@@ -103,7 +103,7 @@ export default async function AdminOrderPage({ params }: PageProps<"/admin/order
           </Panel>
           <Panel title="تحديث الطلب">
             <div className="flex flex-col gap-5 p-4">
-              <OrderStatusForm id={order.id} status={order.status} tracking={order.vanex_tracking} />
+              <OrderStatusForm key={`${order.id}-${order.status}`} id={order.id} status={order.status} tracking={order.vanex_tracking} />
               <VanexButton id={order.id} configured={vanexConfigured()} status={order.status} />
             </div>
           </Panel>
