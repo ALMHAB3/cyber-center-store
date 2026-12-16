@@ -1,4 +1,4 @@
-import { deliveryNote, site, paymentMethods, type PaymentMethod } from "./site";
+import { deliveryNote, site, paymentMethods, type OrderStatus, type PaymentMethod } from "./site";
 import { formatPrice } from "./format";
 
 export function whatsappLink(text?: string) {
@@ -38,6 +38,29 @@ export function confirmedOrderStatusMessage(order: {
     ].join("\n"),
   };
   return `${approved}\n${paymentInstructions[order.payment_method]}`;
+}
+
+export function orderStatusMessage(order: {
+  order_number: string;
+  customer_name: string;
+  payment_method: PaymentMethod;
+  status: OrderStatus;
+  vanex_tracking: string | null;
+  rejection_reason?: string | null;
+}) {
+  const messages: Record<OrderStatus, string> = {
+    pending: `تم استلام طلبك ${order.order_number} وهو بانتظار المراجعة.`,
+    confirmed: confirmedOrderStatusMessage(order),
+    rejected: `نعتذر، ${order.rejection_reason || "المنتج المطلوب في طلبك غير متوفر حالياً"}. هل ترغب باستبداله بمنتج آخر؟ أرسل لنا اسم المنتج البديل لنساعدك في تحديث طلبك.`,
+    processing: `تم تجهيز طلبك ${order.order_number}، وسيبدأ إرساله للتوصيل.`,
+    shipped: order.vanex_tracking
+      ? `طلبك ${order.order_number} جاري التوصيل الآن. رقم التتبع: ${order.vanex_tracking}.`
+      : `طلبك ${order.order_number} جاري التوصيل الآن.`,
+    delivered: `تم تسليم طلبك ${order.order_number}. شكراً لثقتك بفولتورا سنتر.`,
+    not_delivered: `لم يتم تسليم طلبك ${order.order_number}. يرجى التواصل معنا لترتيب الخطوة التالية.`,
+    cancelled: `تم تأكيد إلغاء طلبك ${order.order_number}.`,
+  };
+  return `مرحباً ${order.customer_name}، ${messages[order.status]}`;
 }
 
 type OrderForMessage = {

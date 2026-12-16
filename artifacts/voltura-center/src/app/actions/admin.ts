@@ -35,7 +35,7 @@ import {
 import { createVanexShipment, vanexConfigured } from "@/lib/vanex";
 import { hijriYearAnniversary } from "@/lib/hijri-calendar";
 import { formatDate } from "@/lib/format";
-import { confirmedOrderStatusMessage, customerWhatsAppLink } from "@/lib/whatsapp";
+import { customerWhatsAppLink, orderStatusMessage } from "@/lib/whatsapp";
 
 export type ActionResult = { ok: boolean; message: string; id?: number; whatsappUrl?: string; updatedStatus?: string };
 
@@ -1121,22 +1121,14 @@ export async function updateOrder(_: ActionResult | null, fd: FormData): Promise
 
   let whatsappUrl: string | undefined;
   if (status !== order.status) {
-    const statusMessages: Record<OrderStatus, string> = {
-      pending: `تم استلام طلبك ${order.order_number} وهو بانتظار المراجعة.`,
-      confirmed: confirmedOrderStatusMessage(order),
-      rejected: `نعتذر، المنتج المطلوب في طلبك ${order.order_number} غير متوفر حالياً. هل ترغب باستبداله بمنتج آخر؟ أرسل لنا اسم المنتج البديل لنساعدك في تحديث طلبك.`,
-      processing: `تم تجهيز طلبك ${order.order_number}، وسيبدأ إرساله للتوصيل.`,
-      shipped: tracking
-        ? `طلبك ${order.order_number} جاري التوصيل الآن. رقم التتبع: ${tracking}.`
-        : `طلبك ${order.order_number} جاري التوصيل الآن.`,
-      delivered: `تم تسليم طلبك ${order.order_number}. شكراً لثقتك بفولتورا سنتر.`,
-      not_delivered: `تعذّر تسليم طلبك ${order.order_number}. يرجى التواصل معنا لترتيب الخطوة التالية.`,
-      cancelled: `تم تأكيد إلغاء طلبك ${order.order_number}.`,
-    };
-    whatsappUrl = customerWhatsAppLink(
-      order.phone,
-      `مرحباً ${order.customer_name}، ${statusMessages[status]}`,
-    );
+    whatsappUrl = customerWhatsAppLink(order.phone, orderStatusMessage({
+      order_number: order.order_number,
+      customer_name: order.customer_name,
+      payment_method: order.payment_method,
+      status,
+      vanex_tracking: tracking,
+      rejection_reason: rejectionReason,
+    }));
   }
   return {
     ok: true,
@@ -1168,9 +1160,12 @@ export async function sendToVanex(orderId: string): Promise<ActionResult> {
     ok: true,
     message: `تم إنشاء الشحنة: ${result.tracking}. افتح رابط واتساب لإرسال التحديث للعميل.`,
     updatedStatus: "shipped",
-    whatsappUrl: customerWhatsAppLink(
-      order.phone,
-      `مرحباً ${order.customer_name}، خرج طلبك ${order.order_number} للتوصيل. رقم التتبع: ${result.tracking}.`,
-    ),
+    whatsappUrl: customerWhatsAppLink(order.phone, orderStatusMessage({
+      order_number: order.order_number,
+      customer_name: order.customer_name,
+      payment_method: order.payment_method,
+      status: "shipped",
+      vanex_tracking: result.tracking,
+    })),
   };
 }

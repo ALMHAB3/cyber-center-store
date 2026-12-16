@@ -4,7 +4,7 @@ import { ChevronRight } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { deliveryNote, paymentMethods } from "@/lib/site";
 import { formatDateTime, formatPrice } from "@/lib/format";
-import { whatsappLink } from "@/lib/whatsapp";
+import { customerWhatsAppLink, orderStatusMessage } from "@/lib/whatsapp";
 import { vanexConfigured } from "@/lib/vanex";
 import { AdminPageHeader, Panel, Table } from "@/components/admin/ui";
 import { StatusBadge } from "@/components/cart/order-details";
@@ -23,7 +23,6 @@ export default async function AdminOrderPage({ params }: PageProps<"/admin/order
   ]);
   if (!order) notFound();
   const costTotal = orderCost?.cost_total ?? 0;
-  const customerPhone = order.phone.replace(/^0/, "218");
   const profit = order.subtotal - order.product_discount - order.coupon_discount - costTotal;
 
   return (
@@ -92,12 +91,19 @@ export default async function AdminOrderPage({ params }: PageProps<"/admin/order
             </dl>
             <div className="border-t border-border p-4">
               <a
-                href={whatsappLink(`مرحباً ${order.customer_name}، بخصوص طلبك ${order.order_number} من فولتورا سنتر`).replace(/wa\.me\/\d+/, `wa.me/${customerPhone}`)}
+                href={customerWhatsAppLink(order.phone, orderStatusMessage({
+                  order_number: order.order_number,
+                  customer_name: order.customer_name,
+                  payment_method: order.payment_method,
+                  status: order.status,
+                  vanex_tracking: order.vanex_tracking,
+                  rejection_reason: order.rejection_reason,
+                }))}
                 target="_blank"
                 rel="noopener noreferrer"
                 className={buttonClass("whatsapp", "md", "w-full")}
               >
-                <WhatsAppIcon size={18} /> مراسلة العميل على واتساب
+                <WhatsAppIcon size={18} /> رسالة واتساب حسب حالة الطلب
               </a>
             </div>
           </Panel>
