@@ -13,6 +13,7 @@ import {
   accountingOpeningBalancesSchema,
   accountingSupplierSchema,
   expensePaymentSchema,
+  inventoryReceiptEditSchema,
   inventoryReceiptSchema,
   recurringMonthSchema,
   salaryExpenseSchema,
@@ -434,6 +435,104 @@ export async function receiveInventoryShipment(_: ActionResult | null, fd: FormD
         ? "تم تسجيل الشحنة وربط ملفات فاتورة المورد الأصلية"
         : "تم تسجيل الشحنة بالقطع وتوزيع الشحن والجمارك على تكلفة القطعة وتحديث المخزون",
   };
+}
+
+export async function editInventoryReceipt(_: ActionResult | null, fd: FormData): Promise<ActionResult> {
+  const current = await requireAdmin();
+  if (!current.isOwner) return { ok: false, message: "تعديل فواتير الشحن متاح للمالك فقط" };
+
+  let items: unknown;
+  let invoiceAttachments: unknown;
+  try {
+    items = JSON.parse(String(fd.get("itemsJson") ?? ""));
+  } catch {
+    return { ok: false, message: "تحقق من أصناف الفاتورة" };
+  }
+  try {
+    invoiceAttachments = JSON.parse(String(fd.get("invoiceAttachmentsJson") ?? "[]"));
+  } catch {
+    return { ok: false, message: "تحقق من ملفات فاتورة المورد المرفقة" };
+  }
+
+  const parsed = inventoryReceiptEditSchema.safeParse({
+    receiptId: str(fd, "receiptId"),
+    supplierId: fd.get("supplierId"),
+    invoiceRef: str(fd, "invoiceRef"),
+    invoiceAttachments,
+    receivedOn: str(fd, "receivedOn"),
+    shippingCostUsd: fd.get("shippingCostUsd"),
+    customsCostUsd: fd.get("customsCostUsd"),
+    notes: str(fd, "notes"),
+    items,
+  });
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
+
+  const d = parsed.data;
+  const supabase = await createClient();
+  if (d.invoiceAttachments.length) {
+    const folder = `receipts/edit-${d.receiptId}`;
+    const validPath = new RegExp(`^${folder}/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.(pdf|jpg|png|webp)$`, "i");
+    const paths = new Set(d.invoiceAttachments.map((attachment) => attachment.path));
+    if (paths.size !== d.invoiceAttachments.length || d.invoiceAttachments.some((attachment) => !validPath.test(attachment.path))) {
+      return { ok: false, message: "مسار أحد مرفقات الفاتورة غير صحيح؛ أعد رفع الملف" };
+    }
+    const [
+      { data: uploadedFiles, error: uploadedFilesError },
+      { count: existingAttachmentCount, error: existingAttachmentsError },
+    ] = await Promise.all([
+      supabase.storage.from("supplier-invoices").list(folder, { limit: 20 }),
+      supabase.from("inventory_receipt_attachments").select("id", { count: "exact", head: true }).eq("receipt_id", d.receiptId),
+    ]);
+    if (uploadedFilesError || existingAttachmentsError) {
+      return { ok: false, message: "تعذر التحقق من ملفات الفاتورة الحالية" };
+    }
+    const availablePaths = new Set((uploadedFiles ?? []).map((file) => `${folder}/${file.name}`));
+    if (d.invoiceAttachments.some((attachment) => !availablePaths.has(attachment.path))) {
+      return { ok: false, message: "لم نعثر على أحد ملفات الفاتورة المرفوعة؛ أعد رفعه" };
+    }
+    if ((existingAttachmentCount ?? 0) + d.invoiceAttachments.length > 10) {
+      return { ok: false, message: "الحد الأقصى 10 ملفات للفاتورة" };
+    }
+  }
+  const { error } = await supabase.rpc("edit_inventory_receipt", {
+    p_receipt_id: d.receiptId,
+    p_supplier_id: d.supplierId,
+    p_invoice_ref: d.invoiceRef || "",
+    p_received_on: d.receivedOn,
+    p_shipping_cost_usd: d.shippingCostUsd,
+    p_customs_cost_usd: d.customsCostUsd,
+    p_notes: d.notes || "",
+    p_items: d.items.map((item) => ({
+      product_id: item.productId,
+      variant_id: item.variantId,
+      quantity: item.quantity,
+      unit_cost_usd: item.unitCostUsd,
+    })),
+  });
+  if (error) return dbError(error);
+  if (d.invoiceAttachments.length) {
+    const { error: attachmentsError } = await supabase.from("inventory_receipt_attachments").upsert(
+      d.invoiceAttachments.map((attachment) => ({
+        receipt_id: d.receiptId,
+        object_path: attachment.path,
+        file_name: attachment.fileName,
+        content_type: attachment.contentType,
+        file_size: attachment.fileSize,
+      })),
+      { onConflict: "object_path", ignoreDuplicates: true },
+    );
+    if (attachmentsError) return { ok: false, message: "تم تعديل الفاتورة لكن تعذر ربط الملفات الجديدة" };
+  }
+
+  revalidatePath("/admin/accounting/purchases");
+  revalidatePath(`/admin/accounting/purchases/${d.receiptId}/edit`);
+  revalidatePath("/admin/accounting");
+  revalidatePath("/admin/treasury");
+  revalidatePath("/admin/zakat");
+  revalidatePath("/admin/products");
+  revalidatePath("/admin/reports");
+  refreshStore();
+  return { ok: true, message: "تم تعديل فاتورة الشحن وتحديث المخزون مع الحفاظ على الدفعات" };
 }
 
 export async function getShipmentProductVariants(productId: number): Promise<{

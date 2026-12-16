@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useTransition, type FormEvent } from "react";
 import Image from "next/image";
 import { FileText, Loader2, X } from "lucide-react";
 import { getShipmentProductVariants, receiveInventoryShipment } from "@/app/actions/admin";
@@ -15,8 +15,9 @@ import { formatUsd } from "@/lib/currency";
 import { imageUrl } from "@/lib/images";
 import { Button } from "@/components/ui/button";
 import { Field, FormMessage, Input, Select } from "@/components/ui/form";
+import { SearchableSelect, type SearchableOption } from "@/components/admin/accounting/searchable-select";
 
-type SupplierOption = { id: number; name: string };
+type SupplierOption = { id: number; name: string; phone?: string | null };
 type ProductOption = { id: number; name: string; sku: string | null; stock: number };
 type VariantOption = { id: number; colorName: string; colorHex: string; imagePath: string; stock: number; sku: string | null };
 type ReceiptLine = {
@@ -69,7 +70,9 @@ export function PurchaseReceiptForm({
   rate: number;
   initialIdempotencyKey: string;
 }) {
-  const [state, formAction, pending] = useActionState(receiveInventoryShipment, null);
+  const [state, setState] = useState<{ ok: boolean; message: string; id?: number } | null>(null);
+  const [pending, startTransition] = useTransition();
+  const [supplierId, setSupplierId] = useState(String(suppliers[0]?.id ?? ""));
   const formRef = useRef<HTMLFormElement>(null);
   const initialMode = products.length ? "existing" : "new";
   const [lines, setLines] = useState<ReceiptLine[]>([
@@ -84,6 +87,15 @@ export function PurchaseReceiptForm({
   const [uploadingInvoices, setUploadingInvoices] = useState(false);
   const [invoiceUploadError, setInvoiceUploadError] = useState<string | null>(null);
   const invoiceInputRef = useRef<HTMLInputElement>(null);
+  const supplierOptions: SearchableOption[] = suppliers.map(({ id, name, phone }) => ({
+    id,
+    label: `${name} · ${phone || `#${id}`}`,
+  }));
+  const productOptions: SearchableOption[] = products.map((product) => ({
+    id: product.id,
+    label: product.sku ? `${product.name} · ${product.sku}` : `${product.name} · #${product.id}`,
+    detail: `متاح ${product.stock} قطعة`,
+  }));
 
   async function loadVariants(productId: string) {
     if (!productId || variantsByProduct[productId] || loadingVariantProducts.includes(productId)) return;
@@ -173,16 +185,23 @@ export function PurchaseReceiptForm({
     }
   }, []);
 
-  useEffect(() => {
-    if (!state?.ok) return;
-    setInvoiceAttachments([]);
-    if (invoiceInputRef.current) invoiceInputRef.current.value = "";
-    const keyInput = formRef.current?.elements.namedItem("idempotencyKey");
-    if (!(keyInput instanceof HTMLInputElement)) return;
-    const nextKey = crypto.randomUUID();
-    keyInput.value = nextKey;
-    sessionStorage.setItem("voltura:shipment-idempotency-key", nextKey);
-  }, [state]);
+  function submitForm(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const formData = new FormData(event.currentTarget);
+    startTransition(async () => {
+      const result = await receiveInventoryShipment(state, formData);
+      setState(result);
+      if (!result.ok) return;
+      setInvoiceAttachments([]);
+      if (invoiceInputRef.current) invoiceInputRef.current.value = "";
+      const keyInput = formRef.current?.elements.namedItem("idempotencyKey");
+      if (keyInput instanceof HTMLInputElement) {
+        const nextKey = crypto.randomUUID();
+        keyInput.value = nextKey;
+        sessionStorage.setItem("voltura:shipment-idempotency-key", nextKey);
+      }
+    });
+  }
 
   async function uploadInvoiceFiles(files: FileList | null) {
     if (!files?.length) return;
@@ -245,14 +264,19 @@ export function PurchaseReceiptForm({
   }
 
   return (
-    <form ref={formRef} action={formAction} className="flex flex-col gap-4 p-4">
+    <form ref={formRef} onSubmit={submitForm} className="flex flex-col gap-4 p-4">
       <input type="hidden" name="idempotencyKey" defaultValue={initialIdempotencyKey} />
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="المورد" htmlFor="receipt-supplier">
-          <Select id="receipt-supplier" name="supplierId" required defaultValue={suppliers[0]?.id ?? ""}>
-            <option value="">اختر المورد</option>
-            {suppliers.map((supplier) => <option key={supplier.id} value={supplier.id}>{supplier.name}</option>)}
-          </Select>
+          <SearchableSelect
+            id="receipt-supplier"
+            name="supplierId"
+            value={supplierId}
+            options={supplierOptions}
+            onChange={setSupplierId}
+            placeholder="ابحث عن المورد"
+            required
+          />
         </Field>
         <Field label="تاريخ الاستلام" htmlFor="receipt-date">
           <Input id="receipt-date" name="receivedOn" type="date" required defaultValue={today} dir="ltr" />
@@ -365,19 +389,15 @@ export function PurchaseReceiptForm({
                 {line.mode === "existing" ? (
                   <>
                     <Field label="المنتج" htmlFor={`receipt-product-${index}`}>
-                      <Select
-                        id={`receipt-product-${index}`}
-                        value={line.productId}
-                        onChange={(event) => selectProduct(index, event.target.value)}
-                        required
-                      >
-                        <option value="">اختر المنتج</option>
-                        {products.map((product) => (
-                          <option key={product.id} value={product.id}>
-                            {product.name}{product.sku ? ` · ${product.sku}` : ""} · متاح ${product.stock} قطعة
-                          </option>
-                        ))}
-                      </Select>
+                        <SearchableSelect
+                          id={`receipt-product-${index}`}
+                          name={`product-${index}`}
+                          value={line.productId}
+                          options={productOptions}
+                          onChange={(value) => selectProduct(index, value)}
+                          placeholder="ابحث بالاسم أو SKU"
+                          required
+                        />
                     </Field>
                     {loadingVariantProducts.includes(line.productId) && (
                       <p className="text-xs text-muted sm:col-span-2">جارِ تحميل ألوان المنتج…</p>

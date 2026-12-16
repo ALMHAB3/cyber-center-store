@@ -90,7 +90,7 @@ export const accountingSupplierSchema = z.object({
   notes: z.string().trim().max(1000).optional().or(z.literal("")),
 });
 
-const supplierInvoiceAttachmentSchema = z.object({
+export const supplierInvoiceAttachmentSchema = z.object({
   path: z.string().trim().min(1).max(500),
   fileName: z.string().trim().min(1).max(240),
   contentType: z.enum(["application/pdf", "image/jpeg", "image/png", "image/webp"]),
@@ -132,6 +132,35 @@ export const inventoryReceiptSchema = z.object({
   return Number.isFinite(totalUsd) && totalUsd <= 1_000_000_000_000;
 }, {
   message: "إجمالي الشحنة أكبر من الحد المسموح",
+  path: ["items"],
+});
+
+export const inventoryReceiptEditSchema = z.object({
+  receiptId: z.string().uuid("رقم الفاتورة غير صحيح"),
+  supplierId: z.coerce.number().int().positive("اختر المورد"),
+  invoiceRef: z.string().trim().max(120).optional().or(z.literal("")),
+  invoiceAttachments: z.array(supplierInvoiceAttachmentSchema).max(10, "الحد الأقصى 10 ملفات للفاتورة"),
+  receivedOn: accountingDate,
+  shippingCostUsd: z.coerce.number().min(0).max(1_000_000_000_000)
+    .refine((v) => Math.round(v * 100) === v * 100, "سنتان كحد أقصى بعد الفاصلة"),
+  customsCostUsd: z.coerce.number().min(0).max(1_000_000_000_000)
+    .refine((v) => Math.round(v * 100) === v * 100, "سنتان كحد أقصى بعد الفاصلة"),
+  notes: z.string().trim().max(1000).optional().or(z.literal("")),
+  items: z.array(z.object({
+    productId: z.coerce.number().int().positive(),
+    variantId: z.preprocess(
+      (value) => value === "" || value === undefined || value === null ? null : Number(value),
+      z.number().int().positive().nullable(),
+    ),
+    quantity: z.coerce.number().int().positive().max(1_000_000),
+    unitCostUsd: z.coerce.number().min(0).max(1_000_000)
+      .refine((v) => Math.round(v * 100) === v * 100, "سنتان كحد أقصى بعد الفاصلة"),
+  })).min(1, "أضف صنفاً واحداً على الأقل").max(100),
+}).refine((value) => {
+  const keys = value.items.map((item) => `${item.productId}:${item.variantId ?? "unassigned"}`);
+  return new Set(keys).size === keys.length;
+}, {
+  message: "لا تكرر المنتج أو اللون نفسه في الفاتورة",
   path: ["items"],
 });
 

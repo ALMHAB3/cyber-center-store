@@ -740,6 +740,9 @@ isOneToOne: false
             "product_manager_daily_sales":
 { Args: { "p_day": string }; Returns: { "items_sold": number,"net_sales": number,"orders_count": number }[]
                            },
+"edit_inventory_receipt":
+{ Args: { "p_customs_cost_usd": number,"p_invoice_ref": string,"p_items": Json,"p_notes": string,"p_received_on": string,"p_receipt_id": string,"p_shipping_cost_usd": number,"p_supplier_id": number }; Returns: undefined
+                            },
 "receive_inventory_shipment":
 { Args: { "p_customs_cost_lyd": number,"p_invoice_ref": string,"p_items": Json,"p_notes": string,"p_received_on": string,"p_shipping_cost_lyd": number,"p_supplier_id": number }; Returns: string
                            },

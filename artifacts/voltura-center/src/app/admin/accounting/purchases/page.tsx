@@ -9,13 +9,21 @@ import { Field, Input } from "@/components/ui/form";
 import { getUsdRate } from "@/lib/currency-server";
 import { formatUsd } from "@/lib/currency";
 import { createClient } from "@/lib/supabase/server";
-import { formatDate, formatNumber, formatPrice } from "@/lib/format";
+import { formatDate, formatNumber, formatPrice, normalizeSearch } from "@/lib/format";
+import { Pagination } from "@/components/listing/pagination";
+import { requireAdmin } from "@/lib/auth";
 
 export const metadata = { title: "الشحنات" };
 
 const todayInTripoli = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Tripoli" }).format(new Date());
+const RECEIPTS_PAGE_SIZE = 30;
 
-export default async function PurchasesPage() {
+export default async function PurchasesPage({ searchParams }: PageProps<"/admin/accounting/purchases">) {
+  const current = await requireAdmin();
+  const params = await searchParams;
+  const rawQuery = typeof params.q === "string" ? params.q : "";
+  const query = normalizeSearch(rawQuery).replace(/[^\p{L}\p{N}\s-]/gu, " ").trim().slice(0, 80);
+  const page = Math.max(1, Number(params.page) || 1);
   const supabase = await createClient();
   const today = todayInTripoli();
   const exportFrom = `${today.slice(0, 7)}-01`;
@@ -24,16 +32,26 @@ export default async function PurchasesPage() {
     { data: products, error: productError },
     { data: categories, error: categoryError },
     { data: brands, error: brandError },
-    { data: receipts, error: receiptError },
     rate,
   ] = await Promise.all([
     supabase.from("accounting_suppliers").select("id,name,phone,email,is_active").order("name"),
     supabase.from("products").select("id,name,sku,stock").eq("is_active", true).order("name").limit(2000),
     supabase.from("categories").select("id,name,parent_id").eq("is_active", true).order("sort_order").order("name"),
     supabase.from("brands").select("id,name").eq("is_active", true).order("sort_order").order("name"),
-    supabase.from("inventory_receipts").select("*").order("received_on", { ascending: false }).limit(30),
     getUsdRate(),
   ]);
+  let receiptQuery = supabase.from("inventory_receipts").select("*", { count: "exact" })
+    .order("received_on", { ascending: false }).order("created_at", { ascending: false });
+  if (query) {
+    const supplierIds = (suppliers ?? [])
+      .filter((supplier) => normalizeSearch(supplier.name).includes(query.toLocaleLowerCase()))
+      .map((supplier) => supplier.id);
+    const filters = [`invoice_ref.ilike.%${query}%`];
+    if (supplierIds.length) filters.push(`supplier_id.in.(${supplierIds.join(",")})`);
+    receiptQuery = receiptQuery.or(filters.join(","));
+  }
+  const { data: receipts, count: receiptCount, error: receiptError } = await receiptQuery
+    .range((page - 1) * RECEIPTS_PAGE_SIZE, page * RECEIPTS_PAGE_SIZE - 1);
   const receiptIds = (receipts ?? []).map((receipt) => receipt.id);
   const [itemsResponse, paymentsResponse, attachmentsResponse] = receiptIds.length
     ? await Promise.all([
@@ -107,7 +125,7 @@ export default async function PurchasesPage() {
 
       <div className="grid gap-3 sm:grid-cols-3">
         <StatCard label="الموردون" value={suppliers?.length ?? 0} />
-        <StatCard label="الشحنات المسجلة" value={receipts?.length ?? 0} />
+        <StatCard label={query ? "نتائج البحث" : "الشحنات المعروضة"} value={query ? receiptCount ?? 0 : receipts?.length ?? 0} />
         <StatCard
           label="المتبقي للموردين"
           value={formatPrice(totalDue)}
@@ -119,7 +137,7 @@ export default async function PurchasesPage() {
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1.4fr)_minmax(280px,0.8fr)]">
         <Panel title="تسجيل شحنة / فاتورة شراء">
           <PurchaseReceiptForm
-            suppliers={(suppliers ?? []).filter((supplier) => supplier.is_active).map(({ id, name }) => ({ id, name }))}
+            suppliers={(suppliers ?? []).filter((supplier) => supplier.is_active).map(({ id, name, phone }) => ({ id, name, phone }))}
             products={(products ?? []).map(({ id, name, sku, stock }) => ({ id, name, sku, stock }))}
             categories={(categories ?? []).map(({ id, name, parent_id }) => ({ id, name, parentId: parent_id }))}
             brands={(brands ?? []).map(({ id, name }) => ({ id, name }))}
@@ -169,6 +187,23 @@ export default async function PurchasesPage() {
         </form>
       </Panel>
 
+      <Panel title="البحث عن فاتورة شحن">
+        <form action="/admin/accounting/purchases" method="get" className="flex flex-wrap items-end gap-3 p-4">
+          <Field label="رقم الفاتورة أو اسم المورد" htmlFor="shipment-search">
+            <Input
+              id="shipment-search"
+              name="q"
+              type="search"
+              defaultValue={rawQuery}
+              maxLength={80}
+              placeholder="اكتب رقم الفاتورة أو اسم المورد"
+            />
+          </Field>
+          <Button type="submit" variant="outline">بحث</Button>
+          {rawQuery && <LinkButton href="/admin/accounting/purchases" variant="ghost">مسح البحث</LinkButton>}
+        </form>
+      </Panel>
+
       <Panel title="آخر الشحنات وأرصدة الموردين">
         {(receipts ?? []).length ? (
           <Table>
@@ -180,6 +215,7 @@ export default async function PurchasesPage() {
                 <th>الإجمالي بالدولار والدينار</th>
                 <th>المدفوع بالدولار والدينار</th>
                 <th>المتبقي / تسجيل دفعة</th>
+                <th>إجراء</th>
               </tr>
             </thead>
             <tbody>
@@ -298,14 +334,29 @@ export default async function PurchasesPage() {
                         </div>
                       ) : <span className="text-xs text-success">مسددة بالكامل</span>}
                     </td>
+                    <td>
+                      {current.isOwner && (
+                        <LinkButton href={`/admin/accounting/purchases/${receipt.id}/edit`} variant="outline" size="sm">
+                          تعديل الفاتورة
+                        </LinkButton>
+                      )}
+                    </td>
                   </tr>
                 );
               })}
             </tbody>
           </Table>
         ) : (
-          <p className="p-4 text-sm text-muted">لا توجد شحنات مسجلة. سجّل أول فاتورة لبدء تتبع المخزون والتكلفة.</p>
+          <p className="p-4 text-sm text-muted">
+            {query ? "لم نعثر على فاتورة تطابق البحث." : "لا توجد شحنات مسجلة. سجّل أول فاتورة لبدء تتبع المخزون والتكلفة."}
+          </p>
         )}
+        <Pagination
+          page={page}
+          pages={Math.max(1, Math.ceil((receiptCount ?? 0) / RECEIPTS_PAGE_SIZE))}
+          basePath="/admin/accounting/purchases"
+          searchParams={params}
+        />
       </Panel>
     </div>
   );
