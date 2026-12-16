@@ -170,7 +170,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/admin/re
       </div>
 
       <Panel title="تنزيل التقرير بصيغة CSV" className="mb-6">
-        <form action="/api/admin/reports/export" method="get" className="flex flex-wrap items-end gap-3 p-4">
+        <form action="/admin/reports/export" method="get" className="flex flex-wrap items-end gap-3 p-4">
           <Field label="من تاريخ" htmlFor="report-export-from">
             <Input id="report-export-from" name="from" type="date" defaultValue={from} required dir="ltr" />
           </Field>

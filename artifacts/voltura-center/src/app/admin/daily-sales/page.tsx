@@ -35,7 +35,7 @@ export default async function DailySalesPage({ searchParams }: PageProps<"/admin
           <button type="submit" className="h-11 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground">
             عرض
           </button>
-          <LinkButton href={`/api/admin/daily-sales/export?day=${day}`} variant="outline">
+          <LinkButton href={`/admin/daily-sales/export?day=${day}`} variant="outline">
             تنزيل CSV
           </LinkButton>
         </form>

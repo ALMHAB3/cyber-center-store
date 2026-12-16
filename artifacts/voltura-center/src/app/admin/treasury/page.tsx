@@ -602,7 +602,7 @@ export default async function TreasuryPage() {
       </div>
 
       <Panel title="تصدير كشف الخزينة">
-        <form action="/api/admin/treasury/export" method="get" className="flex flex-wrap items-end gap-3 p-4">
+        <form action="/admin/treasury/export" method="get" className="flex flex-wrap items-end gap-3 p-4">
           <Field label="من تاريخ" htmlFor="treasury-export-from">
             <Input id="treasury-export-from" name="from" type="date" defaultValue={`${today.slice(0, 7)}-01`} required dir="ltr" />
           </Field>

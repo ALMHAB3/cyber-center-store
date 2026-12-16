@@ -155,7 +155,7 @@ export default async function PurchasesPage() {
       </div>
 
       <Panel title="تصدير سجل الشحنات">
-        <form action="/api/admin/accounting/purchases/export" method="get" className="flex flex-wrap items-end gap-3 p-4">
+        <form action="/admin/accounting/purchases/export" method="get" className="flex flex-wrap items-end gap-3 p-4">
           <Field label="من تاريخ" htmlFor="shipment-export-from">
             <Input id="shipment-export-from" name="from" type="date" defaultValue={exportFrom} required dir="ltr" />
           </Field>

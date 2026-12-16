@@ -40,7 +40,7 @@ export default async function AdminOrdersPage({ searchParams }: PageProps<"/admi
     <div>
       <AdminPageHeader title="الطلبات" description={`${count ?? 0} طلب`} />
       <Panel title="تصدير سجل المبيعات والطلبات">
-        <form action="/api/admin/orders/export" method="get" className="flex flex-wrap items-end gap-3 p-4">
+        <form action="/admin/orders/export" method="get" className="flex flex-wrap items-end gap-3 p-4">
           <Field label="من تاريخ" htmlFor="orders-export-from">
             <Input id="orders-export-from" name="from" type="date" defaultValue={from} required dir="ltr" />
           </Field>
