@@ -262,7 +262,8 @@ export default async function PurchasesPage({ searchParams }: PageProps<"/admin/
                     <td className="min-w-48">
                       {receiptItems.map((item) => (
                         <p key={item.id} className="text-xs leading-5">
-                          {item.product_name} × {formatNumber(item.quantity)} قطعة
+                          <span>{item.product_name}</span>
+                          {" × "}<bdi dir="ltr" className="num">{formatNumber(item.quantity)}</bdi>{" قطعة"}
                           <span className="text-muted">
                             {item.variant_id && currentVariantById.get(item.variant_id)
                               ? ` · ${currentVariantById.get(item.variant_id)?.color_name}`
@@ -277,7 +278,7 @@ export default async function PurchasesPage({ searchParams }: PageProps<"/admin/
                           </span>
                           <span className="block text-muted">
                             تكلفة القطعة بعد التوزيع: {item.landed_cost_usd !== null
-                              ? formatUsdCost(Number(item.landed_cost_usd) / item.quantity)
+                              ? <bdi dir="ltr">{formatUsdCost(Number(item.landed_cost_usd) / item.quantity)}</bdi>
                               : "—"} · {formatPrice(Number(item.landed_cost_lyd) / item.quantity)}
                           </span>
                         </p>

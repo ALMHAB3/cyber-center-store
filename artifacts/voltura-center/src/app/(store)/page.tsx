@@ -96,7 +96,7 @@ export default async function HomePage() {
 
       {brands.length > 0 && (
         <section>
-          <SectionHeader eyebrow="علامات تجارية" title="الماركات لدينا" />
+          <SectionHeader eyebrow="علامات تجارية" title="الماركات" />
           <BrandStrip brands={brands} />
         </section>
       )}
