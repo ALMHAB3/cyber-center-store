@@ -470,7 +470,7 @@ export function EditPurchaseReceiptForm({
       <div className="rounded-xl bg-surface-2 p-4 text-sm">
         <p className="font-semibold">الإجمالي المحسوب: <span className="num">{formatUsd(totalUsd)}</span></p>
         <p className="mt-1 text-xs text-muted">
-          ≈ {formatPrice(estimatedTotalLyd)} بسعر الصرف المحفوظ. المدفوع للمورد: {formatPrice(paidTotalLyd)}.
+          تكلفة الدولار تحفظ كما أدخلتها دون تقريب؛ ≈ {formatPrice(estimatedTotalLyd)} هو تحويل تقريبي للدينار بسعر الصرف المحفوظ. المدفوع للمورد: {formatPrice(paidTotalLyd)}.
         </p>
         {belowPaidTotal && <p className="mt-2 text-sm font-semibold text-danger">الإجمالي أقل من المدفوع؛ زد التكلفة قبل الحفظ.</p>}
       </div>

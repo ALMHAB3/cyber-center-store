@@ -516,7 +516,7 @@ export function PurchaseReceiptForm({
       <div className="rounded-xl bg-surface-2 p-4 text-sm">
         <p className="font-semibold">إجمالي الشحنة: <span className="num">{formatUsd(totalUsd)}</span></p>
         <p className="mt-1 text-xs text-muted">
-          يعادل تقريباً {(totalUsd * rate).toLocaleString("ar-LY")} د.ل بسعر الصرف الحالي (1$ = {rate} د.ل). يحفظ النظام سعر الصرف عند الاستلام.
+          تكلفة الفاتورة بالدولار تحفظ كما أدخلتها دون تقريب. التحويل إلى الدينار هنا تقديري فقط: {(totalUsd * rate).toLocaleString("ar-LY")} د.ل بسعر الصرف الحالي (1$ = {rate} د.ل).
         </p>
       </div>
 

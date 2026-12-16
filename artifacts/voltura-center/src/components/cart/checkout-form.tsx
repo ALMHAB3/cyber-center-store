@@ -8,6 +8,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Banknote, Loader2, Smartphone, Ticket, Wallet } from "lucide-react";
 import { checkoutSchema, type CheckoutInput } from "@/lib/validation";
 import { deliveryNote, deliveryRegions, paymentMethods, type DeliveryRegion } from "@/lib/site";
+import { PaymentInstructions } from "@/components/cart/payment-instructions";
 import { formatPrice } from "@/lib/format";
 import { imageUrl } from "@/lib/images";
 import { formatLibyanNationalDigits, libyanNationalDigits } from "@/lib/phone";
@@ -203,7 +204,7 @@ export function CheckoutForm({
               );
             })}
           </div>
-          <p className="mt-3 rounded-xl bg-surface-2 px-3.5 py-2.5 text-sm leading-6 text-muted">{paymentMethods[payment]?.instructions}</p>
+          <PaymentInstructions method={payment} />
         </section>
       </div>
 

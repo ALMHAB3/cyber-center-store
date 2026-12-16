@@ -6,6 +6,7 @@ import type { OrderSummary } from "@/lib/orders";
 import { paymentMethods } from "@/lib/site";
 import { orderConfirmationMessage, whatsappLink } from "@/lib/whatsapp";
 import { OrderDetails, StatusSteps } from "@/components/cart/order-details";
+import { PaymentInstructions } from "@/components/cart/payment-instructions";
 import { WhatsAppRedirect } from "@/components/cart/whatsapp-redirect";
 import { LinkButton } from "@/components/ui/button";
 
@@ -47,9 +48,9 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/or
       </div>
 
       {order.payment_method !== "cash" && (
-        <div className="mt-6 rounded-2xl border border-warning/30 bg-warning/10 p-4 text-sm leading-6">
-          <strong>{paymentMethods[order.payment_method].label}: </strong>
-          {paymentMethods[order.payment_method].instructions}
+        <div className="mt-6 rounded-2xl border border-warning/30 bg-warning/10 p-4">
+          <strong>{paymentMethods[order.payment_method].label}</strong>
+          <PaymentInstructions method={order.payment_method} />
         </div>
       )}
 

@@ -7,7 +7,7 @@ import { EntityForm } from "@/components/admin/entity-form";
 import { TextField } from "@/components/admin/fields";
 import { Field, Input } from "@/components/ui/form";
 import { getUsdRate } from "@/lib/currency-server";
-import { formatUsd } from "@/lib/currency";
+import { formatUsd, formatUsdCost } from "@/lib/currency";
 import { createClient } from "@/lib/supabase/server";
 import { formatDate, formatNumber, formatPrice, normalizeSearch } from "@/lib/format";
 import { Pagination } from "@/components/listing/pagination";
@@ -277,7 +277,7 @@ export default async function PurchasesPage({ searchParams }: PageProps<"/admin/
                           </span>
                           <span className="block text-muted">
                             تكلفة القطعة بعد التوزيع: {item.landed_cost_usd !== null
-                              ? formatUsd(Number(item.landed_cost_usd) / item.quantity)
+                              ? formatUsdCost(Number(item.landed_cost_usd) / item.quantity)
                               : "—"} · {formatPrice(Number(item.landed_cost_lyd) / item.quantity)}
                           </span>
                         </p>
@@ -287,6 +287,12 @@ export default async function PurchasesPage({ searchParams }: PageProps<"/admin/
                       {receipt.total_cost_usd !== null ? (
                         <>
                           <p>{formatUsd(Number(receipt.total_cost_usd))}</p>
+                          <p className="mt-1 text-xs font-normal text-muted">
+                            البضاعة {formatUsd(Number(receipt.goods_cost_usd ?? 0))} · الشحن {formatUsd(Number(receipt.shipping_cost_usd ?? 0))}
+                            {Number(receipt.customs_cost_usd ?? 0) > 0
+                              ? ` · الجمارك ${formatUsd(Number(receipt.customs_cost_usd))}`
+                              : ""}
+                          </p>
                           <p className="mt-1 text-xs font-normal text-muted">
                             {formatPrice(Number(receipt.total_cost_lyd))} · 1$ = {Number(receipt.exchange_rate ?? rate).toLocaleString("ar-LY")} د.ل
                           </p>

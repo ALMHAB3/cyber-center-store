@@ -8,11 +8,17 @@ export function isCurrency(value: unknown): value is Currency {
 
 const usdWhole = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
 const usdCents = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const usdCostPrecision = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: 8 });
 
 /** "$490" for whole dollars, "$431.20" when there are cents. */
 export function formatUsd(value: number | null | undefined): string {
   const v = Math.round((value ?? 0) * 100) / 100;
   return Number.isInteger(v) ? usdWhole.format(v) : usdCents.format(v);
+}
+
+/** Inventory unit costs may carry sub-cent precision after freight allocation. */
+export function formatUsdCost(value: number | null | undefined): string {
+  return usdCostPrecision.format(value ?? 0);
 }
 
 /** Dollar price after a percentage discount, to the cent (dinar prices round up to 5 instead). */

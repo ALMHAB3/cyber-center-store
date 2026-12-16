@@ -23,8 +23,6 @@ export const paymentMethods = {
     short: "كاش عند الاستلام",
     instructions: "ادفع للمندوب عند استلام طلبك.",
   },
-  // Account numbers are sent to the customer on WhatsApp when the order is confirmed.
-  // To show them on the confirmation page instead, write them into these instructions.
   bank_transfer: {
     label: "حوالة مصرفية",
     short: "حوالة مصرفية",
@@ -33,12 +31,24 @@ export const paymentMethods = {
   onepay: {
     label: "ون باي (OnePay)",
     short: "ون باي",
-    instructions: "سنرسل لك رقم ون باي الخاص بالمتجر على واتساب عند تأكيد الطلب. حوّل المبلغ ثم أرسل صورة العملية في نفس المحادثة.",
+    instructions: "حوّل المبلغ إلى حساب المتجر ثم أرسل صورة العملية على واتساب.",
+    account: {
+      label: "رقم حساب ون باي",
+      number: "009011729636013",
+      holder: "المعتصم مصطفى عبدالعالي هب الريح",
+      bank: "مصرف شمال أفريقيا",
+    },
   },
   lypay: {
     label: "LyPay",
     short: "LyPay",
-    instructions: "سنرسل لك حساب LyPay الخاص بالمتجر على واتساب عند تأكيد الطلب. حوّل المبلغ ثم أرسل صورة العملية في نفس المحادثة.",
+    instructions: "حوّل المبلغ إلى حساب المتجر ثم أرسل صورة العملية على واتساب.",
+    account: {
+      label: "رقم حساب LyPay (IBAN)",
+      number: "LY18007009009011729636013",
+      holder: "المعتصم مصطفى عبدالعالي هب الريح",
+      bank: "مصرف شمال أفريقيا",
+    },
   },
 } as const;
 
