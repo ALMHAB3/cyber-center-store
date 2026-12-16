@@ -4,3 +4,4 @@
 - [Preview hydration warnings](preview-hydration-warnings.md) — an injected `fdprocessedid` attribute can cause harmless hydration warnings on admin buttons.
 - [Order status workflow](order-status-workflow.md) — limit each order state to its next action; rejected or undelivered orders are final and return stock.
 - [Delivery pricing](delivery-pricing.md) — keep unquoted delivery fees out of order totals; show the stated office and home-delivery ranges.
+- [Supabase CLI workdir](supabase-cli-workdir.md) — use an absolute `--workdir` when invoking the CLI through a filtered pnpm package command.
