@@ -47,6 +47,7 @@ export type PaymentMethod = keyof typeof paymentMethods;
 export const orderStatuses = {
   pending: { label: "بانتظار التأكيد", tone: "warning" },
   confirmed: { label: "تم التأكيد", tone: "info" },
+  rejected: { label: "مرفوض لعدم توفر المنتج", tone: "danger" },
   processing: { label: "قيد التجهيز", tone: "info" },
   shipped: { label: "خرج للتوصيل", tone: "info" },
   delivered: { label: "تم التسليم", tone: "success" },

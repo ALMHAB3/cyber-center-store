@@ -26,7 +26,7 @@ export function StatusBadge({ status }: { status: OrderSummary["status"] }) {
 }
 
 export function StatusSteps({ status }: { status: OrderSummary["status"] }) {
-  if (status === "cancelled") return <StatusBadge status={status} />;
+  if (status === "cancelled" || status === "rejected") return <StatusBadge status={status} />;
   const current = statusFlow.indexOf(status);
   return (
     <ol className="grid grid-cols-5 gap-1 text-center text-[11px] sm:text-xs">
@@ -50,6 +50,11 @@ export function StatusSteps({ status }: { status: OrderSummary["status"] }) {
 export function OrderDetails({ order }: { order: OrderSummary }) {
   return (
     <div className="flex flex-col gap-5">
+      {order.status === "rejected" && order.rejection_reason && (
+        <div className="rounded-xl border border-danger/20 bg-danger/10 p-3 text-sm text-danger">
+          <strong>سبب رفض الطلب: </strong>{order.rejection_reason}
+        </div>
+      )}
       <ul className="flex flex-col divide-y divide-border">
         {order.items.map((item, i) => (
           <li key={i} className="flex items-center gap-3 py-3">

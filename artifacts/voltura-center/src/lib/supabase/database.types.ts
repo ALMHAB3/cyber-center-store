@@ -419,14 +419,14 @@ isOneToOne: false
                   ]
                 },"orders": {
                   Row: {
-                    "address": string,"city_id": number | null,"city_name": string,"coupon_code": string | null,"coupon_discount": number,"coupon_id": number | null,"created_at": string,"customer_name": string,"delivery_fee": number,"id": string,"notes": string | null,"order_number": string,"payment_method": Database["public"]['Enums']["payment_method"],"phone": string,"product_discount": number,"status": Database["public"]['Enums']["order_status"],"subtotal": number,"total": number,"updated_at": string,"user_id": string | null,"vanex_tracking": string | null
+                    "address": string,"city_id": number | null,"city_name": string,"coupon_code": string | null,"coupon_discount": number,"coupon_id": number | null,"created_at": string,"customer_name": string,"delivery_fee": number,"id": string,"notes": string | null,"order_number": string,"payment_method": Database["public"]['Enums']["payment_method"],"phone": string,"product_discount": number,"rejection_reason": string | null,"status": Database["public"]['Enums']["order_status"],"subtotal": number,"total": number,"updated_at": string,"user_id": string | null,"vanex_tracking": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "address": string,"city_id"?: number | null,"city_name": string,"coupon_code"?: string | null,"coupon_discount"?: number,"coupon_id"?: number | null,"created_at"?: string,"customer_name": string,"delivery_fee"?: number,"id"?: string,"notes"?: string | null,"order_number"?: string,"payment_method": Database["public"]['Enums']["payment_method"],"phone": string,"product_discount": number,"status"?: Database["public"]['Enums']["order_status"],"subtotal": number,"total": number,"updated_at"?: string,"user_id"?: string | null,"vanex_tracking"?: string | null
+                    "address": string,"city_id"?: number | null,"city_name": string,"coupon_code"?: string | null,"coupon_discount"?: number,"coupon_id"?: number | null,"created_at"?: string,"customer_name": string,"delivery_fee"?: number,"id"?: string,"notes"?: string | null,"order_number"?: string,"payment_method": Database["public"]['Enums']["payment_method"],"phone": string,"product_discount": number,"rejection_reason"?: string | null,"status"?: Database["public"]['Enums']["order_status"],"subtotal": number,"total": number,"updated_at"?: string,"user_id"?: string | null,"vanex_tracking"?: string | null
                   }
                   Update: {
-                    "address"?: string,"city_id"?: number | null,"city_name"?: string,"coupon_code"?: string | null,"coupon_discount"?: number,"coupon_id"?: number | null,"created_at"?: string,"customer_name"?: string,"delivery_fee"?: number,"id"?: string,"notes"?: string | null,"order_number"?: string,"payment_method"?: Database["public"]['Enums']["payment_method"],"phone"?: string,"product_discount"?: number,"status"?: Database["public"]['Enums']["order_status"],"subtotal"?: number,"total"?: number,"updated_at"?: string,"user_id"?: string | null,"vanex_tracking"?: string | null
+                    "address"?: string,"city_id"?: number | null,"city_name"?: string,"coupon_code"?: string | null,"coupon_discount"?: number,"coupon_id"?: number | null,"created_at"?: string,"customer_name"?: string,"delivery_fee"?: number,"id"?: string,"notes"?: string | null,"order_number"?: string,"payment_method"?: Database["public"]['Enums']["payment_method"],"phone"?: string,"product_discount"?: number,"rejection_reason"?: string | null,"status"?: Database["public"]['Enums']["order_status"],"subtotal"?: number,"total"?: number,"updated_at"?: string,"user_id"?: string | null,"vanex_tracking"?: string | null
                   }
                   Relationships: [
                     {
@@ -804,7 +804,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "accounting_expense_type": "operating"|"salary","coupon_type": "percent"|"fixed","order_status": "pending"|"confirmed"|"processing"|"shipped"|"delivered"|"cancelled","payment_method": "cash"|"bank_transfer"|"onepay"|"lypay","user_role": "customer"|"admin"
+            "accounting_expense_type": "operating"|"salary","coupon_type": "percent"|"fixed","order_status": "pending"|"confirmed"|"rejected"|"processing"|"shipped"|"delivered"|"cancelled","payment_method": "cash"|"bank_transfer"|"onepay"|"lypay","user_role": "customer"|"admin"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -924,7 +924,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            "coupon_type": ["percent", "fixed"],"order_status": ["pending", "confirmed", "processing", "shipped", "delivered", "cancelled"],"payment_method": ["cash", "bank_transfer", "onepay", "lypay"],"user_role": ["customer", "admin"]
+            "coupon_type": ["percent", "fixed"],"order_status": ["pending", "confirmed", "rejected", "processing", "shipped", "delivered", "cancelled"],"payment_method": ["cash", "bank_transfer", "onepay", "lypay"],"user_role": ["customer", "admin"]
           }
         }
 } as const

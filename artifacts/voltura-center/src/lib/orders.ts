@@ -3,6 +3,7 @@ import type { OrderStatus, PaymentMethod } from "./site";
 export type OrderSummary = {
   order_number: string;
   status: OrderStatus;
+  rejection_reason?: string | null;
   payment_method: PaymentMethod;
   customer_name: string;
   city_name: string;

@@ -6,6 +6,14 @@ export function whatsappLink(text?: string) {
   return text ? `${base}?text=${encodeURIComponent(text)}` : base;
 }
 
+export function customerWhatsAppLink(phone: string, text: string) {
+  let digits = phone.replace(/\D/g, "");
+  if (digits.startsWith("00")) digits = digits.slice(2);
+  else if (digits.startsWith("0")) digits = `218${digits.slice(1)}`;
+  else if (!digits.startsWith("218")) digits = `218${digits}`;
+  return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
+}
+
 type OrderForMessage = {
   order_number: string;
   customer_name: string;

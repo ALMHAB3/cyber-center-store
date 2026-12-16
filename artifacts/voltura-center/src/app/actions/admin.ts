@@ -35,8 +35,9 @@ import {
 import { createVanexShipment, vanexConfigured } from "@/lib/vanex";
 import { hijriYearAnniversary } from "@/lib/hijri-calendar";
 import { formatDate } from "@/lib/format";
+import { customerWhatsAppLink } from "@/lib/whatsapp";
 
-export type ActionResult = { ok: boolean; message: string; id?: number };
+export type ActionResult = { ok: boolean; message: string; id?: number; whatsappUrl?: string; updatedStatus?: string };
 
 const bool = (fd: FormData, key: string) => fd.get(key) === "on" || fd.get(key) === "true";
 const str = (fd: FormData, key: string) => (fd.get(key) as string | null) ?? undefined;
@@ -1078,19 +1079,63 @@ export async function deleteRow(table: (typeof deletable)[number], id: number): 
 }
 
 // ───────────── Orders ─────────────
-const statuses = ["pending", "confirmed", "processing", "shipped", "delivered", "cancelled"] as const;
+const statuses = ["pending", "confirmed", "rejected", "processing", "shipped", "delivered", "cancelled"] as const;
 
 export async function updateOrder(_: ActionResult | null, fd: FormData): Promise<ActionResult> {
   await requireAdmin();
   const id = String(fd.get("id") ?? "");
   const status = String(fd.get("status") ?? "") as (typeof statuses)[number];
-  if (!statuses.includes(status)) return { ok: false, message: "حالة غير صحيحة" };
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id) || !statuses.includes(status)) {
+    return { ok: false, message: "الطلب أو الحالة غير صحيحة" };
+  }
   const tracking = String(fd.get("vanexTracking") ?? "").trim() || null;
   const supabase = await createClient();
-  const { error } = await supabase.from("orders").update({ status, vanex_tracking: tracking }).eq("id", id);
+  const { data: order, error: orderError } = await supabase
+    .from("orders")
+    .select("id,order_number,customer_name,phone,status")
+    .eq("id", id)
+    .maybeSingle();
+  if (orderError) return dbError(orderError);
+  if (!order) return { ok: false, message: "الطلب غير موجود" };
+  if (["rejected", "cancelled", "delivered"].includes(order.status) && status !== order.status) {
+    return { ok: false, message: "هذه حالة نهائية ولا يمكن تغييرها" };
+  }
+  if (status === "rejected" && order.status !== "pending") {
+    return { ok: false, message: "يمكن رفض الطلب قبل تأكيده فقط" };
+  }
+  const rejectionReason = status === "rejected" ? "المنتج غير متوفر" : null;
+  const { error } = await supabase.from("orders")
+    .update({ status, vanex_tracking: tracking, rejection_reason: rejectionReason })
+    .eq("id", id);
   if (error) return dbError(error);
   revalidatePath("/admin", "layout");
-  return { ok: true, message: "تم تحديث الطلب" };
+  revalidatePath(`/admin/orders/${id}`);
+  revalidatePath("/admin/orders");
+
+  let whatsappUrl: string | undefined;
+  if (status !== order.status) {
+    const statusMessages: Record<(typeof statuses)[number], string> = {
+      pending: `تم استلام طلبك ${order.order_number} وهو بانتظار المراجعة.`,
+      confirmed: `تم قبول طلبك ${order.order_number}، وسنبدأ تجهيزه الآن.`,
+      rejected: `نعتذر، تم رفض طلبك ${order.order_number} بسبب عدم توفر المنتج.`,
+      processing: `بدأ تجهيز طلبك ${order.order_number}.`,
+      shipped: tracking
+        ? `خرج طلبك ${order.order_number} للتوصيل. رقم التتبع: ${tracking}.`
+        : `خرج طلبك ${order.order_number} للتوصيل.`,
+      delivered: `تم تسليم طلبك ${order.order_number}. شكراً لثقتك بفولتورا سنتر.`,
+      cancelled: `تم تأكيد إلغاء طلبك ${order.order_number}.`,
+    };
+    whatsappUrl = customerWhatsAppLink(
+      order.phone,
+      `مرحباً ${order.customer_name}، ${statusMessages[status]}`,
+    );
+  }
+  return {
+    ok: true,
+    message: status === order.status ? "تم حفظ بيانات الطلب." : "تم تحديث الحالة؛ افتح واتساب لإرسال الإشعار للعميل.",
+    whatsappUrl,
+    updatedStatus: status,
+  };
 }
 
 export async function sendToVanex(orderId: string): Promise<ActionResult> {
@@ -1099,9 +1144,25 @@ export async function sendToVanex(orderId: string): Promise<ActionResult> {
   const supabase = await createClient();
   const { data: order } = await supabase.from("orders").select("*, order_items(*), city:cities(vanex_city_id)").eq("id", orderId).single();
   if (!order) return { ok: false, message: "الطلب غير موجود" };
+  if (order.status !== "processing") return { ok: false, message: "أنشئ شحنة Vanex بعد بدء تجهيز الطلب فقط" };
   const result = await createVanexShipment(order);
   if (!result.ok) return { ok: false, message: result.message };
-  await supabase.from("orders").update({ vanex_tracking: result.tracking, status: "shipped" }).eq("id", orderId);
+  const { error } = await supabase.from("orders").update({
+    vanex_tracking: result.tracking,
+    status: "shipped",
+    rejection_reason: null,
+  }).eq("id", orderId);
+  if (error) return dbError(error);
   revalidatePath("/admin", "layout");
-  return { ok: true, message: `تم إنشاء الشحنة: ${result.tracking}` };
+  revalidatePath(`/admin/orders/${orderId}`);
+  revalidatePath("/admin/orders");
+  return {
+    ok: true,
+    message: `تم إنشاء الشحنة: ${result.tracking}. افتح رابط واتساب لإرسال التحديث للعميل.`,
+    updatedStatus: "shipped",
+    whatsappUrl: customerWhatsAppLink(
+      order.phone,
+      `مرحباً ${order.customer_name}، خرج طلبك ${order.order_number} للتوصيل. رقم التتبع: ${result.tracking}.`,
+    ),
+  };
 }

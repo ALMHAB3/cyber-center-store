@@ -82,6 +82,12 @@ export default async function AdminOrderPage({ params }: PageProps<"/admin/order
               <div><dt className="text-xs text-muted">العنوان</dt><dd className="font-semibold">{order.city_name}، {order.address}</dd></div>
               <div><dt className="text-xs text-muted">الدفع</dt><dd className="font-semibold">{paymentMethods[order.payment_method].label}</dd></div>
               {order.notes && <div><dt className="text-xs text-muted">ملاحظات</dt><dd>{order.notes}</dd></div>}
+              {order.status === "rejected" && order.rejection_reason && (
+                <div className="rounded-lg bg-danger/10 p-3 text-danger">
+                  <dt className="text-xs">سبب الرفض</dt>
+                  <dd className="font-semibold">{order.rejection_reason}</dd>
+                </div>
+              )}
               <div><dt className="text-xs text-muted">حساب العميل</dt><dd>{order.user_id ? "مسجّل" : "زائر"}</dd></div>
             </dl>
             <div className="border-t border-border p-4">
@@ -98,7 +104,7 @@ export default async function AdminOrderPage({ params }: PageProps<"/admin/order
           <Panel title="تحديث الطلب">
             <div className="flex flex-col gap-5 p-4">
               <OrderStatusForm id={order.id} status={order.status} tracking={order.vanex_tracking} />
-              <VanexButton id={order.id} configured={vanexConfigured()} />
+              <VanexButton id={order.id} configured={vanexConfigured()} status={order.status} />
             </div>
           </Panel>
         </div>
