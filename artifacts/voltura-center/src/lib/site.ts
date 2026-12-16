@@ -67,8 +67,9 @@ export const orderStatuses = {
 
 export type OrderStatus = keyof typeof orderStatuses;
 
-/** Delivery is not charged separately at checkout; shown wherever a delivery fee used to appear. */
-export const deliveryNote = "سيتم احتسابه مع السعر";
+/** Delivery prices are estimates and are confirmed with the customer before fulfillment. */
+export const deliveryNote =
+  "تبدأ رسوم استلام الطلب من المكتب في طرابلس أو بنغازي من 10 د.ل، وتبدأ رسوم التوصيل للمنزل من 20 إلى 45 د.ل حسب المدينة. تُؤكَّد الرسوم النهائية عند التواصل.";
 
 /** Delivery time by region. Each city's region is set in the admin cities page. */
 export const deliveryRegions = {

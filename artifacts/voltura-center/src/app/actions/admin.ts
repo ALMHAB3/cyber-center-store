@@ -1080,6 +1080,7 @@ export async function deleteRow(table: (typeof deletable)[number], id: number): 
 
 // ───────────── Orders ─────────────
 const statuses: OrderStatus[] = ["pending", "confirmed", "rejected", "processing", "shipped", "delivered", "not_delivered", "cancelled"];
+const terminalOrderStatuses: OrderStatus[] = ["rejected", "cancelled", "delivered", "not_delivered"];
 const allowedOrderTransitions: Record<OrderStatus, readonly OrderStatus[]> = {
   pending: ["confirmed", "rejected"],
   confirmed: ["processing"],
@@ -1120,7 +1121,7 @@ export async function updateOrder(_: ActionResult | null, fd: FormData): Promise
   revalidatePath("/admin/orders");
 
   let whatsappUrl: string | undefined;
-  if (status !== order.status) {
+  if (status !== order.status && !terminalOrderStatuses.includes(status)) {
     whatsappUrl = customerWhatsAppLink(order.phone, orderStatusMessage({
       order_number: order.order_number,
       payment_method: order.payment_method,
@@ -1131,7 +1132,11 @@ export async function updateOrder(_: ActionResult | null, fd: FormData): Promise
   }
   return {
     ok: true,
-    message: status === order.status ? "تم حفظ بيانات الطلب." : "تم تحديث الحالة؛ افتح واتساب لإرسال الإشعار للعميل.",
+    message: status === order.status
+      ? "تم حفظ بيانات الطلب."
+      : terminalOrderStatuses.includes(status)
+        ? "تم تحديث الحالة نهائياً، ولا يمكن تغييرها لاحقاً."
+        : "تم تحديث الحالة؛ افتح واتساب لإرسال الإشعار للعميل.",
     whatsappUrl,
     updatedStatus: status,
   };

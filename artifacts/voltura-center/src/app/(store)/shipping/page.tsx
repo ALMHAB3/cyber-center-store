@@ -13,7 +13,7 @@ export default async function ShippingPage() {
   const cities = await getCities();
   const regions = Object.keys(deliveryRegions) as DeliveryRegion[];
   return (
-    <ProsePage title="الشحن والتوصيل" intro={`نوصل إلى كل المدن الليبية. سعر التوصيل ${deliveryNote}.`}>
+    <ProsePage title="الشحن والتوصيل" intro={`نوصل إلى كل المدن الليبية. ${deliveryNote}`}>
       <section>
         <h2>مدة التوصيل حسب المنطقة</h2>
         <div className="grid gap-3 sm:grid-cols-3">

@@ -1,5 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
-import { deliveryRegions, type DeliveryRegion } from "@/lib/site";
+import { deliveryNote, deliveryRegions, type DeliveryRegion } from "@/lib/site";
 import { AdminPageHeader, Panel } from "@/components/admin/ui";
 import { EntityForm } from "@/components/admin/entity-form";
 import { CheckField, EditDetails, SelectField, TextField } from "@/components/admin/fields";
@@ -38,7 +38,7 @@ export default async function CitiesPage() {
     <div className="flex flex-col gap-6">
       <AdminPageHeader
         title="المدن ومناطق التوصيل"
-        description="سعر التوصيل لا يُضاف عند الطلب (يظهر للزبون: «سيتم احتسابه مع السعر»). مدة التوصيل تُحدد حسب منطقة المدينة."
+        description={`رسوم التوصيل لا تدخل في إجمالي الطلب، وتُؤكَّد حسب المدينة. ${deliveryNote}`}
       />
       <Panel title="مدينة جديدة">
         <div className="p-4">

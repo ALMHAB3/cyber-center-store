@@ -25,7 +25,7 @@ export default async function DailySalesPage({ searchParams }: PageProps<"/admin
   const totals = data?.[0];
   return (
     <div>
-      <AdminPageHeader title="المبيعات اليومية" description="إجماليات فقط، من دون أسماء العملاء أو تفاصيل الطلبات أو الأرباح." />
+      <AdminPageHeader title="المبيعات اليومية" description="تُحتسب المبيعات والقطع بعد تسليم الطلب فقط. الإجماليات بلا أسماء العملاء أو تفاصيل الطلبات أو الأرباح." />
       <Panel>
         <form action="/admin/daily-sales" className="flex flex-wrap items-end gap-3 p-4">
           <label className="flex flex-col gap-1.5 text-sm font-medium" htmlFor="day">
@@ -42,7 +42,7 @@ export default async function DailySalesPage({ searchParams }: PageProps<"/admin
       </Panel>
       <div className="mt-4 grid gap-3 sm:grid-cols-3">
         <StatCard label="صافي المبيعات" value={formatPrice(Number(totals?.net_sales ?? 0))} hint="بعد خصومات المنتجات والكوبونات" />
-        <StatCard label="الطلبات" value={formatNumber(Number(totals?.orders_count ?? 0))} hint="الطلبات الملغاة مستبعدة" />
+        <StatCard label="الطلبات المسلّمة" value={formatNumber(Number(totals?.orders_count ?? 0))} />
         <StatCard label="القطع المباعة" value={formatNumber(Number(totals?.items_sold ?? 0))} />
       </div>
     </div>

@@ -36,6 +36,9 @@ export async function GET(request: NextRequest) {
   const report = data as {
     orders_count: number;
     cancelled_count: number;
+    rejected_count: number;
+    returned_orders_count: number;
+    returned_orders_total: number;
     items_sold: number;
     gross_sales: number;
     product_discounts: number;
@@ -54,8 +57,11 @@ export async function GET(request: NextRequest) {
     ["القسم", "المؤشر", "القيمة", "العملة"],
     ["ملخص", "من تاريخ", from, ""],
     ["ملخص", "إلى تاريخ", to, ""],
-    ["ملخص", "عدد الطلبات", report.orders_count, "طلب"],
+    ["ملخص", "عدد الطلبات المسلّمة", report.orders_count, "طلب"],
     ["ملخص", "الطلبات الملغاة", report.cancelled_count, "طلب"],
+    ["ملخص", "الطلبات المرفوضة", report.rejected_count, "طلب"],
+    ["ملخص", "الطلبيات الراجعة", report.returned_orders_count, "طلب"],
+    ["ملخص", "قيمة الطلبيات الراجعة", report.returned_orders_total, "LYD"],
     ["ملخص", "القطع المباعة", report.items_sold, "قطعة"],
     ["ملخص", "المبيعات قبل الخصومات", report.gross_sales, "LYD"],
     ["ملخص", "خصومات المنتجات", report.product_discounts, "LYD"],

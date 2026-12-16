@@ -34,7 +34,13 @@ export default async function AdminOrdersPage({ searchParams }: PageProps<"/admi
   if (q) query = query.or(`order_number.ilike.%${q}%,phone.ilike.%${q}%,customer_name.ilike.%${q}%`);
   const { data: orders, count } = await query.range((page - 1) * PAGE, page * PAGE - 1);
 
-  const tabs = [{ key: undefined, label: "الكل" }, ...Object.entries(orderStatuses).map(([key, s]) => ({ key, label: s.label }))];
+  const tabs = [
+    { key: undefined, label: "الكل" },
+    ...Object.entries(orderStatuses).map(([key, s]) => ({
+      key,
+      label: key === "not_delivered" ? "الطلبيات الراجعة" : s.label,
+    })),
+  ];
 
   return (
     <div>

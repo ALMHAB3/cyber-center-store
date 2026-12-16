@@ -11,7 +11,9 @@ export const libyanPhone = z
 export const checkoutSchema = z.object({
   customerName: z.string().trim().min(3, "اكتب الاسم الكامل").max(80),
   phone: libyanPhone,
-  cityId: z.coerce.number({ message: "اختر المدينة" }).int().positive("اختر المدينة"),
+  cityId: z.string().trim()
+    .refine((value) => value === "" || /^[1-9]\d*$/.test(value), "اختر مدينة مسجلة أو اكتب اسم المدينة"),
+  cityName: z.string().trim().min(2, "اكتب اسم المدينة").max(80, "اسم المدينة طويل جداً"),
   address: z.string().trim().min(5, "اكتب العنوان بالتفصيل (المنطقة، الشارع، أقرب معلم)").max(300),
   notes: z.string().trim().max(500).optional(),
   paymentMethod: z.enum(["cash", "onepay", "lypay"], { message: "اختر طريقة الدفع" }),

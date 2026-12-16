@@ -103,7 +103,7 @@ export function OrderStatusForm({
       )}
       {isTerminal && <p className="text-sm text-muted">هذه حالة نهائية؛ لن يمكن تغييرها لاحقاً.</p>}
       {state && <FormMessage tone={state.ok ? "success" : "danger"}>{state.message}</FormMessage>}
-      {state?.ok && state.whatsappUrl && (
+      {state?.ok && state.whatsappUrl && !isTerminal && (
         <div className="flex flex-col gap-2">
           <a
             href={state.whatsappUrl}

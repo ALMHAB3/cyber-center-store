@@ -98,7 +98,7 @@ export function orderConfirmationMessage(order: OrderForMessage) {
     "",
     `سعر التوصيل: ${order.delivery_fee > 0 ? formatPrice(order.delivery_fee) : deliveryNote}`,
     ...(order.coupon_discount > 0 ? [`خصم الكوبون: ${formatPrice(order.coupon_discount)}`] : []),
-    `الإجمالي: ${formatPrice(order.total)}`,
+    `${order.delivery_fee > 0 ? "الإجمالي" : "إجمالي المنتجات (لا يشمل رسوم التوصيل)"}: ${formatPrice(order.total)}`,
     `طريقة الدفع: ${paymentMethods[order.payment_method].short}`,
     "",
     `الاسم: ${order.customer_name}`,

@@ -731,6 +731,9 @@ isOneToOne: false
 "place_order":
 { Args: { "p_address": string,"p_city_id": number,"p_coupon_code"?: string,"p_customer_name": string,"p_items": Json,"p_notes"?: string,"p_payment_method": Database["public"]['Enums']["payment_method"],"p_phone": string }; Returns: Json
                            },
+"place_order_with_city":
+ { Args: { "p_address": string,"p_city_id": number | null,"p_city_name": string,"p_coupon_code"?: string,"p_customer_name": string,"p_items": Json,"p_notes"?: string,"p_payment_method": Database["public"]['Enums']["payment_method"],"p_phone": string }; Returns: Json
+                            },
 "save_product_variants":
 { Args: { "p_product_id": number,"p_variants": Json }; Returns: undefined
                            },

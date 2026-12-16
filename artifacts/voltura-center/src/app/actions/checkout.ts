@@ -24,11 +24,12 @@ export async function placeOrder(input: CheckoutInput, lines: CartLine[]): Promi
 
   const d = parsed.data;
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("place_order", {
+  const { data, error } = await supabase.rpc("place_order_with_city", {
     p_items: items,
     p_customer_name: d.customerName,
     p_phone: d.phone,
-    p_city_id: d.cityId,
+    p_city_id: d.cityId ? Number(d.cityId) : null,
+    p_city_name: d.cityName,
     p_address: d.address,
     p_payment_method: d.paymentMethod,
     p_notes: d.notes || undefined,

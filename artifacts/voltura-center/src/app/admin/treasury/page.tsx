@@ -427,7 +427,7 @@ export default async function TreasuryPage() {
           )}
 
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            <StatCard label="المبيعات المسجلة" value={formatPrice(num(report.sales_lyd))} hint={`المسلّم: ${formatPrice(num(report.delivered_sales_lyd))} · أساس تقدير التحصيل`} />
+            <StatCard label="مبيعات تم تسليمها" value={formatPrice(num(report.sales_lyd))} hint="لا تُحتسب الطلبات قبل تأكيد التسليم." />
             <StatCard label="مدخولات خارجية" value={formatPrice(num(report.external_income_lyd))} hint={usd(num(report.external_income_lyd), rate)} />
             <StatCard label="قيمة المخزون بالتكلفة" value={formatPrice(num(report.inventory_cost_lyd))} hint="التكلفة المسجلة للبضاعة المتاحة" />
             <StatCard label="قيمة المخزون بسعر البيع" value={formatPrice(num(report.inventory_retail_lyd))} hint="قيمة البيع الحالية للمخزون المتاح" />

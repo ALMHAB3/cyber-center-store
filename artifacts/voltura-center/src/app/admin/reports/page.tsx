@@ -15,6 +15,9 @@ export const metadata = { title: "التقارير" };
 type Report = {
   orders_count: number;
   cancelled_count: number;
+  rejected_count: number;
+  returned_orders_count: number;
+  returned_orders_total: number;
   items_sold: number;
   gross_sales: number;
   product_discounts: number;
@@ -140,7 +143,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/admin/re
 
   return (
     <div>
-      <AdminPageHeader title="تقرير المبيعات والأرباح" description="الطلبات الملغاة مستبعدة. الربح = صافي المبيعات − تكلفة المنتجات (بدون رسوم التوصيل)." />
+      <AdminPageHeader title="تقرير المبيعات والأرباح" description="تُحتسب المبيعات عند تسليم الطلب فقط. الطلبات الملغاة والمرفوضة وغير المسلّمة تظهر منفصلة." />
 
       <div className="mb-6 flex flex-wrap items-end gap-2">
         {ranges.map((p) => (
@@ -190,7 +193,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/admin/re
         ) : (
           <div className="p-4">
             <p className="mb-4 text-sm text-muted">
-              الأداء الفعلي من بداية السنة حتى {goalYearEnd}. الطلبات الملغاة مستبعدة.
+              الأداء الفعلي من بداية السنة حتى {goalYearEnd}. تُحتسب الطلبات بعد تسليمها فقط.
             </p>
             <div className="grid gap-3 md:grid-cols-3">
               <GoalCard
@@ -226,7 +229,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/admin/re
       </Panel>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard label="صافي المبيعات" value={formatPrice(r.net_sales)} hint={`${formatNumber(r.orders_count)} طلب · ${formatNumber(r.items_sold)} قطعة`} />
+        <StatCard label="صافي المبيعات" value={formatPrice(r.net_sales)} hint={`${formatNumber(r.orders_count)} طلب مسلّم · ${formatNumber(r.items_sold)} قطعة`} />
         <StatCard
           label="صافي الربح · USD"
           value={currentRate > 0 ? formatUsd(r.profit / currentRate) : "—"}
@@ -238,7 +241,9 @@ export default async function ReportsPage({ searchParams }: PageProps<"/admin/re
         <StatCard label="المبيعات قبل الخصومات" value={formatPrice(r.gross_sales)} />
         <StatCard label="خصومات المنتجات" value={formatPrice(r.product_discounts)} tone="warning" hint="الفرق بين السعر الأصلي وسعر البيع المقرّب" />
         <StatCard label="خصومات الكوبونات" value={formatPrice(r.coupon_discounts)} tone="warning" />
-        <StatCard label="طلبات ملغاة في الفترة" value={formatNumber(r.cancelled_count)} hint="غير محسوبة في المبيعات" />
+        <StatCard label="طلبات ملغاة" value={formatNumber(r.cancelled_count)} hint="مستبعدة من المبيعات" />
+        <StatCard label="طلبات مرفوضة" value={formatNumber(r.rejected_count)} hint="مستبعدة من المبيعات" />
+        <StatCard label="الطلبيات الراجعة" value={formatNumber(r.returned_orders_count)} hint={`قيمة الطلبات: ${formatPrice(r.returned_orders_total)} · غير محسوبة كمبيعات`} />
       </div>
 
       <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-[1.4fr_1fr]">

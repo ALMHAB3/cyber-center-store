@@ -94,12 +94,12 @@ export function OrderDetails({ order }: { order: OrderSummary }) {
             <dd>- {formatPrice(order.coupon_discount)}</dd>
           </div>
         )}
-        <div className="flex justify-between">
-          <dt className="text-muted">سعر التوصيل إلى {order.city_name}</dt>
-          <dd className={order.delivery_fee > 0 ? undefined : "text-xs font-semibold"}>{order.delivery_fee > 0 ? formatPrice(order.delivery_fee) : deliveryNote}</dd>
+        <div className="flex flex-col gap-1">
+          <dt className="text-muted">رسوم التوصيل إلى {order.city_name}</dt>
+          <dd className={order.delivery_fee > 0 ? undefined : "text-xs font-semibold leading-5"}>{order.delivery_fee > 0 ? formatPrice(order.delivery_fee) : deliveryNote}</dd>
         </div>
         <div className="flex justify-between border-t border-border pt-2 text-base font-bold">
-          <dt>الإجمالي</dt>
+          <dt>{order.delivery_fee > 0 ? "الإجمالي" : "إجمالي المنتجات"}</dt>
           <dd>{formatPrice(order.total)}</dd>
         </div>
       </dl>

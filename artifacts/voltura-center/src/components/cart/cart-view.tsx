@@ -8,6 +8,7 @@ import { LinkButton } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useMoney } from "@/components/store/currency-provider";
 import { imageUrl } from "@/lib/images";
+import { deliveryNote } from "@/lib/site";
 import { useCartProducts } from "./use-cart-products";
 
 export function CartView() {
@@ -126,7 +127,7 @@ export function CartView() {
             <dd>{money.format(saleDisplay)}</dd>
           </div>
         </dl>
-        <p className="text-xs text-muted">كود الخصم في الخطوة التالية. سعر التوصيل سيتم احتسابه مع السعر.</p>
+        <p className="text-xs leading-5 text-muted">كود الخصم في الخطوة التالية. {deliveryNote}</p>
         {stockIssues.length > 0 ? (
           <p className="rounded-xl bg-danger/10 px-3 py-2 text-sm text-danger">عدّل الكميات المظللة بالأحمر لإكمال الطلب.</p>
         ) : (

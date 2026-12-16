@@ -24,6 +24,7 @@ export default async function AdminOrderPage({ params }: PageProps<"/admin/order
   if (!order) notFound();
   const costTotal = orderCost?.cost_total ?? 0;
   const profit = order.subtotal - order.product_discount - order.coupon_discount - costTotal;
+  const isTerminalStatus = ["rejected", "cancelled", "delivered", "not_delivered"].includes(order.status);
 
   return (
     <div>
@@ -66,8 +67,8 @@ export default async function AdminOrderPage({ params }: PageProps<"/admin/order
               <div className="flex justify-between"><dt className="text-muted">المجموع قبل الخصم</dt><dd>{formatPrice(order.subtotal)}</dd></div>
               <div className="flex justify-between"><dt className="text-muted">خصم المنتجات</dt><dd>- {formatPrice(order.product_discount)}</dd></div>
               <div className="flex justify-between"><dt className="text-muted">كوبون {order.coupon_code ?? ""}</dt><dd>- {formatPrice(order.coupon_discount)}</dd></div>
-              <div className="flex justify-between"><dt className="text-muted">التوصيل</dt><dd>{order.delivery_fee > 0 ? formatPrice(order.delivery_fee) : deliveryNote}</dd></div>
-              <div className="flex justify-between font-bold"><dt>الإجمالي المطلوب</dt><dd>{formatPrice(order.total)}</dd></div>
+              <div className="flex flex-col gap-1"><dt className="text-muted">رسوم التوصيل</dt><dd className={order.delivery_fee > 0 ? undefined : "text-xs leading-5"}>{order.delivery_fee > 0 ? formatPrice(order.delivery_fee) : deliveryNote}</dd></div>
+              <div className="flex justify-between font-bold"><dt>{order.delivery_fee > 0 ? "الإجمالي المطلوب" : "إجمالي المنتجات"}</dt><dd>{formatPrice(order.total)}</dd></div>
               <div className="flex justify-between font-bold text-success"><dt>ربح الطلب</dt><dd>{formatPrice(profit)}</dd></div>
             </dl>
           </Panel>
@@ -89,22 +90,24 @@ export default async function AdminOrderPage({ params }: PageProps<"/admin/order
               )}
               <div><dt className="text-xs text-muted">حساب العميل</dt><dd>{order.user_id ? "مسجّل" : "زائر"}</dd></div>
             </dl>
-            <div className="border-t border-border p-4">
-              <a
-                href={customerWhatsAppLink(order.phone, orderStatusMessage({
-                  order_number: order.order_number,
-                  payment_method: order.payment_method,
-                  status: order.status,
-                  vanex_tracking: order.vanex_tracking,
-                  rejection_reason: order.rejection_reason,
-                }))}
-                target="_blank"
-                rel="noopener noreferrer"
-                className={buttonClass("whatsapp", "md", "w-full")}
-              >
-                <WhatsAppIcon size={18} /> رسالة واتساب حسب حالة الطلب
-              </a>
-            </div>
+            {!isTerminalStatus && (
+              <div className="border-t border-border p-4">
+                <a
+                  href={customerWhatsAppLink(order.phone, orderStatusMessage({
+                    order_number: order.order_number,
+                    payment_method: order.payment_method,
+                    status: order.status,
+                    vanex_tracking: order.vanex_tracking,
+                    rejection_reason: order.rejection_reason,
+                  }))}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={buttonClass("whatsapp", "md", "w-full")}
+                >
+                  <WhatsAppIcon size={18} /> رسالة واتساب حسب حالة الطلب
+                </a>
+              </div>
+            )}
           </Panel>
           <Panel title="تحديث الطلب">
             <div className="flex flex-col gap-5 p-4">
