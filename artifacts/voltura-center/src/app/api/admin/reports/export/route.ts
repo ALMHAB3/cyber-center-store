@@ -32,6 +32,8 @@ export async function GET(request: NextRequest) {
     supabase.from("store_settings").select("usd_to_lyd").eq("id", 1).maybeSingle(),
   ]);
   if (error || !data) return NextResponse.json({ error: "تعذر تحميل بيانات التقرير" }, { status: 500 });
+  const { data: externalData, error: externalError } = await supabase.rpc("admin_external_sales_report", { p_from: from, p_to: to });
+  if (externalError || !externalData) return NextResponse.json({ error: "تعذر تحميل بيانات المبيعات الخارجية" }, { status: 500 });
 
   const report = data as {
     orders_count: number;
@@ -51,6 +53,32 @@ export async function GET(request: NextRequest) {
     by_payment: Partial<Record<PaymentMethod, number>>;
     top_products: { name: string; quantity: number; revenue: number; profit: number; discount: number }[];
   };
+  const external = externalData as {
+    sales_count: number;
+    items_sold: number;
+    net_sales_lyd: number;
+    cost_lyd: number;
+    by_day: { day: string; sales: number; net_sales_lyd: number; profit_lyd: number }[];
+    sales: {
+      id: string;
+      date: string;
+      source: "social_page" | "in_person";
+      source_name: string | null;
+      currency: string;
+      account: string;
+      total_original: number;
+      total_lyd: number;
+      items: {
+        product: string;
+        variant: string | null;
+        sku: string | null;
+        quantity: number;
+        unit_price: number;
+        line_total: number;
+        cost_lyd: number;
+      }[];
+    }[];
+  };
   const rate = Number(settings?.usd_to_lyd ?? 0);
   const rows: unknown[][] = [
     ["القسم", "المؤشر", "القيمة", "العملة"],
@@ -60,15 +88,15 @@ export async function GET(request: NextRequest) {
     ["ملخص", "الطلبات المرفوضة", report.rejected_count, "طلب"],
     ["ملخص", "الطلبيات الراجعة", report.returned_orders_count, "طلب"],
     ["ملخص", "قيمة الطلبيات الراجعة", report.returned_orders_total, "LYD"],
-    ["ملخص", "القطع المباعة", report.items_sold, "قطعة"],
-    ["ملخص", "المبيعات قبل الخصومات", report.gross_sales, "LYD"],
+    ["ملخص", "القطع المباعة · المتجر والخارجي", report.items_sold + external.items_sold, "قطعة"],
+    ["ملخص", "المبيعات قبل الخصومات · المتجر والخارجي", report.gross_sales + external.net_sales_lyd, "LYD"],
     ["ملخص", "خصومات المنتجات", report.product_discounts, "LYD"],
     ["ملخص", "خصومات الكوبونات", report.coupon_discounts, "LYD"],
-    ["ملخص", "صافي المبيعات", report.net_sales, "LYD"],
+    ["ملخص", "صافي المبيعات · المتجر والخارجي", report.net_sales + external.net_sales_lyd, "LYD"],
     ["ملخص", "رسوم التوصيل", report.delivery_fees, "LYD"],
-    ["ملخص", "تكلفة المنتجات المباعة", report.cost, "LYD"],
-    ["ملخص", "صافي الربح", report.profit, "LYD"],
-    ["ملخص", "صافي الربح بالدولار بسعر التقرير الحالي", rate > 0 ? Number((report.profit / rate).toFixed(2)) : "", "USD"],
+    ["ملخص", "تكلفة المنتجات المباعة · المتجر والخارجي", report.cost + external.cost_lyd, "LYD"],
+    ["ملخص", "صافي الربح · المتجر والخارجي", report.profit + external.net_sales_lyd - external.cost_lyd, "LYD"],
+    ["ملخص", "صافي الربح بالدولار بسعر التقرير الحالي", rate > 0 ? Number(((report.profit + external.net_sales_lyd - external.cost_lyd) / rate).toFixed(2)) : "", "USD"],
     ["ملخص", "سعر الدولار الحالي", rate, "LYD لكل USD"],
     ...report.by_day.map((day) => ["حسب اليوم", day.day, day.orders, "طلب"] as unknown[]),
     ...report.by_day.map((day) => ["مبيعات اليوم", day.day, day.net_sales, "LYD"] as unknown[]),
@@ -86,6 +114,35 @@ export async function GET(request: NextRequest) {
       ["الأكثر مبيعاً · ربح", product.name, product.profit, "LYD"],
     ]),
   ];
+  rows.push(
+    ["المبيعات الخارجية", "عدد العمليات", external.sales_count, "عملية"],
+    ["المبيعات الخارجية", "إجمالي المبيعات", external.net_sales_lyd, "LYD"],
+    ["المبيعات الخارجية", "تكلفة الأصناف", external.cost_lyd, "LYD"],
+    ...external.by_day.flatMap((day) => [
+      ["مبيعات خارجية حسب اليوم", day.day, day.sales, "عملية"],
+      ["مبيعات خارجية حسب اليوم", day.day, day.net_sales_lyd, "LYD"],
+      ["ربح مبيعات خارجية حسب اليوم", day.day, day.profit_lyd, "LYD"],
+    ]),
+    ...external.sales.flatMap((sale) => {
+      const source = sale.source === "social_page" ? "صفحة تواصل" : "بيع حضوري";
+      return [
+        ["عملية بيع خارجية", sale.date, source, sale.source_name ?? "", sale.account, sale.total_original, sale.currency, sale.total_lyd, "LYD"],
+        ...sale.items.map((item) => [
+          "صنف بيع خارجي",
+          sale.date,
+          item.product,
+          item.variant ?? "",
+          item.sku ?? "",
+          item.quantity,
+          item.unit_price,
+          sale.currency,
+          item.line_total,
+          item.cost_lyd,
+          "LYD",
+        ]),
+      ];
+    }),
+  );
   const csv = `\uFEFF${rows.map((row) => row.map(csvCell).join(",")).join("\r\n")}`;
   return new NextResponse(csv, {
     headers: {

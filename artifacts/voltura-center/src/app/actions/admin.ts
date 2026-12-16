@@ -22,6 +22,7 @@ import {
   supplierPaymentSchema,
   treasuryExternalIncomeSchema,
   treasuryCashOutSchema,
+  treasuryOpeningBalancesSchema,
   zakatAssessmentSchema,
   annualGoalsSchema,
   settingsSchema,
@@ -570,20 +571,18 @@ export async function recordSupplierPayment(_: ActionResult | null, fd: FormData
     amount: fd.get("amount"),
     currency: str(fd, "currency"),
     paidOn: str(fd, "paidOn"),
-    paymentMethod: str(fd, "paymentMethod"),
-    bankName: str(fd, "bankName"),
+    accountId: str(fd, "accountId"),
     notes: str(fd, "notes"),
   });
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
   const d = parsed.data;
   const supabase = await createClient();
-  const { error } = await supabase.rpc("record_supplier_payment_currency", {
+  const { error } = await supabase.rpc("record_supplier_payment_for_account", {
     p_receipt_id: d.receiptId,
     p_amount: d.amount,
     p_currency: d.currency,
     p_paid_on: d.paidOn,
-    p_payment_method: d.paymentMethod,
-    p_bank_name: d.bankName || null,
+    p_account_id: d.accountId,
     p_notes: d.notes || "",
   });
   if (error) return dbError(error);
@@ -780,30 +779,25 @@ export async function generateAccountingExpenses(_: ActionResult | null, fd: For
 }
 
 export async function saveTreasuryExternalIncome(_: ActionResult | null, fd: FormData): Promise<ActionResult> {
-  const { user } = await requireAdmin();
+  await requireAdmin();
   const parsed = treasuryExternalIncomeSchema.safeParse({
     category: str(fd, "category"),
     description: str(fd, "description"),
     amount: fd.get("amount"),
     currency: str(fd, "currency"),
     receivedOn: str(fd, "receivedOn"),
-    paymentMethod: str(fd, "paymentMethod"),
-    bankName: str(fd, "bankName"),
+    accountId: str(fd, "accountId"),
   });
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
   const d = parsed.data;
   const supabase = await createClient();
-  const { error } = await supabase.from("accounting_external_income").insert({
-    category: d.category,
-    description: d.description,
-    amount_original: d.amount,
-    currency: d.currency,
-    amount_lyd: 1,
-    exchange_rate_lyd: 1,
-    received_on: d.receivedOn,
-    payment_method: d.paymentMethod,
-    bank_name: d.bankName || null,
-    created_by: user.id,
+  const { error } = await supabase.rpc("record_treasury_external_income", {
+    p_category: d.category,
+    p_description: d.description,
+    p_amount: d.amount,
+    p_currency: d.currency,
+    p_received_on: d.receivedOn,
+    p_account_id: d.accountId,
   });
   if (error) return dbError(error);
   revalidatePath("/admin/treasury");
@@ -813,30 +807,27 @@ export async function saveTreasuryExternalIncome(_: ActionResult | null, fd: For
 }
 
 export async function saveTreasuryCashOut(_: ActionResult | null, fd: FormData): Promise<ActionResult> {
-  const { user } = await requireAdmin();
+  await requireAdmin();
   const parsed = treasuryCashOutSchema.safeParse({
     category: str(fd, "category"),
     description: str(fd, "description"),
     amount: fd.get("amount"),
     currency: str(fd, "currency"),
     paidOn: str(fd, "paidOn"),
-    paymentMethod: str(fd, "paymentMethod"),
-    bankName: str(fd, "bankName"),
+    accountId: str(fd, "accountId"),
     notes: str(fd, "notes"),
   });
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
   const d = parsed.data;
   const supabase = await createClient();
-  const { error } = await supabase.rpc("record_treasury_cash_out", {
+  const { error } = await supabase.rpc("record_treasury_cash_out_account", {
     p_category: d.category,
     p_description: d.description,
     p_amount: d.amount,
     p_currency: d.currency,
     p_paid_on: d.paidOn,
-    p_payment_method: d.paymentMethod,
+    p_account_id: d.accountId,
     p_notes: d.notes || "",
-    p_created_by: user.id,
-    p_bank_name: d.bankName || null,
   });
   if (error) return dbError(error);
   revalidatePath("/admin/treasury");
@@ -845,25 +836,121 @@ export async function saveTreasuryCashOut(_: ActionResult | null, fd: FormData):
   return { ok: true, message: "تم تسجيل إيصال الصرف" };
 }
 
+export async function saveTreasuryOpeningBalances(_: ActionResult | null, fd: FormData): Promise<ActionResult> {
+  await requireAdmin();
+  const parsed = treasuryOpeningBalancesSchema.safeParse({
+    openingOn: str(fd, "openingOn"),
+    northAfricaBank: fd.get("northAfricaBank"),
+    nationalCommercialBank: fd.get("nationalCommercialBank"),
+    cashLyd: fd.get("cashLyd"),
+    cashUsd: fd.get("cashUsd"),
+    foreignCurrencyUsd: fd.get("foreignCurrencyUsd"),
+  });
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
+  const d = parsed.data;
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_treasury_opening_balances", {
+    p_opening_on: d.openingOn,
+    p_balances: [
+      { id: "north_africa_bank", amount: d.northAfricaBank },
+      { id: "national_commercial_bank", amount: d.nationalCommercialBank },
+      { id: "cash_lyd", amount: d.cashLyd },
+      { id: "cash_usd", amount: d.cashUsd },
+      { id: "foreign_currency_usd", amount: d.foreignCurrencyUsd },
+    ],
+  });
+  if (error) return dbError(error);
+  revalidatePath("/admin/treasury");
+  revalidatePath("/admin/accounting");
+  revalidatePath("/admin/reports");
+  return { ok: true, message: "تم حفظ أرصدة الحسابات الافتتاحية" };
+}
+
+export async function saveExternalSale(_: ActionResult | null, fd: FormData): Promise<ActionResult> {
+  await requireAdmin();
+  let items: unknown;
+  try {
+    items = JSON.parse(str(fd, "items") ?? "");
+  } catch {
+    return { ok: false, message: "بيانات الأصناف غير مكتملة. أعد مراجعة البيع." };
+  }
+  const parsed = z.object({
+    idempotencyKey: z.string().uuid("معرّف العملية غير صحيح"),
+    source: z.enum(["social_page", "in_person"]),
+    sourceName: z.string().trim().max(120).optional(),
+    saleDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "أدخل تاريخ البيع"),
+    currency: z.enum(["LYD", "USD"]),
+    accountId: z.enum([
+      "north_africa_bank",
+      "national_commercial_bank",
+      "cash_lyd",
+      "cash_usd",
+      "foreign_currency_usd",
+    ]),
+    items: z.array(z.object({
+      productId: z.number().int().positive(),
+      variantId: z.number().int().positive().nullable(),
+      quantity: z.number().int().positive().max(1_000_000),
+      unitPrice: z.number().positive().max(1_000_000_000_000),
+    })).min(1).max(100),
+  }).superRefine((value, context) => {
+    if ((value.currency === "LYD" && ["cash_usd", "foreign_currency_usd"].includes(value.accountId))
+        || (value.currency === "USD" && !["cash_usd", "foreign_currency_usd"].includes(value.accountId))) {
+      context.addIssue({ code: "custom", path: ["accountId"], message: "اختر حساباً بعملة البيع" });
+    }
+    if (value.currency === "LYD" && value.items.some((item) => !Number.isInteger(item.unitPrice))) {
+      context.addIssue({ code: "custom", path: ["items"], message: "أدخل أسعار الدينار كأعداد صحيحة" });
+    }
+    if (value.currency === "USD" && value.items.some((item) => Math.round(item.unitPrice * 100) !== item.unitPrice * 100)) {
+      context.addIssue({ code: "custom", path: ["items"], message: "أدخل أسعار الدولار بدقة سنتين كحد أقصى بعد الفاصلة" });
+    }
+  }).safeParse({
+    idempotencyKey: str(fd, "idempotencyKey"),
+    source: str(fd, "source"),
+    sourceName: str(fd, "sourceName") ?? "",
+    saleDate: str(fd, "saleDate"),
+    currency: str(fd, "currency"),
+    accountId: str(fd, "accountId"),
+    items,
+  });
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
+  const d = parsed.data;
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("record_external_sale", {
+    p_idempotency_key: d.idempotencyKey,
+    p_source: d.source,
+    p_source_name: d.sourceName || "",
+    p_sale_date: d.saleDate,
+    p_currency: d.currency,
+    p_account_id: d.accountId,
+    p_items: d.items,
+  });
+  if (error) return dbError(error);
+  revalidatePath("/admin/treasury");
+  revalidatePath("/admin/treasury/external-sales/new");
+  revalidatePath("/admin/reports");
+  revalidatePath("/admin/zakat");
+  revalidatePath("/admin/products");
+  return { ok: true, message: "تم تسجيل البيع الخارجي وخصم الكميات من المخزون" };
+}
+
 export async function recordAccountingExpensePayment(_: ActionResult | null, fd: FormData): Promise<ActionResult> {
   await requireAdmin();
   const parsed = expensePaymentSchema.safeParse({
     expenseId: fd.get("expenseId"),
     amountLyd: fd.get("amountLyd"),
     paidOn: str(fd, "paidOn"),
-    paymentMethod: str(fd, "paymentMethod"),
-    bankName: str(fd, "bankName"),
+    accountId: str(fd, "accountId"),
     notes: str(fd, "notes"),
   });
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
   const d = parsed.data;
   const supabase = await createClient();
-  const { error } = await supabase.rpc("record_accounting_expense_payment", {
+  const { error } = await supabase.rpc("record_accounting_expense_payment_for_account", {
     p_expense_id: d.expenseId,
     p_amount_lyd: d.amountLyd,
     p_paid_on: d.paidOn,
-    p_payment_method: d.paymentMethod,
-    p_bank_name: d.bankName || null,
+    p_account_id: d.accountId,
     p_notes: d.notes || "",
   });
   if (error) return dbError(error);

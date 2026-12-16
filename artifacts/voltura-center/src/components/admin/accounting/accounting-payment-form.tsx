@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useActionState } from "react";
 import type { ActionResult } from "@/app/actions/admin";
 import { Button } from "@/components/ui/button";
@@ -13,6 +13,7 @@ export function AccountingPaymentForm({
   defaultDate,
   remainingUsd,
   remainingLyd,
+  accounts,
 }: {
   action: (state: ActionResult | null, fd: FormData) => Promise<ActionResult>;
   idName: "receiptId" | "expenseId";
@@ -20,12 +21,20 @@ export function AccountingPaymentForm({
   defaultDate: string;
   remainingUsd: number;
   remainingLyd: number;
+  accounts: { id: string; name: string; currency: "LYD" | "USD" }[];
 }) {
   const [state, formAction, pending] = useActionState(action, null);
   const [currency, setCurrency] = useState<"USD" | "LYD">("USD");
   const [amount, setAmount] = useState(remainingUsd.toFixed(2));
-  const [paymentMethod, setPaymentMethod] = useState<"cash" | "bank_transfer">("cash");
+  const compatibleAccounts = useMemo(() => accounts.filter((account) => account.currency === currency), [accounts, currency]);
+  const [accountId, setAccountId] = useState("");
   const remaining = currency === "USD" ? remainingUsd : remainingLyd;
+
+  useEffect(() => {
+    if (!compatibleAccounts.some((account) => account.id === accountId)) {
+      setAccountId(compatibleAccounts[0]?.id ?? "");
+    }
+  }, [accountId, compatibleAccounts]);
 
   return (
     <form action={formAction} className="flex min-w-52 flex-col gap-2">
@@ -57,17 +66,16 @@ export function AccountingPaymentForm({
       />
       <Input name="paidOn" type="date" defaultValue={defaultDate} required dir="ltr" aria-label="تاريخ الدفع" />
       <Select
-        name="paymentMethod"
-        value={paymentMethod}
-        onChange={(event) => setPaymentMethod(event.target.value as "cash" | "bank_transfer")}
-        aria-label="طريقة الدفع"
+        name="accountId"
+        value={accountId}
+        onChange={(event) => setAccountId(event.target.value)}
+        required
+        aria-label="حساب دفع المورد"
       >
-        <option value="cash">نقداً</option>
-        <option value="bank_transfer">تحويل مصرفي</option>
+        {compatibleAccounts.map((account) => (
+          <option key={account.id} value={account.id}>{account.name}</option>
+        ))}
       </Select>
-      {paymentMethod === "bank_transfer" && (
-        <Input name="bankName" maxLength={120} required aria-label="اسم المصرف" placeholder="اكتب اسم المصرف" />
-      )}
       {state && <FormMessage tone={state.ok ? "success" : "danger"}>{state.message}</FormMessage>}
       <Button type="submit" size="sm" disabled={pending}>
         {pending ? "جارِ التسجيل…" : `تسجيل الدفعة بـ${currency === "USD" ? "الدولار" : "الدينار"}`}

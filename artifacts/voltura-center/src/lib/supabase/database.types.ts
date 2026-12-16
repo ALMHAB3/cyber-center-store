@@ -665,6 +665,12 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
+            "admin_external_sales_report":
+{ Args: { "p_from": string,"p_to": string }; Returns: Json
+                           },
+            "admin_treasury_account_balances":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
             "admin_accounting_report":
 { Args: { "p_from": string,"p_to": string }; Returns: Json
                            },
@@ -673,6 +679,24 @@ isOneToOne: false
                            },
 "admin_treasury_method_balances":
 { Args: Record<PropertyKey, never>; Returns: Json
+                           },
+            "record_accounting_expense_payment_for_account":
+{ Args: { "p_account_id": string,"p_amount_lyd": number,"p_expense_id": number,"p_notes"?: string | null,"p_paid_on": string }; Returns: number
+                           },
+            "record_external_sale":
+{ Args: { "p_account_id": string,"p_currency": string,"p_idempotency_key": string,"p_items": Json,"p_sale_date": string,"p_source": string,"p_source_name": string }; Returns: Json
+                           },
+            "record_supplier_payment_for_account":
+{ Args: { "p_account_id": string,"p_amount": number,"p_currency": string,"p_notes"?: string | null,"p_paid_on": string,"p_receipt_id": string }; Returns: number
+                           },
+            "record_treasury_cash_out_account":
+{ Args: { "p_account_id": string,"p_amount": number,"p_category": string,"p_currency": string,"p_description": string,"p_notes"?: string | null,"p_paid_on": string }; Returns: number
+                           },
+            "record_treasury_external_income":
+{ Args: { "p_account_id": string,"p_amount": number,"p_category": string,"p_currency": string,"p_description": string,"p_received_on": string }; Returns: number
+                           },
+            "set_treasury_opening_balances":
+{ Args: { "p_balances": Json,"p_opening_on": string }; Returns: undefined
                            },
 "record_treasury_cash_out":
 { Args: { "p_amount": number,"p_bank_name"?: string | null,"p_category": string,"p_created_by": string,"p_currency": string,"p_description": string,"p_notes": string,"p_paid_on": string,"p_payment_method": Database["public"]['Enums']["payment_method"] }; Returns: number

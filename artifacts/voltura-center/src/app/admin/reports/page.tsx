@@ -31,6 +31,16 @@ type Report = {
   top_products: { name: string; quantity: number; revenue: number; profit: number; discount: number }[];
 };
 
+type ExternalSalesReport = {
+  sales_count: number;
+  items_sold: number;
+  net_sales_lyd: number;
+  cost_lyd: number;
+  by_day: { day: string; sales: number; net_sales_lyd: number; profit_lyd: number }[];
+  by_source: { source: "social_page" | "in_person"; sales: number; net_sales_lyd: number }[];
+  top_products: { name: string; quantity: number; revenue: number; profit: number; discount: number }[];
+};
+
 const fmt = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Tripoli" }).format(d);
 const formatUsd = (value: number) => new Intl.NumberFormat("en-US", {
   style: "currency",
@@ -112,20 +122,29 @@ export default async function ReportsPage({ searchParams }: PageProps<"/admin/re
   const goalYearEnd = goalYear === currentYear ? today : `${goalYear}-12-31`;
 
   const supabase = await createClient();
-  const [{ data, error: reportError }, { data: annualData, error: annualReportError }, { data: goal, error: goalsError }, { data: settings }] = await Promise.all([
+  const [
+    { data, error: reportError },
+    { data: annualData, error: annualReportError },
+    { data: goal, error: goalsError },
+    { data: settings },
+    { data: externalData, error: externalReportError },
+    { data: externalAnnualData, error: externalAnnualReportError },
+  ] = await Promise.all([
     supabase.rpc("admin_report", { p_from: from, p_to: to }),
     supabase.rpc("admin_report", { p_from: `${goalYear}-01-01`, p_to: goalYearEnd }),
     supabase.from("annual_goals").select("year, revenue_target, profit_target, orders_target").eq("year", goalYear).maybeSingle(),
     supabase.from("store_settings").select("usd_to_lyd").eq("id", 1).maybeSingle(),
+    supabase.rpc("admin_external_sales_report", { p_from: from, p_to: to }),
+    supabase.rpc("admin_external_sales_report", { p_from: `${goalYear}-01-01`, p_to: goalYearEnd }),
   ]);
 
-  if (reportError || !data) {
+  if (reportError || externalReportError || !data || !externalData) {
     return (
       <div>
         <AdminPageHeader title="تقرير المبيعات والأرباح" />
         <Panel title="تعذر تحميل التقرير">
           <p className="p-4 text-sm text-danger" role="alert">
-            {reportError?.message ?? "لم تصل بيانات التقرير. أعد تحميل الصفحة."}
+            {reportError?.message ?? externalReportError?.message ?? "لم تصل بيانات التقرير. أعد تحميل الصفحة."}
           </p>
         </Panel>
       </div>
@@ -134,15 +153,45 @@ export default async function ReportsPage({ searchParams }: PageProps<"/admin/re
 
   const r = data as unknown as Report;
   const annual = annualData as unknown as Report | null;
+  const external = externalData as unknown as ExternalSalesReport;
+  const externalAnnual = externalAnnualData as unknown as ExternalSalesReport | null;
   const annualGoal = goal;
-  const annualGoalError = annualReportError ?? goalsError;
+  const annualGoalError = annualReportError ?? externalAnnualReportError ?? goalsError;
   const currentRate = Number(settings?.usd_to_lyd ?? 0);
-  const maxDay = Math.max(1, ...r.by_day.map((d) => d.net_sales));
-  const margin = r.net_sales ? Math.round((r.profit / r.net_sales) * 100) : 0;
+  const combinedNetSales = r.net_sales + Number(external.net_sales_lyd ?? 0);
+  const combinedProfit = r.profit + Number(external.net_sales_lyd ?? 0) - Number(external.cost_lyd ?? 0);
+  const combinedItems = r.items_sold + Number(external.items_sold ?? 0);
+  const combinedDaily = new Map(r.by_day.map((day) => [day.day, { ...day }]));
+  for (const day of external.by_day ?? []) {
+    const current = combinedDaily.get(day.day);
+    combinedDaily.set(day.day, {
+      day: day.day,
+      orders: current?.orders ?? 0,
+      net_sales: (current?.net_sales ?? 0) + day.net_sales_lyd,
+      profit: (current?.profit ?? 0) + day.profit_lyd,
+    });
+  }
+  const combinedByDay = [...combinedDaily.values()].sort((a, b) => a.day.localeCompare(b.day));
+  const combinedProducts = new Map<string, Report["top_products"][number]>();
+  for (const product of [...r.top_products, ...(external.top_products ?? [])]) {
+    const current = combinedProducts.get(product.name);
+    combinedProducts.set(product.name, {
+      name: product.name,
+      quantity: (current?.quantity ?? 0) + product.quantity,
+      revenue: (current?.revenue ?? 0) + product.revenue,
+      profit: (current?.profit ?? 0) + product.profit,
+      discount: (current?.discount ?? 0) + product.discount,
+    });
+  }
+  const topProducts = [...combinedProducts.values()].sort((a, b) => b.quantity - a.quantity).slice(0, 10);
+  const maxDay = Math.max(1, ...combinedByDay.map((d) => d.net_sales));
+  const margin = combinedNetSales ? Math.round((combinedProfit / combinedNetSales) * 100) : 0;
+  const annualNetSales = Number(annual?.net_sales ?? 0) + Number(externalAnnual?.net_sales_lyd ?? 0);
+  const annualProfit = Number(annual?.profit ?? 0) + Number(externalAnnual?.net_sales_lyd ?? 0) - Number(externalAnnual?.cost_lyd ?? 0);
 
   return (
     <div>
-      <AdminPageHeader title="تقرير المبيعات والأرباح" description="تُحتسب المبيعات عند تسليم الطلب فقط. الطلبات المرفوضة وغير المسلّمة تظهر منفصلة." />
+      <AdminPageHeader title="تقرير المبيعات والأرباح" description="يجمع المبيعات المسلّمة من المتجر مع البيع الخارجي دون تكرار، ويعرض عدد طلبات المتجر منفصلاً." />
 
       <div className="mb-6 flex flex-wrap items-end gap-2">
         {ranges.map((p) => (
@@ -180,7 +229,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/admin/re
             <Input id="report-export-to" name="to" type="date" defaultValue={to} required dir="ltr" />
           </Field>
           <Button type="submit">تنزيل التقرير</Button>
-          <p className="w-full text-xs text-muted">يشمل ملخص المبيعات والأرباح، الأداء اليومي، طرق الدفع، والمنتجات الأكثر مبيعاً.</p>
+          <p className="w-full text-xs text-muted">يشمل مبيعات المتجر والخارج، البيع حسب المصدر، الأداء اليومي، طرق الدفع، والمنتجات الأكثر مبيعاً.</p>
         </form>
       </Panel>
 
@@ -192,18 +241,18 @@ export default async function ReportsPage({ searchParams }: PageProps<"/admin/re
         ) : (
           <div className="p-4">
             <p className="mb-4 text-sm text-muted">
-              الأداء الفعلي من بداية السنة حتى {goalYearEnd}. تُحتسب الطلبات بعد تسليمها فقط.
+              الأداء الفعلي من بداية السنة حتى {goalYearEnd}. يجمع صافي المبيعات والأرباح من المتجر والبيع الخارجي.
             </p>
             <div className="grid gap-3 md:grid-cols-3">
               <GoalCard
-                label="صافي المبيعات"
-                actual={annual.net_sales}
+                label="صافي المبيعات · المتجر والخارجي"
+                actual={annualNetSales}
                 target={Number(annualGoal?.revenue_target ?? 0)}
                 format={formatPrice}
               />
               <GoalCard
                 label="صافي الأرباح · د.ل"
-                actual={annual.profit}
+                actual={annualProfit}
                 target={Number(annualGoal?.profit_target ?? 0)}
                 format={formatPrice}
               />
@@ -228,15 +277,16 @@ export default async function ReportsPage({ searchParams }: PageProps<"/admin/re
       </Panel>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard label="صافي المبيعات" value={formatPrice(r.net_sales)} hint={`${formatNumber(r.orders_count)} طلب مسلّم · ${formatNumber(r.items_sold)} قطعة`} />
+        <StatCard label="صافي المبيعات · المتجر والخارجي" value={formatPrice(combinedNetSales)} hint={`${formatNumber(r.orders_count)} طلب متجر · ${formatNumber(external.sales_count)} بيع خارجي · ${formatNumber(combinedItems)} قطعة`} />
         <StatCard
           label="صافي الربح · USD"
-          value={currentRate > 0 ? formatUsd(r.profit / currentRate) : "—"}
-          tone={r.profit >= 0 ? "success" : "danger"}
-          hint={`${formatPrice(r.profit)} · بسعر الصرف الحالي ${currentRate || "غير مضبوط"} د.ل لكل دولار · هامش ${margin}%`}
+          value={currentRate > 0 ? formatUsd(combinedProfit / currentRate) : "—"}
+          tone={combinedProfit >= 0 ? "success" : "danger"}
+          hint={`${formatPrice(combinedProfit)} · بسعر الصرف الحالي ${currentRate || "غير مضبوط"} د.ل لكل دولار · هامش ${margin}%`}
         />
-        <StatCard label="تكلفة المنتجات المباعة" value={formatPrice(r.cost)} />
+        <StatCard label="تكلفة المنتجات المباعة" value={formatPrice(r.cost + Number(external.cost_lyd ?? 0))} />
         <StatCard label="متوسط قيمة الطلب" value={formatPrice(r.orders_count ? Math.round(r.net_sales / r.orders_count) : 0)} />
+        <StatCard label="المبيعات الخارجية" value={formatPrice(external.net_sales_lyd)} hint={`${formatNumber(external.sales_count)} عملية · ${formatNumber(external.items_sold)} قطعة`} />
         <StatCard label="المبيعات قبل الخصومات" value={formatPrice(r.gross_sales)} />
         <StatCard label="خصومات المنتجات" value={formatPrice(r.product_discounts)} tone="warning" hint="الفرق بين السعر الأصلي وسعر البيع المقرّب" />
         <StatCard label="خصومات الكوبونات" value={formatPrice(r.coupon_discounts)} tone="warning" />
@@ -244,19 +294,32 @@ export default async function ReportsPage({ searchParams }: PageProps<"/admin/re
         <StatCard label="الطلبيات الراجعة" value={formatNumber(r.returned_orders_count)} hint={`قيمة الطلبات: ${formatPrice(r.returned_orders_total)} · غير محسوبة كمبيعات`} />
       </div>
 
+      <Panel title="المبيعات الخارجية حسب المصدر" className="mt-6">
+        <div className="grid gap-3 p-4 sm:grid-cols-2">
+          {(external.by_source ?? []).map((source) => (
+            <div key={source.source} className="rounded-xl border border-border bg-surface-2/50 p-4">
+              <p className="text-sm font-medium">{source.source === "social_page" ? "صفحات التواصل الاجتماعي" : "بيع حضوري"}</p>
+              <p className="num mt-2 text-lg font-bold">{formatPrice(source.net_sales_lyd)}</p>
+              <p className="mt-1 text-xs text-muted">{formatNumber(source.sales)} عملية</p>
+            </div>
+          ))}
+          {!external.by_source?.length && <p className="text-sm text-muted">لا توجد مبيعات خارجية في هذه الفترة.</p>}
+        </div>
+      </Panel>
+
       <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-[1.4fr_1fr]">
         <Panel title="المبيعات حسب اليوم">
           <Table>
             <thead>
               <tr>
                 <th>اليوم</th>
-                <th>الطلبات</th>
-                <th className="w-2/5">صافي المبيعات</th>
+                <th>طلبات المتجر</th>
+                <th className="w-2/5">صافي المبيعات · المتجر والخارجي</th>
                 <th>الربح</th>
               </tr>
             </thead>
             <tbody>
-              {r.by_day.map((d) => (
+              {combinedByDay.map((d) => (
                 <tr key={d.day}>
                   <td className="num">{d.day}</td>
                   <td className="num">{d.orders}</td>
@@ -269,7 +332,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/admin/re
                   <td className={cn("num font-semibold", d.profit >= 0 ? "text-success" : "text-danger")}>{formatPrice(d.profit)}</td>
                 </tr>
               ))}
-              {!r.by_day.length && (
+              {!combinedByDay.length && (
                 <tr>
                   <td colSpan={4} className="py-8 text-center text-muted">لا توجد مبيعات في هذه الفترة</td>
                 </tr>
@@ -304,7 +367,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/admin/re
             </tr>
           </thead>
           <tbody>
-            {r.top_products.map((p) => (
+            {topProducts.map((p) => (
               <tr key={p.name}>
                 <td>{p.name}</td>
                 <td className="num">{p.quantity}</td>
@@ -313,7 +376,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/admin/re
                 <td className="num font-semibold text-success">{formatPrice(p.profit)}</td>
               </tr>
             ))}
-            {!r.top_products.length && (
+            {!topProducts.length && (
               <tr>
                 <td colSpan={5} className="py-8 text-center text-muted">لا توجد مبيعات في هذه الفترة</td>
               </tr>
