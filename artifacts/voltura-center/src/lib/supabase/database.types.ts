@@ -51,27 +51,27 @@ export type Database = {
                 },
             "accounting_expense_payments": {
                   Row: {
-                    "amount_lyd": number,"bank_name": string | null,"created_at": string,"created_by": string | null,"expense_id": number,"id": number,"notes": string | null,"paid_on": string,"payment_method": Database["public"]['Enums']["payment_method"]
+                    "amount_lyd": number,"bank_name": string | null,"created_at": string,"created_by": string | null,"expense_id": number,"id": number,"notes": string | null,"paid_on": string,"payment_method": Database["public"]['Enums']["payment_method"],"treasury_account_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "amount_lyd": number,"bank_name"?: string | null,"created_at"?: string,"created_by"?: string | null,"expense_id": number,"id"?: never,"notes"?: string | null,"paid_on": string,"payment_method": Database["public"]['Enums']["payment_method"]
+                    "amount_lyd": number,"bank_name"?: string | null,"created_at"?: string,"created_by"?: string | null,"expense_id": number,"id"?: never,"notes"?: string | null,"paid_on": string,"payment_method": Database["public"]['Enums']["payment_method"],"treasury_account_id"?: string | null
                   }
                   Update: {
-                    "amount_lyd"?: number,"bank_name"?: string | null,"created_at"?: string,"created_by"?: string | null,"expense_id"?: number,"id"?: never,"notes"?: string | null,"paid_on"?: string,"payment_method"?: Database["public"]['Enums']["payment_method"]
+                    "amount_lyd"?: number,"bank_name"?: string | null,"created_at"?: string,"created_by"?: string | null,"expense_id"?: number,"id"?: never,"notes"?: string | null,"paid_on"?: string,"payment_method"?: Database["public"]['Enums']["payment_method"],"treasury_account_id"?: string | null
                   }
                   Relationships: []
                 },
             "accounting_external_income": {
                   Row: {
-                    "amount_lyd": number,"amount_original": number,"bank_name": string | null,"category": string,"created_at": string,"created_by": string | null,"currency": string,"description": string,"exchange_rate_lyd": number,"id": number,"payment_method": Database["public"]['Enums']["payment_method"],"received_on": string
+                    "amount_lyd": number,"amount_original": number,"bank_name": string | null,"category": string,"created_at": string,"created_by": string | null,"currency": string,"description": string,"exchange_rate_lyd": number,"id": number,"payment_method": Database["public"]['Enums']["payment_method"],"received_on": string,"treasury_account_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "amount_lyd": number,"amount_original": number,"bank_name"?: string | null,"category": string,"created_at"?: string,"created_by"?: string | null,"currency": string,"description": string,"exchange_rate_lyd": number,"id"?: never,"payment_method": Database["public"]['Enums']["payment_method"],"received_on": string
+                    "amount_lyd": number,"amount_original": number,"bank_name"?: string | null,"category": string,"created_at"?: string,"created_by"?: string | null,"currency": string,"description": string,"exchange_rate_lyd": number,"id"?: never,"payment_method": Database["public"]['Enums']["payment_method"],"received_on": string,"treasury_account_id"?: string | null
                   }
                   Update: {
-                    "amount_lyd"?: number,"amount_original"?: number,"bank_name"?: string | null,"category"?: string,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"description"?: string,"exchange_rate_lyd"?: number,"id"?: never,"payment_method"?: Database["public"]['Enums']["payment_method"],"received_on"?: string
+                    "amount_lyd"?: number,"amount_original"?: number,"bank_name"?: string | null,"category"?: string,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"description"?: string,"exchange_rate_lyd"?: number,"id"?: never,"payment_method"?: Database["public"]['Enums']["payment_method"],"received_on"?: string,"treasury_account_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -132,6 +132,58 @@ isOneToOne: false
                   }
                   Update: {
                     "created_at"?: string,"email"?: string | null,"id"?: never,"is_active"?: boolean,"name"?: string,"notes"?: string | null,"phone"?: string | null,"updated_at"?: string
+                  }
+                  Relationships: []
+                },
+            "treasury_accounts": {
+                  Row: {
+                    "currency": string,"id": string,"name": string,"opening_balance": number,"opening_on": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "currency": string,"id": string,"name": string,"opening_balance"?: number,"opening_on"?: string,"updated_at"?: string
+                  }
+                  Update: {
+                    "currency"?: string,"id"?: string,"name"?: string,"opening_balance"?: number,"opening_on"?: string,"updated_at"?: string
+                  }
+                  Relationships: []
+                },
+            "treasury_transactions": {
+                  Row: {
+                    "account_id": string,"amount_lyd": number,"amount_original": number,"created_at": string,"created_by": string | null,"direction": string,"effective_on": string,"id": number,"notes": string | null,"source_ref": string,"source_type": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "account_id": string,"amount_lyd": number,"amount_original": number,"created_at"?: string,"created_by"?: string | null,"direction": string,"effective_on": string,"id"?: never,"notes"?: string | null,"source_ref": string,"source_type": string
+                  }
+                  Update: {
+                    "account_id"?: string,"amount_lyd"?: number,"amount_original"?: number,"created_at"?: string,"created_by"?: string | null,"direction"?: string,"effective_on"?: string,"id"?: never,"notes"?: string | null,"source_ref"?: string,"source_type"?: string
+                  }
+                  Relationships: []
+                },
+            "manual_sales": {
+                  Row: {
+                    "account_id": string,"created_at": string,"created_by": string | null,"currency": string,"exchange_rate_lyd": number,"id": string,"idempotency_key": string,"sale_date": string,"source": string,"source_name": string | null,"total_lyd": number,"total_original": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "account_id": string,"created_at"?: string,"created_by"?: string | null,"currency": string,"exchange_rate_lyd": number,"id"?: string,"idempotency_key": string,"sale_date": string,"source": string,"source_name"?: string | null,"total_lyd": number,"total_original": number
+                  }
+                  Update: {
+                    "account_id"?: string,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"exchange_rate_lyd"?: number,"id"?: string,"idempotency_key"?: string,"sale_date"?: string,"source"?: string,"source_name"?: string | null,"total_lyd"?: number,"total_original"?: number
+                  }
+                  Relationships: []
+                },
+            "manual_sale_items": {
+                  Row: {
+                    "cost_total_lyd": number,"id": number,"line_total": number,"product_id": number,"product_name": string,"quantity": number,"sale_id": string,"sku": string | null,"unit_cost_lyd": number,"unit_price": number,"variant_id": number | null,"variant_name": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "cost_total_lyd"?: number,"id"?: never,"line_total": number,"product_id": number,"product_name": string,"quantity": number,"sale_id": string,"sku"?: string | null,"unit_cost_lyd"?: number,"unit_price": number,"variant_id"?: number | null,"variant_name"?: string | null
+                  }
+                  Update: {
+                    "cost_total_lyd"?: number,"id"?: never,"line_total"?: number,"product_id"?: number,"product_name"?: string,"quantity"?: number,"sale_id"?: string,"sku"?: string | null,"unit_cost_lyd"?: number,"unit_price"?: number,"variant_id"?: number | null,"variant_name"?: string | null
                   }
                   Relationships: []
                 },
@@ -597,14 +649,14 @@ isOneToOne: false
                   ]
                 },"supplier_payments": {
                   Row: {
-                    "amount_lyd": number,"amount_usd": number | null,"bank_name": string | null,"created_at": string,"created_by": string | null,"exchange_rate": number | null,"id": number,"notes": string | null,"paid_on": string,"payment_method": Database["public"]['Enums']["payment_method"],"receipt_id": string
+                    "amount_lyd": number,"amount_usd": number | null,"bank_name": string | null,"created_at": string,"created_by": string | null,"exchange_rate": number | null,"id": number,"notes": string | null,"paid_on": string,"payment_method": Database["public"]['Enums']["payment_method"],"receipt_id": string,"treasury_account_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "amount_lyd": number,"amount_usd"?: number | null,"bank_name"?: string | null,"created_at"?: string,"created_by"?: string | null,"exchange_rate"?: number | null,"id"?: never,"notes"?: string | null,"paid_on": string,"payment_method": Database["public"]['Enums']["payment_method"],"receipt_id": string
+                    "amount_lyd": number,"amount_usd"?: number | null,"bank_name"?: string | null,"created_at"?: string,"created_by"?: string | null,"exchange_rate"?: number | null,"id"?: never,"notes"?: string | null,"paid_on": string,"payment_method": Database["public"]['Enums']["payment_method"],"receipt_id": string,"treasury_account_id"?: string | null
                   }
                   Update: {
-                    "amount_lyd"?: number,"amount_usd"?: number | null,"bank_name"?: string | null,"created_at"?: string,"created_by"?: string | null,"exchange_rate"?: number | null,"id"?: never,"notes"?: string | null,"paid_on"?: string,"payment_method"?: Database["public"]['Enums']["payment_method"],"receipt_id"?: string
+                    "amount_lyd"?: number,"amount_usd"?: number | null,"bank_name"?: string | null,"created_at"?: string,"created_by"?: string | null,"exchange_rate"?: number | null,"id"?: never,"notes"?: string | null,"paid_on"?: string,"payment_method"?: Database["public"]['Enums']["payment_method"],"receipt_id"?: string,"treasury_account_id"?: string | null
                   }
                   Relationships: []
                 },"tracking_failures": {

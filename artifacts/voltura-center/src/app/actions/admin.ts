@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { requireAdmin, requireProductManager } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
@@ -38,7 +39,7 @@ import { hijriYearAnniversary } from "@/lib/hijri-calendar";
 import { formatDate } from "@/lib/format";
 import { customerWhatsAppLink, orderStatusMessage } from "@/lib/whatsapp";
 
-export type ActionResult = { ok: boolean; message: string; id?: number; whatsappUrl?: string; updatedStatus?: string };
+export type ActionResult = { ok: boolean; message: string; id?: number; whatsappUrl?: string; updatedStatus?: string; nextIdempotencyKey?: string };
 
 const bool = (fd: FormData, key: string) => fd.get(key) === "on" || fd.get(key) === "true";
 const str = (fd: FormData, key: string) => (fd.get(key) as string | null) ?? undefined;
@@ -931,7 +932,7 @@ export async function saveExternalSale(_: ActionResult | null, fd: FormData): Pr
   revalidatePath("/admin/reports");
   revalidatePath("/admin/zakat");
   revalidatePath("/admin/products");
-  return { ok: true, message: "تم تسجيل البيع الخارجي وخصم الكميات من المخزون" };
+  return { ok: true, message: "تم تسجيل البيع الخارجي وخصم الكميات من المخزون", nextIdempotencyKey: randomUUID() };
 }
 
 export async function recordAccountingExpensePayment(_: ActionResult | null, fd: FormData): Promise<ActionResult> {

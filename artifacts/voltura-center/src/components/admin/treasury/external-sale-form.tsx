@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useMemo, useState } from "react";
+import { useActionState, useMemo, useState } from "react";
 import { Check, ChevronDown, CircleAlert, Plus, ReceiptText, ShieldCheck, Trash2 } from "lucide-react";
 import { saveExternalSale, type ActionResult } from "@/app/actions/admin";
 import { Button } from "@/components/ui/button";
@@ -41,16 +41,11 @@ export function ExternalSaleForm({
   idempotencyKey: string;
 }) {
   const [state, formAction, pending] = useActionState(saveExternalSale, null as ActionResult | null);
-  const [idempotencyKey, setIdempotencyKey] = useState(initialIdempotencyKey);
   const [currency, setCurrency] = useState<Currency>("LYD");
   const [source, setSource] = useState<"social_page" | "in_person">("social_page");
   const [lines, setLines] = useState<SaleLine[]>([emptyLine(1)]);
   const [nextKey, setNextKey] = useState(2);
   const [reviewed, setReviewed] = useState(false);
-
-  useEffect(() => {
-    if (state?.ok) setIdempotencyKey(crypto.randomUUID());
-  }, [state]);
 
   const compatibleAccounts = useMemo(
     () => accounts.filter((account) => account.currency === currency),
@@ -135,7 +130,7 @@ export function ExternalSaleForm({
   return (
     <form action={formAction} className="space-y-5" onChange={() => setReviewed(false)}>
       <input type="hidden" name="items" value={serializedItems} />
-      <input type="hidden" name="idempotencyKey" value={idempotencyKey} />
+        <input type="hidden" name="idempotencyKey" value={state?.nextIdempotencyKey ?? initialIdempotencyKey} />
 
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="مصدر البيع" htmlFor="external-sale-source">

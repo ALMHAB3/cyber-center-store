@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useActionState } from "react";
 import type { ActionResult } from "@/app/actions/admin";
 import { Button } from "@/components/ui/button";
@@ -27,14 +27,11 @@ export function AccountingPaymentForm({
   const [currency, setCurrency] = useState<"USD" | "LYD">("USD");
   const [amount, setAmount] = useState(remainingUsd.toFixed(2));
   const compatibleAccounts = useMemo(() => accounts.filter((account) => account.currency === currency), [accounts, currency]);
-  const [accountId, setAccountId] = useState("");
+  const [accountIds, setAccountIds] = useState<Record<"USD" | "LYD", string>>({ USD: "", LYD: "" });
+  const selectedAccount = compatibleAccounts.some((account) => account.id === accountIds[currency])
+    ? accountIds[currency]
+    : compatibleAccounts[0]?.id ?? "";
   const remaining = currency === "USD" ? remainingUsd : remainingLyd;
-
-  useEffect(() => {
-    if (!compatibleAccounts.some((account) => account.id === accountId)) {
-      setAccountId(compatibleAccounts[0]?.id ?? "");
-    }
-  }, [accountId, compatibleAccounts]);
 
   return (
     <form action={formAction} className="flex min-w-52 flex-col gap-2">
@@ -67,8 +64,8 @@ export function AccountingPaymentForm({
       <Input name="paidOn" type="date" defaultValue={defaultDate} required dir="ltr" aria-label="تاريخ الدفع" />
       <Select
         name="accountId"
-        value={accountId}
-        onChange={(event) => setAccountId(event.target.value)}
+        value={selectedAccount}
+        onChange={(event) => setAccountIds((current) => ({ ...current, [currency]: event.target.value }))}
         required
         aria-label="حساب دفع المورد"
       >
