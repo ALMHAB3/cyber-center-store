@@ -37,6 +37,7 @@ import {
 import { createVanexShipment, vanexConfigured } from "@/lib/vanex";
 import { hijriYearAnniversary } from "@/lib/hijri-calendar";
 import { formatDate } from "@/lib/format";
+import { receiptEditLockMessage, receiptEditLockReason } from "@/lib/inventory-receipt-edit-policy";
 import { customerWhatsAppLink, orderStatusMessage } from "@/lib/whatsapp";
 import { libyanPhone } from "@/lib/validation";
 
@@ -473,6 +474,27 @@ export async function editInventoryReceipt(_: ActionResult | null, fd: FormData)
 
   const d = parsed.data;
   const supabase = await createClient();
+  const [
+    { data: receipt, error: receiptError },
+    { count: paymentCount, error: paymentError },
+  ] = await Promise.all([
+    supabase.from("inventory_receipts")
+      .select("created_at,paid_before_system_lyd")
+      .eq("id", d.receiptId)
+      .maybeSingle(),
+    supabase.from("supplier_payments")
+      .select("id", { count: "exact", head: true })
+      .eq("receipt_id", d.receiptId),
+  ]);
+  if (receiptError || paymentError || !receipt) {
+    return { ok: false, message: "تعذر التحقق من الفاتورة أو دفعاتها؛ أوقفنا التعديل احتياطياً." };
+  }
+  const editLockReason = receiptEditLockReason(
+    receipt.created_at,
+    Number(receipt.paid_before_system_lyd ?? 0) > 0 || (paymentCount ?? 0) > 0,
+  );
+  if (editLockReason) return { ok: false, message: receiptEditLockMessage(editLockReason) };
+
   if (d.invoiceAttachments.length) {
     const folder = `receipts/edit-${d.receiptId}`;
     const validPath = new RegExp(`^${folder}/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.(pdf|jpg|png|webp)$`, "i");

@@ -10,6 +10,7 @@ import { getUsdRate } from "@/lib/currency-server";
 import { formatUsd, formatUsdCost } from "@/lib/currency";
 import { createClient } from "@/lib/supabase/server";
 import { formatDate, formatNumber, formatPrice, normalizeSearch } from "@/lib/format";
+import { receiptEditLockMessage, receiptEditLockReason } from "@/lib/inventory-receipt-edit-policy";
 import { Pagination } from "@/components/listing/pagination";
 import { requireAdmin } from "@/lib/auth";
 
@@ -237,6 +238,9 @@ export default async function PurchasesPage({ searchParams }: PageProps<"/admin/
                     ? sum + Number(payment.amount_lyd) - Number(payment.amount_usd) * receiptRate
                     : sum, 0)
                   : null;
+                const editLockReason = paymentsResponse?.error
+                  ? null
+                  : receiptEditLockReason(receipt.created_at, paidBefore > 0 || receiptPayments.length > 0);
                 return (
                   <tr key={receipt.id}>
                     <td>
@@ -343,9 +347,15 @@ export default async function PurchasesPage({ searchParams }: PageProps<"/admin/
                     </td>
                     <td>
                       {current.isOwner && (
-                        <LinkButton href={`/admin/accounting/purchases/${receipt.id}/edit`} variant="outline" size="sm">
-                          تعديل الفاتورة
-                        </LinkButton>
+                        paymentsResponse?.error ? (
+                          <span className="text-xs text-danger">تعذر التحقق من الدفعات؛ أوقفنا التعديل احتياطياً.</span>
+                        ) : editLockReason ? (
+                          <span className="text-xs text-muted" role="status">{receiptEditLockMessage(editLockReason)}</span>
+                        ) : (
+                          <LinkButton href={`/admin/accounting/purchases/${receipt.id}/edit`} variant="outline" size="sm">
+                            تعديل الفاتورة
+                          </LinkButton>
+                        )
                       )}
                     </td>
                   </tr>

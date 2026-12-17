@@ -1,9 +1,11 @@
 import { notFound } from "next/navigation";
 import { EditPurchaseReceiptForm } from "@/components/admin/accounting/edit-purchase-receipt-form";
-import { AdminPageHeader } from "@/components/admin/ui";
+import { AdminPageHeader, Panel } from "@/components/admin/ui";
+import { LinkButton } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/server";
 import { getUsdRate } from "@/lib/currency-server";
 import { requireAdmin } from "@/lib/auth";
+import { receiptEditLockMessage, receiptEditLockReason } from "@/lib/inventory-receipt-edit-policy";
 
 export const metadata = { title: "تعديل فاتورة الشحن" };
 
@@ -19,6 +21,36 @@ export default async function EditPurchaseReceiptPage({ params }: PageProps<"/ad
     getUsdRate(),
   ]);
   if (!receipt) notFound();
+  const { data: paymentRows, error: paymentError } = await supabase
+    .from("supplier_payments")
+    .select("amount_lyd")
+    .eq("receipt_id", id);
+  const paidBefore = Number(receipt.paid_before_system_lyd ?? 0);
+  const paidTotalLyd = paidBefore + (paymentRows ?? []).reduce((sum, payment) => sum + Number(payment.amount_lyd), 0);
+  const editLockReason = paymentError
+    ? null
+    : receiptEditLockReason(receipt.created_at, paidBefore > 0 || (paymentRows?.length ?? 0) > 0);
+
+  if (paymentError || editLockReason) {
+    return (
+      <div className="flex flex-col gap-5">
+        <AdminPageHeader
+          title="تعديل فاتورة الشحن"
+          description={`${receipt.invoice_ref || id.slice(0, 8)}`}
+        />
+        <Panel title="لا يمكن تعديل هذه الفاتورة">
+          <div className="flex flex-col items-start gap-4 p-4">
+            <p className="text-sm leading-6 text-muted" role={paymentError ? "alert" : "status"}>
+              {paymentError
+                ? "تعذر التحقق من سجل الدفعات؛ أوقفنا التعديل احتياطياً."
+                : receiptEditLockMessage(editLockReason!)}
+            </p>
+            <LinkButton href="/admin/accounting/purchases" variant="outline">العودة إلى الفواتير</LinkButton>
+          </div>
+        </Panel>
+      </div>
+    );
+  }
 
   const [
     { data: items, error: itemsError },
@@ -83,20 +115,12 @@ export default async function EditPurchaseReceiptPage({ params }: PageProps<"/ad
     const { data, error } = await supabase.storage.from("supplier-invoices").createSignedUrl(attachment.object_path, 300);
     return { fileName: attachment.file_name, signedUrl: error ? null : data.signedUrl };
   }));
-  const paidBefore = Number(receipt.paid_before_system_lyd ?? 0);
-  const { data: paymentRows, error: paymentError } = await supabase
-    .from("supplier_payments")
-    .select("amount_lyd")
-    .eq("receipt_id", id);
-  const paidTotalLyd = paidBefore + (paymentRows ?? []).reduce((sum, payment) => sum + Number(payment.amount_lyd), 0);
   const lockNotice = !receipt.exchange_rate
     ? "هذه فاتورة قديمة بلا سعر صرف محفوظ؛ يمكنك تعديل رقم الفاتورة والملاحظات فقط."
     : movementError
       ? "تعذر التحقق من حركات المخزون؛ أوقفنا تعديل الأصناف والتكاليف احتياطياً."
       : movements?.length
         ? "توجد حركة مخزون سالبة بعد تسجيل الفاتورة؛ لذلك تبقى الأصناف والكميات والتكاليف والتاريخ ثابتة. يمكنك تعديل رقم الفاتورة والملاحظات فقط."
-        : paymentError
-          ? "تعذر التحقق من الدفعات؛ أوقفنا التعديل المالي احتياطياً."
           : null;
 
   return (
@@ -105,11 +129,6 @@ export default async function EditPurchaseReceiptPage({ params }: PageProps<"/ad
         title="تعديل فاتورة الشحن"
         description={`${receipt.invoice_ref || id.slice(0, 8)} · ${supplierName}`}
       />
-      {paymentError && (
-        <p className="rounded-xl border border-danger/30 bg-danger/10 p-3 text-sm text-danger" role="alert">
-          تعذر تحميل إجمالي الدفعات؛ لا تحفظ التعديل حتى تتأكد من سجل السداد.
-        </p>
-      )}
       <EditPurchaseReceiptForm
         receiptId={receipt.id}
         supplierId={receipt.supplier_id}
