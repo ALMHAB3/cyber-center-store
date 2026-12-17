@@ -55,13 +55,14 @@ export async function GET(request: NextRequest) {
     total: number;
     payment_total: number;
     payment_currency: string;
+    payment_exchange_rate_lyd: number | null;
     status: string;
     payment_method: string;
     created_at: string;
   }[] = [];
   for (let offset = 0; ; offset += pageSize) {
     let query = supabase.from("orders")
-      .select("id,order_number,customer_name,phone,city_name,subtotal,product_discount,coupon_discount,delivery_fee,total,payment_total,payment_currency,status,payment_method,created_at")
+      .select("id,order_number,customer_name,phone,city_name,subtotal,product_discount,coupon_discount,delivery_fee,total,payment_total,payment_currency,payment_exchange_rate_lyd,status,payment_method,created_at")
       .gte("created_at", tripoliStart(from))
       .lt("created_at", tripoliEndExclusive(to))
       .order("created_at", { ascending: true })
@@ -101,7 +102,7 @@ export async function GET(request: NextRequest) {
     "المنتج", "الكمية", "السعر الأصلي بالدينار", "سعر البيع للوحدة بالدينار", "إجمالي المنتج بالدينار",
     "سعر البيع للوحدة بالدولار", "إجمالي المنتج بالدولار",
     "المجموع قبل الخصم بالدينار", "خصم المنتجات بالدينار", "خصم الكوبون بالدينار", "رسوم التوصيل بالدينار",
-    "عملة السداد", "المبلغ المطلوب", "الإجمالي المحاسبي بالدينار",
+    "عملة السداد", "المبلغ المطلوب", "سعر الدولار وقت الطلب بالدينار", "الإجمالي المحاسبي بالدينار",
   ]];
   for (const order of orders) {
     const orderItems = itemsByOrder.get(order.id) ?? [];
@@ -128,6 +129,7 @@ export async function GET(request: NextRequest) {
         order.delivery_fee,
         order.payment_currency,
         order.payment_total,
+        order.payment_exchange_rate_lyd ?? "",
         order.total,
       ]);
     }

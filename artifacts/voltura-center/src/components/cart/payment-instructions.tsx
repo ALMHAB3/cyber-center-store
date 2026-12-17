@@ -3,9 +3,18 @@
 import { useState } from "react";
 import { Check, Copy } from "lucide-react";
 import { paymentMethods, type PaymentMethod } from "@/lib/site";
+import type { Currency } from "@/lib/currency";
 import { Button } from "@/components/ui/button";
 
-export function PaymentInstructions({ method, showAccount = true }: { method: PaymentMethod; showAccount?: boolean }) {
+export function PaymentInstructions({
+  method,
+  showAccount = true,
+  currency = "LYD",
+}: {
+  method: PaymentMethod;
+  showAccount?: boolean;
+  currency?: Currency;
+}) {
   const details = paymentMethods[method];
   const account = showAccount && "account" in details ? details.account : undefined;
   const [copiedNumber, setCopiedNumber] = useState("");
@@ -25,7 +34,11 @@ export function PaymentInstructions({ method, showAccount = true }: { method: Pa
 
   return (
     <div className="mt-3 rounded-xl bg-surface-2 px-3.5 py-3 text-sm leading-6">
-      <p className="text-muted">{details.instructions}</p>
+      <p className="text-muted">
+        {method === "cash"
+          ? `يُدفع ${currency === "USD" ? "بالدولار" : "بالدينار الليبي"} نقداً عند الاستلام.`
+          : details.instructions}
+      </p>
       {account && (
         <div className="mt-3 rounded-lg border border-border bg-surface p-3">
           <dl className="grid gap-2">

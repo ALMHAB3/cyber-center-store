@@ -86,6 +86,12 @@ export default async function AdminOrderPage({ params }: PageProps<"/admin/order
               <div><dt className="text-xs text-muted">الهاتف</dt><dd className="num font-semibold" dir="ltr" style={{ textAlign: "end" }}>{order.phone}</dd></div>
               <div><dt className="text-xs text-muted">العنوان</dt><dd className="font-semibold">{order.city_name}، {order.address}</dd></div>
               <div><dt className="text-xs text-muted">الدفع</dt><dd className="font-semibold">{paymentMethods[order.payment_method].label} · {order.payment_currency}</dd></div>
+              {order.payment_currency === "USD" && order.payment_exchange_rate_lyd !== null && (
+                <div>
+                  <dt className="text-xs text-muted">سعر الصرف وقت الطلب</dt>
+                  <dd className="num font-semibold" dir="ltr">1 USD = {order.payment_exchange_rate_lyd.toFixed(4)} LYD</dd>
+                </div>
+              )}
               {(order.payment_method === "onepay" || order.payment_method === "lypay") && (
                 <div className="rounded-xl border border-primary-strong/20 bg-primary/5 p-3">
                   <p className="text-xs text-muted">حساب التحويل: مصرف شمال أفريقيا</p>

@@ -32,8 +32,9 @@ set search_path = ''
 as $$
 begin
   if current_setting('app.place_order_payment_choice', true) is distinct from 'on' then
-    if tg_op = 'INSERT'
-       or (new.payment_currency, new.payment_total, new.payment_exchange_rate_lyd)
+    if tg_op = 'INSERT' then
+      raise exception 'لا يمكن تعديل عملة الدفع أو مبلغها مباشرة';
+    elsif (new.payment_currency, new.payment_total, new.payment_exchange_rate_lyd)
           is distinct from
           (old.payment_currency, old.payment_total, old.payment_exchange_rate_lyd) then
       raise exception 'لا يمكن تعديل عملة الدفع أو مبلغها مباشرة';

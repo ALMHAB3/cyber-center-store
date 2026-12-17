@@ -5,3 +5,4 @@
 - [Order status workflow](order-status-workflow.md) — no cancelled status; rejected and undelivered orders are final and return stock.
 - [Delivery pricing](delivery-pricing.md) — keep unquoted delivery fees out of order totals; show the stated office and home-delivery ranges.
 - [Supabase CLI workdir](supabase-cli-workdir.md) — use an absolute `--workdir` when invoking the CLI through a filtered pnpm package command.
+- [Temporary PostgreSQL tests](temporary-postgres-tests.md) — isolate local clusters with a temp socket and explicit `PGHOST`/`PGPORT` to avoid the shared database.

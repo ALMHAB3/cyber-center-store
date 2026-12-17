@@ -113,7 +113,7 @@ export function CheckoutForm({
   const total = saleTotal - couponDiscount;
   const paymentSubtotal = paymentCurrency === "USD" ? subtotalUsd : subtotal;
   const paymentProductDiscount = paymentCurrency === "USD" ? subtotalUsd - saleTotalUsd : subtotal - saleTotal;
-  const paymentTotal = paymentCurrency === "USD" ? saleTotalUsd - couponDiscountPayment : total;
+  const paymentTotal = paymentCurrency === "USD" ? Math.max(0, saleTotalUsd - couponDiscountPayment) : total;
   const formatPaymentAmount = (value: number) => paymentCurrency === "USD" ? formatUsd(value) : formatPrice(value);
   const availablePaymentMethods = checkoutPaymentMethods[paymentCurrency];
   const errors = formState.errors;
@@ -358,7 +358,7 @@ export function CheckoutForm({
               );
             })}
           </div>
-          <PaymentInstructions method={payment} showAccount={false} />
+          <PaymentInstructions method={payment} showAccount={false} currency={paymentCurrency} />
         </section>
       </div>
 
