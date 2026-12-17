@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BarChart3, Coins, Settings, FolderTree, Image as ImageIcon, LayoutDashboard, MapPinned, Package, Receipt, Store, Tag, Ticket, Truck, Users } from "lucide-react";
+import { BarChart3, Coins, FileBadge, Settings, FolderTree, Image as ImageIcon, LayoutDashboard, MapPinned, Package, Receipt, Store, Tag, Ticket, Truck, Users } from "lucide-react";
 import { cn } from "@/lib/cn";
 
 const ownerLinks = [
   { href: "/admin", label: "الرئيسية", icon: LayoutDashboard },
   { href: "/admin/orders", label: "الطلبات", icon: Receipt },
+  { href: "/admin/warranties", label: "فواتير الضمان", icon: FileBadge },
   { href: "/admin/products", label: "المنتجات", icon: Package },
   { href: "/admin/daily-sales", label: "المبيعات اليومية", icon: BarChart3 },
   { href: "/admin/reports", label: "التقارير", icon: BarChart3 },

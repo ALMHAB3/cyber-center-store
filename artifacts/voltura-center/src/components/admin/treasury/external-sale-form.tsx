@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useMemo, useState } from "react";
+import Link from "next/link";
 import { Check, ChevronDown, CircleAlert, Plus, ReceiptText, ShieldCheck, Trash2 } from "lucide-react";
 import { saveExternalSale, type ActionResult } from "@/app/actions/admin";
 import { Button } from "@/components/ui/button";
@@ -14,11 +15,12 @@ type Product = {
   priceLyd: number;
   priceUsd: number;
   discountPercent: number;
+  warrantyMonths: number;
   variants: { id: number; colorName: string; sku: string | null; stock: number }[];
 };
 
 type Account = { id: string; name: string; currency: "LYD" | "USD" };
-type SaleLine = { key: number; productId: string; variantId: string; quantity: string; unitPrice: string };
+type SaleLine = { key: number; productId: string; variantId: string; quantity: string; unitPrice: string; serialNumbersText: string };
 type Currency = "LYD" | "USD";
 type PaymentMethod = "cash" | "bank_transfer" | "onepay" | "lypay";
 
@@ -27,7 +29,11 @@ const money = (value: number, currency: Currency) =>
   `${new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value)} ${currencyLabel[currency]}`;
 
 function emptyLine(key: number): SaleLine {
-  return { key, productId: "", variantId: "none", quantity: "1", unitPrice: "" };
+  return { key, productId: "", variantId: "none", quantity: "1", unitPrice: "", serialNumbersText: "" };
+}
+
+function serialNumbersFromText(value: string): string[] {
+  return value.split(/\r?\n/).map((serial) => serial.trim()).filter(Boolean);
 }
 
 export function ExternalSaleForm({
@@ -74,6 +80,7 @@ export function ExternalSaleForm({
           variantId: line.variantId && line.variantId !== "none" ? Number(line.variantId) : null,
           quantity: Number(line.quantity),
           unitPrice: Number(line.unitPrice),
+          serialNumbers: serialNumbersFromText(line.serialNumbersText),
         })),
     );
   }, [lines]);
@@ -124,12 +131,17 @@ export function ExternalSaleForm({
   function changeProduct(key: number, value: string) {
     const product = products.find((item) => item.id === Number(value));
     if (!product) {
-      updateLine(key, { productId: "", variantId: "none", unitPrice: "" });
+      updateLine(key, { productId: "", variantId: "none", unitPrice: "", serialNumbersText: "" });
       return;
     }
     const base = currency === "LYD" ? product.priceLyd : product.priceUsd;
     const discounted = base * (1 - Math.max(0, product.discountPercent) / 100);
-    updateLine(key, { productId: value, variantId: product.variants.length ? "" : "none", unitPrice: discounted.toFixed(2) });
+    updateLine(key, {
+      productId: value,
+      variantId: product.variants.length ? "" : "none",
+      unitPrice: discounted.toFixed(2),
+      serialNumbersText: "",
+    });
   }
 
   function availableFor(product: Product, variantId: string) {
@@ -143,9 +155,13 @@ export function ExternalSaleForm({
     const product = selectedProducts[index];
     if (!product || Number(line.quantity) < 1 || !Number.isInteger(Number(line.quantity)) || Number(line.unitPrice) <= 0) return true;
     if (product.variants.length > 0 && (!line.variantId || line.variantId === "none")) return true;
+    const serialNumbers = serialNumbersFromText(line.serialNumbersText);
+    if (serialNumbers.length !== Number(line.quantity) || serialNumbers.some((serial) => serial.length > 120)) return true;
     return Number(line.quantity) > availableFor(product, line.variantId);
   });
-  const canSubmit = !pending && !hasInvalidLine && accountIsReady && lines.length > 0;
+  const allSerials = lines.flatMap((line) => serialNumbersFromText(line.serialNumbersText).map((serial) => serial.toUpperCase()));
+  const hasDuplicateSerials = new Set(allSerials).size !== allSerials.length;
+  const canSubmit = !pending && !hasInvalidLine && !hasDuplicateSerials && accountIsReady && lines.length > 0;
 
   return (
     <form action={formAction} className="space-y-5" onChange={() => setReviewed(false)}>
@@ -284,6 +300,13 @@ export function ExternalSaleForm({
             const product = products.find((item) => item.id === Number(line.productId));
             const available = product ? availableFor(product, line.variantId) : 0;
             const overStock = Boolean(product && Number(line.quantity) > available);
+            const serialNumbers = serialNumbersFromText(line.serialNumbersText);
+            const serialCount = serialNumbers.length;
+            const serialError = serialCount !== Number(line.quantity)
+              ? "يجب أن يساوي عدد الأرقام عدد القطع."
+              : serialNumbers.some((serial) => serial.length > 120)
+                ? "لا يتجاوز الرقم التسلسلي 120 حرفاً."
+                : undefined;
             return (
               <article key={line.key} className="rounded-xl border border-border bg-background p-3 sm:p-4" data-testid={`row-sale-line-${line.key}`}>
                 <div className="mb-3 flex items-center justify-between gap-3">
@@ -322,7 +345,7 @@ export function ExternalSaleForm({
                         value={line.variantId}
                         required
                         data-testid={`select-sale-variant-${line.key}`}
-                        onChange={(event) => updateLine(line.key, { variantId: event.target.value })}
+                        onChange={(event) => updateLine(line.key, { variantId: event.target.value, serialNumbersText: "" })}
                       >
                         <option value="">اختر اللون</option>
                         {product.variants.map((variant) => (
@@ -364,10 +387,34 @@ export function ExternalSaleForm({
                 {product && (
                   <div className={`mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg px-3 py-2 text-xs ${overStock ? "bg-danger/10 text-danger" : "bg-surface-2 text-muted"}`}>
                     <span>{product.sku ? `رمز الصنف: ${product.sku}` : "لا يوجد رمز صنف"}</span>
+                    <span>{product.warrantyMonths > 0 ? `الضمان: ${product.warrantyMonths} شهر` : "لا توجد مدة ضمان مسجلة لهذا المنتج"}</span>
                     <span className="num font-semibold" dir="ltr">
                       {money(Number(line.quantity || 0) * Number(line.unitPrice || 0), currency)}
                     </span>
                   </div>
+                )}
+                {product && (
+                  <Field
+                    className="mt-3"
+                    label={`الأرقام التسلسلية · ${serialCount}/${Number(line.quantity) || 0}`}
+                    htmlFor={`sale-serials-${line.key}`}
+                    hint="اكتب رقماً واحداً في كل سطر، بعدد القطع المباعة."
+                    error={serialError}
+                  >
+                    <textarea
+                      id={`sale-serials-${line.key}`}
+                      value={line.serialNumbersText}
+                      onChange={(event) => updateLine(line.key, { serialNumbersText: event.target.value })}
+                      rows={Math.max(2, Math.min(5, Number(line.quantity) || 2))}
+                      dir="ltr"
+                      spellCheck={false}
+                      autoComplete="off"
+                      placeholder={"SN-001\nSN-002"}
+                      aria-invalid={Boolean(serialError)}
+                      className="min-h-20 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm leading-6 aria-[invalid=true]:border-danger focus:border-primary-strong focus:outline-none focus:ring-2 focus:ring-primary/20"
+                      required
+                    />
+                  </Field>
                 )}
               </article>
             );
@@ -377,6 +424,11 @@ export function ExternalSaleForm({
               <p className="text-sm font-semibold">لا توجد منتجات متاحة للبيع</p>
               <p className="mt-1 text-xs text-muted">أضف المنتجات إلى المخزون قبل تسجيل البيع الخارجي.</p>
             </div>
+          )}
+          {hasDuplicateSerials && (
+            <p className="rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger" role="alert">
+              لا تكرر الرقم التسلسلي نفسه في أكثر من قطعة.
+            </p>
           )}
         </div>
       </section>
@@ -408,6 +460,14 @@ export function ExternalSaleForm({
         <FormMessage tone={state.ok ? "success" : "danger"}>
           {state.ok ? <span className="inline-flex items-center gap-2"><Check size={16} aria-hidden />{state.message}</span> : state.message}
         </FormMessage>
+      )}
+      {state?.ok && state.warrantyInvoiceId && (
+        <Link
+          href={`/admin/warranties/${state.warrantyInvoiceId}`}
+          className="inline-flex min-h-11 items-center justify-center rounded-xl border border-primary-strong/25 bg-primary/5 px-4 text-sm font-semibold text-primary-strong hover:bg-primary/10"
+        >
+          طباعة فاتورة الضمان{state.warrantyInvoiceNumber ? ` · ${state.warrantyInvoiceNumber}` : ""}
+        </Link>
       )}
 
       {!reviewed ? (

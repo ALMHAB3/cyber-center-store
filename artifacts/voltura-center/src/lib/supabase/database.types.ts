@@ -187,6 +187,45 @@ isOneToOne: false
                   }
                   Relationships: []
                 },
+            "warranty_serials": {
+                  Row: {
+                    "created_at": string,"id": number,"manual_sale_item_id": number | null,"order_item_id": number | null,"product_id": number,"serial_number": string,"status": string,"updated_at": string,"variant_id": number | null,"warranty_expires_on": string | null,"warranty_months": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"id"?: never,"manual_sale_item_id"?: number | null,"order_item_id"?: number | null,"product_id": number,"serial_number": string,"status"?: string,"updated_at"?: string,"variant_id"?: number | null,"warranty_expires_on"?: string | null,"warranty_months"?: number
+                  }
+                  Update: {
+                    "created_at"?: string,"id"?: never,"manual_sale_item_id"?: number | null,"order_item_id"?: number | null,"product_id"?: number,"serial_number"?: string,"status"?: string,"updated_at"?: string,"variant_id"?: number | null,"warranty_expires_on"?: string | null,"warranty_months"?: number
+                  }
+                  Relationships: []
+                },
+            "warranty_invoices": {
+                  Row: {
+                    "created_at": string,"currency": string,"customer_city": string,"customer_name": string,"customer_phone": string,"id": string,"invoice_number": string,"manual_sale_id": string | null,"order_id": string | null,"sale_date": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"currency": string,"customer_city": string,"customer_name": string,"customer_phone": string,"id"?: string,"invoice_number"?: string,"manual_sale_id"?: string | null,"order_id"?: string | null,"sale_date": string
+                  }
+                  Update: {
+                    "created_at"?: string,"currency"?: string,"customer_city"?: string,"customer_name"?: string,"customer_phone"?: string,"id"?: string,"invoice_number"?: string,"manual_sale_id"?: string | null,"order_id"?: string | null,"sale_date"?: string
+                  }
+                  Relationships: []
+                },
+            "warranty_invoice_items": {
+                  Row: {
+                    "id": number,"invoice_id": string,"product_id": number | null,"product_name": string,"serial_id": number,"serial_number": string,"sku": string | null,"variant_id": number | null,"variant_name": string | null,"warranty_expires_on": string | null,"warranty_months": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "id"?: never,"invoice_id": string,"product_id"?: number | null,"product_name": string,"serial_id": number,"serial_number": string,"sku"?: string | null,"variant_id"?: number | null,"variant_name"?: string | null,"warranty_expires_on"?: string | null,"warranty_months": number
+                  }
+                  Update: {
+                    "id"?: never,"invoice_id"?: string,"product_id"?: number | null,"product_name"?: string,"serial_id"?: number,"serial_number"?: string,"sku"?: string | null,"variant_id"?: number | null,"variant_name"?: string | null,"warranty_expires_on"?: string | null,"warranty_months"?: number
+                  }
+                  Relationships: []
+                },
             "addresses": {
                   Row: {
                     "city_id": number,"created_at": string,"details": string,"id": number,"is_default": boolean,"label": string,"phone": string,"recipient_name": string,"user_id": string
@@ -732,6 +771,15 @@ isOneToOne: false
 "admin_treasury_method_balances":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+            "prepare_order_with_warranty_serials":
+{ Args: { "p_assignments": Json,"p_order_id": string }; Returns: undefined
+                           },
+            "deliver_order_with_warranty_serials":
+{ Args: { "p_assignments": Json,"p_order_id": string }; Returns: undefined
+                           },
+            "save_order_warranty_serials":
+{ Args: { "p_assignments": Json,"p_order_id": string }; Returns: undefined
+                           },
             "confirm_order_payment_received":
 { Args: { "p_order_id": string }; Returns: Json
                            },
@@ -742,6 +790,9 @@ isOneToOne: false
 { Args: { "p_account_id": string,"p_currency": string,"p_idempotency_key": string,"p_items": Json,"p_sale_date": string,"p_source": string,"p_source_name": string }; Returns: Json
                            },
             "record_external_sale_with_customer":
+{ Args: { "p_account_id": string,"p_currency": string,"p_customer_city": string,"p_customer_name": string,"p_customer_phone": string,"p_idempotency_key": string,"p_items": Json,"p_payment_method": Database["public"]['Enums']["payment_method"],"p_sale_date": string,"p_source": string,"p_source_name": string }; Returns: Json
+                           },
+            "record_external_sale_with_warranty":
 { Args: { "p_account_id": string,"p_currency": string,"p_customer_city": string,"p_customer_name": string,"p_customer_phone": string,"p_idempotency_key": string,"p_items": Json,"p_payment_method": Database["public"]['Enums']["payment_method"],"p_sale_date": string,"p_source": string,"p_source_name": string }; Returns: Json
                            },
             "record_supplier_payment_for_account":

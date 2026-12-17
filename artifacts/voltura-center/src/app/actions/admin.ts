@@ -41,7 +41,7 @@ import { receiptEditLockMessage, receiptEditLockReason } from "@/lib/inventory-r
 import { customerWhatsAppLink, orderStatusMessage } from "@/lib/whatsapp";
 import { libyanPhone } from "@/lib/validation";
 
-export type ActionResult = { ok: boolean; message: string; id?: number; whatsappUrl?: string; updatedStatus?: string; nextIdempotencyKey?: string };
+export type ActionResult = { ok: boolean; message: string; id?: number; warrantyInvoiceId?: string; warrantyInvoiceNumber?: string; whatsappUrl?: string; updatedStatus?: string; nextIdempotencyKey?: string };
 
 const bool = (fd: FormData, key: string) => fd.get(key) === "on" || fd.get(key) === "true";
 const str = (fd: FormData, key: string) => (fd.get(key) as string | null) ?? undefined;
@@ -920,6 +920,7 @@ export async function saveExternalSale(_: ActionResult | null, fd: FormData): Pr
       variantId: z.number().int().positive().nullable(),
       quantity: z.number().int().positive().max(1_000_000),
       unitPrice: z.number().positive().max(1_000_000_000_000),
+      serialNumbers: z.array(z.string().trim().min(1).max(120)),
     })).min(1).max(100),
   }).superRefine((value, context) => {
     if ((value.currency === "LYD" && ["cash_usd", "foreign_currency_usd"].includes(value.accountId))
@@ -942,6 +943,13 @@ export async function saveExternalSale(_: ActionResult | null, fd: FormData): Pr
     if (value.currency === "USD" && value.items.some((item) => Math.round(item.unitPrice * 100) !== item.unitPrice * 100)) {
       context.addIssue({ code: "custom", path: ["items"], message: "أدخل أسعار الدولار بدقة سنتين كحد أقصى بعد الفاصلة" });
     }
+    if (value.items.some((item) => item.serialNumbers.length !== item.quantity)) {
+      context.addIssue({ code: "custom", path: ["items"], message: "أدخل رقماً تسلسلياً لكل قطعة بالكمية المسجلة" });
+    }
+    const serials = value.items.flatMap((item) => item.serialNumbers.map((serial) => serial.trim().toUpperCase()));
+    if (new Set(serials).size !== serials.length) {
+      context.addIssue({ code: "custom", path: ["items"], message: "لا تكرر الرقم التسلسلي في عملية البيع" });
+    }
   }).safeParse({
     customerName: str(fd, "customerName"),
     customerPhone: str(fd, "customerPhone"),
@@ -958,7 +966,7 @@ export async function saveExternalSale(_: ActionResult | null, fd: FormData): Pr
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
   const d = parsed.data;
   const supabase = await createClient();
-  const { error } = await supabase.rpc("record_external_sale_with_customer", {
+  const { data: saleData, error: saleDataError } = await supabase.rpc("record_external_sale_with_warranty", {
     p_customer_name: d.customerName,
     p_customer_phone: d.customerPhone,
     p_customer_city: d.customerCity,
@@ -971,13 +979,26 @@ export async function saveExternalSale(_: ActionResult | null, fd: FormData): Pr
     p_account_id: d.accountId,
     p_items: d.items,
   });
-  if (error) return dbError(error);
+  if (saleDataError) return dbError(saleDataError);
+  const saleResult = saleData && typeof saleData === "object" && !Array.isArray(saleData)
+    ? saleData as Record<string, unknown>
+    : {};
+  if (typeof saleResult.warranty_invoice_id !== "string" || typeof saleResult.warranty_invoice_number !== "string") {
+    return { ok: false, message: "لم تصل بيانات فاتورة الضمان. أعد المحاولة بنفس العملية ولا تسجل بيعاً جديداً." };
+  }
   revalidatePath("/admin/treasury");
   revalidatePath("/admin/treasury/external-sales/new");
   revalidatePath("/admin/reports");
   revalidatePath("/admin/zakat");
   revalidatePath("/admin/products");
-  return { ok: true, message: "تم تسجيل البيع الخارجي وخصم الكميات من المخزون", nextIdempotencyKey: randomUUID() };
+  revalidatePath("/admin/warranties");
+  return {
+    ok: true,
+    message: "تم تسجيل البيع وإصدار فاتورة الضمان",
+    warrantyInvoiceId: saleResult.warranty_invoice_id,
+    warrantyInvoiceNumber: saleResult.warranty_invoice_number,
+    nextIdempotencyKey: randomUUID(),
+  };
 }
 
 export async function recordAccountingExpensePayment(_: ActionResult | null, fd: FormData): Promise<ActionResult> {
@@ -1244,13 +1265,52 @@ export async function updateOrder(_: ActionResult | null, fd: FormData): Promise
     return { ok: false, message: "الانتقال غير مسموح؛ استخدم الإجراء التالي المتاح للطلب" };
   }
   const rejectionReason = status === "rejected" ? "المنتج المطلوب غير متوفر حالياً" : null;
-  const { error } = await supabase.from("orders")
-    .update({ status, vanex_tracking: tracking, rejection_reason: rejectionReason })
-    .eq("id", id);
+  let error: { code?: string; message: string } | null = null;
+  if (status === "processing" && order.status === "confirmed") {
+    let assignments: unknown;
+    try {
+      assignments = JSON.parse(String(fd.get("serialsJson") ?? ""));
+    } catch {
+      return { ok: false, message: "أدخل الأرقام التسلسلية لكل قطعة قبل تجهيز الطلب" };
+    }
+    const parsedAssignments = z.array(z.object({
+      itemId: z.number().int().positive(),
+      serialNumbers: z.array(z.string().trim().min(1).max(120)),
+    })).min(1).safeParse(assignments);
+    if (!parsedAssignments.success) return { ok: false, message: "أدخل رقماً تسلسلياً صحيحاً لكل قطعة" };
+    const result = await supabase.rpc("prepare_order_with_warranty_serials", {
+      p_order_id: id,
+      p_assignments: parsedAssignments.data,
+    });
+    error = result.error;
+  } else if (status === "delivered" && order.status === "shipped") {
+    let assignments: unknown;
+    try {
+      assignments = JSON.parse(String(fd.get("serialsJson") ?? "[]"));
+    } catch {
+      return { ok: false, message: "أدخل الأرقام التسلسلية لكل قطعة قبل تأكيد التسليم" };
+    }
+    const parsedAssignments = z.array(z.object({
+      itemId: z.number().int().positive(),
+      serialNumbers: z.array(z.string().trim().min(1).max(120)),
+    })).safeParse(assignments);
+    if (!parsedAssignments.success) return { ok: false, message: "أدخل رقماً تسلسلياً صحيحاً لكل قطعة" };
+    const result = await supabase.rpc("deliver_order_with_warranty_serials", {
+      p_order_id: id,
+      p_assignments: parsedAssignments.data,
+    });
+    error = result.error;
+  } else {
+    const result = await supabase.from("orders")
+      .update({ status, vanex_tracking: tracking, rejection_reason: rejectionReason })
+      .eq("id", id);
+    error = result.error;
+  }
   if (error) return dbError(error);
   revalidatePath("/admin", "layout");
   revalidatePath(`/admin/orders/${id}`);
   revalidatePath("/admin/orders");
+  revalidatePath("/admin/warranties");
 
   let whatsappUrl: string | undefined;
   if (status !== order.status && !terminalOrderStatuses.includes(status)) {
@@ -1274,6 +1334,35 @@ export async function updateOrder(_: ActionResult | null, fd: FormData): Promise
     whatsappUrl,
     updatedStatus: status,
   };
+}
+
+export async function saveOrderWarrantySerials(_: ActionResult | null, fd: FormData): Promise<ActionResult> {
+  await requireAdmin();
+  const id = String(fd.get("id") ?? "");
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
+    return { ok: false, message: "رقم الطلب غير صحيح" };
+  }
+  let assignments: unknown;
+  try {
+    assignments = JSON.parse(String(fd.get("serialsJson") ?? ""));
+  } catch {
+    return { ok: false, message: "أدخل الأرقام التسلسلية لكل قطعة" };
+  }
+  const parsedAssignments = z.array(z.object({
+    itemId: z.number().int().positive(),
+    serialNumbers: z.array(z.string().trim().min(1).max(120)),
+  })).min(1).safeParse(assignments);
+  if (!parsedAssignments.success) return { ok: false, message: "أدخل رقماً تسلسلياً صحيحاً لكل قطعة" };
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("save_order_warranty_serials", {
+    p_order_id: id,
+    p_assignments: parsedAssignments.data,
+  });
+  if (error) return dbError(error);
+  revalidatePath(`/admin/orders/${id}`);
+  revalidatePath("/admin/orders");
+  return { ok: true, message: "تم حفظ الأرقام التسلسلية للطلب" };
 }
 
 export async function confirmOrderPaymentReceived(orderId: string): Promise<ActionResult> {

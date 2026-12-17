@@ -23,6 +23,39 @@ export default async function AdminOrderPage({ params }: PageProps<"/admin/order
     supabase.from("order_costs").select("cost_total").eq("order_id", id).maybeSingle(),
   ]);
   if (!order) notFound();
+  const orderItemIds = order.order_items.map((item) => item.id);
+  const productIds = [...new Set(order.order_items.map((item) => item.product_id).filter((productId): productId is number => productId !== null))];
+  const [
+    { data: warrantySerials, error: warrantySerialsError },
+    { data: warrantyInvoice, error: warrantyInvoiceError },
+    { data: warrantyProducts, error: warrantyProductsError },
+  ] = await Promise.all([
+    orderItemIds.length
+      ? supabase.from("warranty_serials").select("order_item_id,serial_number").in("order_item_id", orderItemIds)
+      : Promise.resolve({ data: [], error: null }),
+    supabase.from("warranty_invoices").select("id,invoice_number").eq("order_id", id).maybeSingle(),
+    productIds.length
+      ? supabase.from("products").select("id,warranty_months").in("id", productIds)
+      : Promise.resolve({ data: [], error: null }),
+  ]);
+  if (warrantySerialsError || warrantyInvoiceError || warrantyProductsError) {
+    return <p className="rounded-xl border border-danger/30 bg-danger/5 p-4 text-sm text-danger" role="alert">تعذر تحميل أرقام الضمان لهذا الطلب.</p>;
+  }
+  const serialsByOrderItem = new Map<number, string[]>();
+  for (const serial of warrantySerials ?? []) {
+    if (serial.order_item_id === null) continue;
+    serialsByOrderItem.set(serial.order_item_id, [...(serialsByOrderItem.get(serial.order_item_id) ?? []), serial.serial_number]);
+  }
+  const warrantyMonthsByProduct = new Map((warrantyProducts ?? []).map((product) => [product.id, product.warranty_months]));
+  const orderItemsForForm = order.order_items.map((item) => ({
+    id: item.id,
+    productName: item.product_name,
+    quantity: item.quantity,
+    warrantyMonths: item.product_id === null ? 0 : warrantyMonthsByProduct.get(item.product_id) ?? 0,
+    serialNumbers: serialsByOrderItem.get(item.id) ?? [],
+  }));
+  const hasWarrantySerials = orderItemsForForm.length > 0
+    && orderItemsForForm.every((item) => item.serialNumbers.length === item.quantity);
   const costTotal = orderCost?.cost_total ?? 0;
   const profit = order.subtotal - order.product_discount - order.coupon_discount - costTotal;
   const isTerminalStatus = ["rejected", "delivered", "not_delivered"].includes(order.status);
@@ -35,7 +68,16 @@ export default async function AdminOrderPage({ params }: PageProps<"/admin/order
       <AdminPageHeader
         title={`الطلب ${order.order_number}`}
         description={formatDateTime(order.created_at)}
-        actions={<StatusBadge status={order.status} />}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <StatusBadge status={order.status} />
+            {warrantyInvoice && (
+              <Link href={`/admin/warranties/${warrantyInvoice.id}`} className={buttonClass("outline", "sm")}>
+                فاتورة الضمان · {warrantyInvoice.invoice_number}
+              </Link>
+            )}
+          </div>
+        }
       />
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1.5fr_1fr]">
         <div className="flex flex-col gap-6">
@@ -54,7 +96,14 @@ export default async function AdminOrderPage({ params }: PageProps<"/admin/order
               <tbody>
                 {order.order_items.map((i) => (
                   <tr key={i.id}>
-                    <td>{i.product_name}</td>
+                    <td>
+                      <div>{i.product_name}</div>
+                      {(serialsByOrderItem.get(i.id)?.length ?? 0) > 0 && (
+                        <p className="mt-1 text-xs leading-5 text-muted" dir="ltr">
+                          {serialsByOrderItem.get(i.id)?.join(" · ")}
+                        </p>
+                      )}
+                    </td>
                     <td className="num">{i.quantity}</td>
                     <td className="num text-muted">{formatPrice(i.unit_price)}</td>
                     <td className="num">{formatPrice(i.unit_sale_price)}</td>
@@ -138,8 +187,8 @@ export default async function AdminOrderPage({ params }: PageProps<"/admin/order
           </Panel>
           <Panel title="تحديث الطلب">
             <div className="flex flex-col gap-5 p-4">
-              <OrderStatusForm id={order.id} status={order.status} tracking={order.vanex_tracking} />
-              <VanexButton id={order.id} configured={vanexConfigured()} status={order.status} />
+              <OrderStatusForm id={order.id} status={order.status} tracking={order.vanex_tracking} orderItems={orderItemsForForm} />
+              <VanexButton id={order.id} configured={vanexConfigured()} status={order.status} hasWarrantySerials={hasWarrantySerials} />
             </div>
           </Panel>
         </div>

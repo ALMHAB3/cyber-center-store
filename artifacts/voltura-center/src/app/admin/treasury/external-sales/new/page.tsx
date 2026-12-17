@@ -17,7 +17,7 @@ export default async function NewExternalSalePage() {
   const [{ data: productRows, error: productsError }, { data: accountData, error: accountsError }] = await Promise.all([
     supabase
       .from("products")
-      .select("id,name,sku,stock,price,price_usd,discount_percent")
+      .select("id,name,sku,stock,price,price_usd,discount_percent,warranty_months")
       .eq("is_active", true)
       .gt("stock", 0)
       .order("name"),
@@ -44,6 +44,7 @@ export default async function NewExternalSalePage() {
       priceLyd: product.price,
       priceUsd: Number(product.price_usd),
       discountPercent: product.discount_percent,
+      warrantyMonths: product.warranty_months,
       variants: (variantRows ?? [])
         .filter((variant) => variant.product_id === product.id)
         .map((variant) => ({
