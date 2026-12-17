@@ -6,3 +6,4 @@
 - [Delivery pricing](delivery-pricing.md) — keep unquoted delivery fees out of order totals; show the stated office and home-delivery ranges.
 - [Supabase CLI workdir](supabase-cli-workdir.md) — use an absolute `--workdir` when invoking the CLI through a filtered pnpm package command.
 - [Temporary PostgreSQL tests](temporary-postgres-tests.md) — isolate local clusters with a temp socket and explicit `PGHOST`/`PGPORT` to avoid the shared database.
+- [Warranty PDF rendering](warranty-pdf-rendering.md) — render the RTL invoice as a PDF image to preserve Arabic shaping; its text is not selectable.

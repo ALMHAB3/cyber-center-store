@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useRef, useState } from "react";
+import { Download, Loader2, Printer } from "lucide-react";
 
 export type WarrantyInvoiceItem = {
   productName: string;
@@ -48,9 +49,43 @@ export default function WarrantyInvoiceDocument({
   items,
 }: WarrantyInvoiceDocumentProps) {
   const itemCount = useMemo(() => new Intl.NumberFormat("ar").format(items.length), [items.length]);
+  const documentRef = useRef<HTMLDivElement>(null);
+  const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
+  const [pdfError, setPdfError] = useState("");
+
+  async function downloadPdf() {
+    if (!documentRef.current || isGeneratingPdf) return;
+    setPdfError("");
+    setIsGeneratingPdf(true);
+    try {
+      const { default: html2pdf } = await import("html2pdf.js");
+      const safeInvoiceNumber = invoiceNumber.replace(/[^a-zA-Z0-9_-]/g, "-");
+      await html2pdf()
+        .set({
+          margin: [10, 10, 12, 10],
+          filename: `warranty-invoice-${safeInvoiceNumber || "invoice"}.pdf`,
+          image: { type: "jpeg", quality: 0.98 },
+          enableLinks: true,
+          html2canvas: {
+            scale: 2,
+            useCORS: true,
+            backgroundColor: "#ffffff",
+            windowWidth: documentRef.current.scrollWidth,
+            scrollY: 0,
+          },
+          jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
+        })
+        .from(documentRef.current)
+        .save();
+    } catch {
+      setPdfError("تعذر تنزيل ملف PDF. أعد المحاولة أو استخدم الطباعة.");
+    } finally {
+      setIsGeneratingPdf(false);
+    }
+  }
 
   return (
-    <div className="warranty-document-shell">
+    <div ref={documentRef} className={`warranty-document-shell${isGeneratingPdf ? " pdf-exporting" : ""}`} aria-busy={isGeneratingPdf}>
       <style>{`
         .warranty-document-shell {
           --warranty-ink: #0c1f2e;
@@ -247,9 +282,29 @@ export default function WarrantyInvoiceDocument({
         .warranty-print-action {
           display: flex;
           width: min(100%, 920px);
-          justify-content: flex-end;
+          align-items: center;
+          justify-content: space-between;
+          gap: 12px;
           margin: 0 auto 12px;
         }
+        .warranty-print-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+        .warranty-secondary-button {
+          display: inline-flex;
+          align-items: center;
+          gap: 8px;
+          min-height: 40px;
+          padding: 0 14px;
+          border: 1px solid var(--warranty-border);
+          border-radius: 10px;
+          background: #fff;
+          color: var(--warranty-ink);
+          cursor: pointer;
+          font: inherit;
+          font-size: 12px;
+          font-weight: 700;
+        }
+        .warranty-secondary-button:disabled, .warranty-print-button:disabled { cursor: wait; opacity: 0.65; }
+        .warranty-pdf-error { margin: 0; color: #b42332; font-size: 12px; }
         .warranty-print-button {
           display: inline-flex;
           align-items: center;
@@ -268,7 +323,9 @@ export default function WarrantyInvoiceDocument({
         }
         .warranty-print-button:hover { transform: translateY(-1px); }
         .warranty-print-button:focus-visible { outline: 2px solid var(--warranty-accent); outline-offset: 3px; }
+        .warranty-document-shell.pdf-exporting .warranty-print-action { display: none !important; }
         @media (max-width: 640px) {
+          .warranty-print-action { align-items: stretch; flex-direction: column; }
           .warranty-paper { border-radius: 14px; }
           .warranty-header { gap: 14px; }
           .warranty-mark { width: 36px; height: 36px; border-radius: 10px; }
@@ -313,13 +370,16 @@ export default function WarrantyInvoiceDocument({
       `}</style>
 
       <div className="warranty-print-action" dir="rtl">
-        <button type="button" className="warranty-print-button" onClick={() => window.print()}>
-          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none">
-            <path d="M7 8V3h10v5M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2M7 14h10v7H7z" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
-            <path d="M17 11h.01" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
-          </svg>
-          طباعة الفاتورة
-        </button>
+        {pdfError && <p className="warranty-pdf-error" role="alert">{pdfError}</p>}
+        <div className="warranty-print-actions">
+          <button type="button" className="warranty-print-button" onClick={() => void downloadPdf()} disabled={isGeneratingPdf}>
+            {isGeneratingPdf ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <Download size={16} aria-hidden />}
+            {isGeneratingPdf ? "جارٍ تجهيز PDF…" : "تنزيل ملف PDF"}
+          </button>
+          <button type="button" className="warranty-secondary-button" onClick={() => window.print()} disabled={isGeneratingPdf}>
+            <Printer size={16} aria-hidden /> طباعة
+          </button>
+        </div>
       </div>
 
       <article className="warranty-paper" dir="rtl" aria-label="فاتورة ضمان">
