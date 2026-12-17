@@ -56,7 +56,7 @@ export function ProductVariantExperience({
             <div className="flex items-baseline justify-between gap-3">
               <h2 id="product-color-label" className="text-sm font-semibold">اختر اللون</h2>
               <p className="text-sm text-muted">
-                اللون المحدد: <span className="font-semibold text-foreground">{selected?.color_name ?? "مخزون بدون لون محدد"}</span>
+                اللون المحدد: <span className="font-semibold text-foreground">{selected?.color_name ?? "المخزون العام"}</span>
               </p>
             </div>
             <div className="flex flex-wrap gap-3">
@@ -97,7 +97,7 @@ export function ProductVariantExperience({
                   )}
                 >
                   <span className="flex size-14 items-center justify-center rounded-lg border border-dashed border-border bg-surface-2 text-[10px] text-muted">
-                    بدون لون
+                    المخزون العام
                   </span>
                   <span className="line-clamp-1 w-full text-center">مخزون سابق</span>
                   {showStockQuantity && <span className="num text-[10px] text-muted">متوفر {unassignedStock}</span>}

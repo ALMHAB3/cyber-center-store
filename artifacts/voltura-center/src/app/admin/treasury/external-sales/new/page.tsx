@@ -35,23 +35,25 @@ export default async function NewExternalSalePage() {
     : { data: [], error: null };
 
   const accounts = (Array.isArray(accountData) ? accountData : []) as unknown as AccountOption[];
-  const products = (productRows ?? []).map((product) => ({
-    id: product.id,
-    name: product.name,
-    sku: product.sku,
-    stock: product.stock,
-    priceLyd: product.price,
-    priceUsd: Number(product.price_usd),
-    discountPercent: product.discount_percent,
-    variants: (variantRows ?? [])
-      .filter((variant) => variant.product_id === product.id)
-      .map((variant) => ({
-        id: variant.id,
-        colorName: variant.color_name,
-        sku: variant.sku,
-        stock: variant.stock,
-      })),
-  }));
+  const products = (productRows ?? [])
+    .map((product) => ({
+      id: product.id,
+      name: product.name,
+      sku: product.sku,
+      stock: product.stock,
+      priceLyd: product.price,
+      priceUsd: Number(product.price_usd),
+      discountPercent: product.discount_percent,
+      variants: (variantRows ?? [])
+        .filter((variant) => variant.product_id === product.id)
+        .map((variant) => ({
+          id: variant.id,
+          colorName: variant.color_name,
+          sku: variant.sku,
+          stock: variant.stock,
+        })),
+    }))
+    .filter((product) => product.variants.length ? product.variants.some((variant) => variant.stock > 0) : product.stock > 0);
   const loadError = productsError ?? accountsError ?? variantsError;
 
   return (

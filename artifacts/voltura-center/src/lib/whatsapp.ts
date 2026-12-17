@@ -1,5 +1,6 @@
 import { deliveryNote, site, paymentMethods, type OrderStatus, type PaymentMethod } from "./site";
 import { formatPrice } from "./format";
+import { formatUsd, type Currency } from "./currency";
 
 const ltr = (value: string | number) => `\u2066${value}\u2069`;
 
@@ -19,10 +20,14 @@ export function customerWhatsAppLink(phone: string, text: string) {
 export function confirmedOrderStatusMessage(order: {
   order_number: string;
   payment_method: PaymentMethod;
+  payment_currency: Currency;
+  payment_total: number;
 }) {
   const approved = `تم تأكيد طلبك رقم ${ltr(order.order_number)}، ويجري تجهيزه الآن.`;
   const paymentInstructions: Record<PaymentMethod, string> = {
-    cash: "طريقة الدفع: نقداً عند الاستلام.",
+    cash: order.payment_currency === "USD"
+      ? "طريقة الدفع: نقداً بالدولار عند الاستلام."
+      : "طريقة الدفع: نقداً بالدينار الليبي عند الاستلام.",
     bank_transfer: [
       "طريقة الدفع: حوالة مصرفية.",
       "يتم تنسيق بيانات الحوالة عبر واتساب.",
@@ -43,12 +48,15 @@ export function confirmedOrderStatusMessage(order: {
       "يمكنك التحويل في الوقت الذي يناسبك قبل استلام الطلب، أو عند تواصل مندوب التوصيل معك.",
     ].join("\n"),
   };
-  return `${approved}\n\n${paymentInstructions[order.payment_method]}`;
+  const amount = order.payment_currency === "USD" ? formatUsd(order.payment_total) : formatPrice(order.payment_total);
+  return `${approved}\n\nالمبلغ المطلوب: ${amount}\n${paymentInstructions[order.payment_method]}`;
 }
 
 export function orderStatusMessage(order: {
   order_number: string;
   payment_method: PaymentMethod;
+  payment_currency: Currency;
+  payment_total: number;
   status: OrderStatus;
   vanex_tracking: string | null;
   rejection_reason?: string | null;
@@ -80,25 +88,37 @@ type OrderForMessage = {
   city_name: string;
   address: string;
   payment_method: PaymentMethod;
+  payment_currency: Currency;
+  payment_total: number;
   delivery_fee: number;
   coupon_discount: number;
   total: number;
-  items: { name: string; quantity: number; line_total: number }[];
+  items: {
+    name: string;
+    quantity: number;
+    line_total: number;
+    line_total_usd: number | null;
+  }[];
 };
 
 /** The message the customer sends to confirm a new order. */
 export function orderConfirmationMessage(order: OrderForMessage) {
+  const usdItemsTotal = order.items.reduce((sum, item) => sum + (item.line_total_usd ?? 0), 0);
+  const usdCouponDiscount = Math.max(0, usdItemsTotal - order.payment_total);
+  const formatAmount = (value: number) => order.payment_currency === "USD" ? formatUsd(value) : formatPrice(value);
   const lines = [
     `السلام عليكم، أرجو تأكيد طلبي لدى ${site.nameAr}.`,
     `رقم الطلب: ${ltr(order.order_number)}`,
     "",
     "تفاصيل المنتجات:",
-    ...order.items.map((i) => `• ${i.name} × ${i.quantity} = ${formatPrice(i.line_total)}`),
+    ...order.items.map((i) => `• ${i.name} × ${i.quantity} = ${order.payment_currency === "USD" ? formatUsd(i.line_total_usd) : formatPrice(i.line_total)}`),
     "",
     `سعر التوصيل: ${order.delivery_fee > 0 ? formatPrice(order.delivery_fee) : deliveryNote}`,
-    ...(order.coupon_discount > 0 ? [`خصم الكوبون: ${formatPrice(order.coupon_discount)}`] : []),
-    `${order.delivery_fee > 0 ? "الإجمالي" : "إجمالي المنتجات (لا يشمل رسوم التوصيل)"}: ${formatPrice(order.total)}`,
-    `طريقة الدفع: ${paymentMethods[order.payment_method].short}`,
+    ...(order.payment_currency === "USD"
+      ? usdCouponDiscount > 0 ? [`خصم الكوبون: - ${formatUsd(usdCouponDiscount)}`] : []
+      : order.coupon_discount > 0 ? [`خصم الكوبون: - ${formatPrice(order.coupon_discount)}`] : []),
+    `المبلغ المطلوب بالدفع (${order.payment_currency}): ${formatAmount(order.payment_total)}`,
+    `طريقة الدفع: ${order.payment_method === "cash" && order.payment_currency === "USD" ? "نقداً بالدولار عند الاستلام" : paymentMethods[order.payment_method].short}`,
     "",
     `الاسم: ${order.customer_name}`,
     `العنوان: ${order.city_name}، ${order.address}`,
@@ -123,9 +143,13 @@ export function customerOrderStatusContent(
     },
     confirmed: {
       title: "تم تأكيد طلبك",
-      description: "تم تأكيد الطلب وجارٍ تجهيزه. يمكنك التحويل في الوقت الذي يناسبك قبل استلام الطلب، أو عند تواصل مندوب التوصيل معك.",
+      description: order.payment_method === "cash"
+        ? "تم تأكيد الطلب وجارٍ تجهيزه. يكون الدفع نقداً عند الاستلام."
+        : "تم تأكيد الطلب وجارٍ تجهيزه. يمكنك التحويل في الوقت الذي يناسبك قبل الاستلام، أو عند تواصل مندوب التوصيل معك.",
       buttonLabel: "راسلنا بخصوص طلبك",
-      message: (currentOrder) => `تم تأكيد طلبي رقم ${ltr(currentOrder.order_number)} وجارٍ تجهيزه.\nسأحوّل في الوقت الذي يناسبني قبل الاستلام، أو عند تواصل المندوب معي.`,
+      message: (currentOrder) => order.payment_method === "cash"
+        ? `تم تأكيد طلبي رقم ${ltr(currentOrder.order_number)} وجارٍ تجهيزه.\nسأسدد نقداً ${order.payment_currency === "USD" ? "بالدولار" : "بالدينار الليبي"} عند الاستلام.`
+        : `تم تأكيد طلبي رقم ${ltr(currentOrder.order_number)} وجارٍ تجهيزه.\nسأحوّل في الوقت الذي يناسبني قبل الاستلام، أو عند تواصل المندوب معي.`,
     },
     rejected: {
       title: "المنتج غير متوفر",

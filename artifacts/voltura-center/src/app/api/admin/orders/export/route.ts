@@ -53,13 +53,15 @@ export async function GET(request: NextRequest) {
     coupon_discount: number;
     delivery_fee: number;
     total: number;
+    payment_total: number;
+    payment_currency: string;
     status: string;
     payment_method: string;
     created_at: string;
   }[] = [];
   for (let offset = 0; ; offset += pageSize) {
     let query = supabase.from("orders")
-      .select("id,order_number,customer_name,phone,city_name,subtotal,product_discount,coupon_discount,delivery_fee,total,status,payment_method,created_at")
+      .select("id,order_number,customer_name,phone,city_name,subtotal,product_discount,coupon_discount,delivery_fee,total,payment_total,payment_currency,status,payment_method,created_at")
       .gte("created_at", tripoliStart(from))
       .lt("created_at", tripoliEndExclusive(to))
       .order("created_at", { ascending: true })
@@ -71,11 +73,20 @@ export async function GET(request: NextRequest) {
     if (!data || data.length < pageSize) break;
   }
 
-  const items: { order_id: string; product_name: string; quantity: number; unit_price: number; unit_sale_price: number; line_total: number }[] = [];
+  const items: {
+    order_id: string;
+    product_name: string;
+    quantity: number;
+    unit_price: number;
+    unit_sale_price: number;
+    line_total: number;
+    unit_sale_price_usd: number | null;
+    line_total_usd: number | null;
+  }[] = [];
   for (let offset = 0; offset < orders.length; offset += 100) {
     const ids = orders.slice(offset, offset + 100).map((order) => order.id);
     const { data, error } = await supabase.from("order_items")
-      .select("order_id,product_name,quantity,unit_price,unit_sale_price,line_total")
+      .select("order_id,product_name,quantity,unit_price,unit_sale_price,line_total,unit_sale_price_usd,line_total_usd")
       .in("order_id", ids)
       .order("order_id")
       .order("id");
@@ -87,8 +98,10 @@ export async function GET(request: NextRequest) {
   for (const item of items) itemsByOrder.set(item.order_id, [...(itemsByOrder.get(item.order_id) ?? []), item]);
   const rows: unknown[][] = [[
     "رقم الطلب", "التاريخ", "العميل", "الهاتف", "المدينة", "الحالة", "طريقة الدفع",
-    "المنتج", "الكمية", "السعر الأصلي", "سعر البيع للوحدة", "إجمالي المنتج",
-    "المجموع قبل الخصم", "خصم المنتجات", "خصم الكوبون", "رسوم التوصيل", "إجمالي الطلب",
+    "المنتج", "الكمية", "السعر الأصلي بالدينار", "سعر البيع للوحدة بالدينار", "إجمالي المنتج بالدينار",
+    "سعر البيع للوحدة بالدولار", "إجمالي المنتج بالدولار",
+    "المجموع قبل الخصم بالدينار", "خصم المنتجات بالدينار", "خصم الكوبون بالدينار", "رسوم التوصيل بالدينار",
+    "عملة السداد", "المبلغ المطلوب", "الإجمالي المحاسبي بالدينار",
   ]];
   for (const order of orders) {
     const orderItems = itemsByOrder.get(order.id) ?? [];
@@ -107,10 +120,14 @@ export async function GET(request: NextRequest) {
         item?.unit_price ?? "",
         item?.unit_sale_price ?? "",
         item?.line_total ?? "",
+        item?.unit_sale_price_usd ?? "",
+        item?.line_total_usd ?? "",
         order.subtotal,
         order.product_discount,
         order.coupon_discount,
         order.delivery_fee,
+        order.payment_currency,
+        order.payment_total,
         order.total,
       ]);
     }

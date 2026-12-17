@@ -2,6 +2,7 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { orderStatuses, paymentMethods } from "@/lib/site";
 import { formatDateTime, formatPrice } from "@/lib/format";
+import { formatUsd } from "@/lib/currency";
 import { AdminPageHeader, Panel, Table } from "@/components/admin/ui";
 import { StatusBadge } from "@/components/cart/order-details";
 import { Pagination } from "@/components/listing/pagination";
@@ -30,7 +31,7 @@ export default async function AdminOrdersPage({ searchParams }: PageProps<"/admi
   const supabase = await createClient();
   let query = supabase
     .from("orders")
-    .select("id, order_number, customer_name, phone, city_name, total, status, payment_method, created_at", { count: "exact" })
+    .select("id, order_number, customer_name, phone, city_name, total, payment_total, payment_currency, status, payment_method, payment_received_at, created_at", { count: "exact" })
     .order("created_at", { ascending: false });
   if (status) query = query.eq("status", status);
   if (q) query = query.or(`order_number.ilike.%${q}%,phone.ilike.%${q}%,customer_name.ilike.%${q}%`);
@@ -84,7 +85,7 @@ export default async function AdminOrdersPage({ searchParams }: PageProps<"/admi
               <th>العميل</th>
               <th>المدينة</th>
               <th>الدفع</th>
-              <th>الإجمالي</th>
+              <th>المبلغ المطلوب</th>
               <th>الحالة</th>
               <th>التاريخ</th>
             </tr>
@@ -100,8 +101,16 @@ export default async function AdminOrdersPage({ searchParams }: PageProps<"/admi
                   <span className="num block text-xs text-muted" dir="ltr" style={{ textAlign: "end" }}>{o.phone}</span>
                 </td>
                 <td>{o.city_name}</td>
-                <td className="text-xs">{paymentMethods[o.payment_method].short}</td>
-                <td className="num font-semibold">{formatPrice(o.total)}</td>
+                <td className="text-xs">
+                  {paymentMethods[o.payment_method].short}
+                  {o.payment_received_at && <span className="mt-1 block text-[10px] font-semibold text-success">تم استلام التحويل</span>}
+                </td>
+                <td className="num font-semibold">
+                  {o.payment_currency === "USD" ? formatUsd(o.payment_total) : formatPrice(o.payment_total)}
+                  {o.payment_currency === "USD" && (
+                    <span className="mt-1 block text-[10px] font-normal text-muted">محاسبي: {formatPrice(o.total)}</span>
+                  )}
+                </td>
                 <td><StatusBadge status={o.status} /></td>
                 <td className="text-xs text-muted">{formatDateTime(o.created_at)}</td>
               </tr>

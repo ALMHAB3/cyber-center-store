@@ -68,7 +68,7 @@ export function CartView() {
                 </div>
                 {(variant?.color_name || (product.has_variants && variantId === null)) && (
                   <p className="text-xs font-semibold text-muted">
-                    {variant?.color_name ? `اللون: ${variant.color_name}` : "المخزون: بدون لون محدد"}
+                    {variant?.color_name ? `اللون: ${variant.color_name}` : "المخزون: المخزون العام"}
                   </p>
                 )}
                 <div className="mt-auto flex flex-wrap items-center justify-between gap-2">

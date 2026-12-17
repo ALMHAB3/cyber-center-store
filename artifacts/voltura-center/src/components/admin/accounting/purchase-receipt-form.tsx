@@ -413,7 +413,7 @@ export function PurchaseReceiptForm({
                             value={line.variantId}
                             onChange={(event) => updateLine(index, "variantId", event.target.value)}
                           >
-                            <option value="">المخزون العام بدون لون</option>
+                            <option value="">المخزون العام</option>
                             {variants.map((variant) => (
                               <option key={variant.id} value={variant.id}>
                                 {variant.colorName} · متاح {variant.stock} قطعة

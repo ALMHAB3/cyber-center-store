@@ -16,8 +16,17 @@ export const checkoutSchema = z.object({
   cityName: z.string().trim().min(2, "اكتب اسم المدينة").max(80, "اسم المدينة طويل جداً"),
   address: z.string().trim().min(5, "اكتب العنوان بالتفصيل (المنطقة، الشارع، أقرب معلم)").max(300),
   notes: z.string().trim().max(500).optional(),
+  paymentCurrency: z.enum(["LYD", "USD"], { message: "اختر عملة الدفع" }),
   paymentMethod: z.enum(["cash", "onepay", "lypay"], { message: "اختر طريقة الدفع" }),
   couponCode: z.string().trim().max(40).optional(),
+}).superRefine((value, context) => {
+  if (value.paymentCurrency === "USD" && value.paymentMethod !== "cash") {
+    context.addIssue({
+      code: "custom",
+      path: ["paymentMethod"],
+      message: "الدفع بالدولار متاح نقداً فقط",
+    });
+  }
 });
 
 export type CheckoutInput = z.input<typeof checkoutSchema>;

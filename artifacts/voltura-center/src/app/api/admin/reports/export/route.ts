@@ -34,6 +34,13 @@ export async function GET(request: NextRequest) {
   if (error || !data) return NextResponse.json({ error: "تعذر تحميل بيانات التقرير" }, { status: 500 });
   const { data: externalData, error: externalError } = await supabase.rpc("admin_external_sales_report", { p_from: from, p_to: to });
   if (externalError || !externalData) return NextResponse.json({ error: "تعذر تحميل بيانات المبيعات الخارجية" }, { status: 500 });
+  const { data: customerRows, error: customerError } = await supabase
+    .from("manual_sales")
+    .select("id,customer_name,customer_phone,customer_city,payment_method,account_id")
+    .gte("sale_date", from)
+    .lte("sale_date", to);
+  if (customerError) return NextResponse.json({ error: "تعذر تحميل بيانات زبائن المبيعات الخارجية" }, { status: 500 });
+  const externalSaleCustomers = new Map((customerRows ?? []).map((sale) => [sale.id, sale]));
 
   const report = data as {
     orders_count: number;
@@ -125,8 +132,11 @@ export async function GET(request: NextRequest) {
     ]),
     ...external.sales.flatMap((sale) => {
       const source = sale.source === "social_page" ? "صفحة تواصل" : "بيع حضوري";
+      const customer = externalSaleCustomers.get(sale.id);
+      const paymentMethod = customer?.payment_method
+        ?? (customer?.account_id === "cash_lyd" || customer?.account_id === "cash_usd" ? "cash" : "bank_transfer");
       return [
-        ["عملية بيع خارجية", sale.date, source, sale.source_name ?? "", sale.account, sale.total_original, sale.currency, sale.total_lyd, "LYD"],
+        ["عملية بيع خارجية", sale.date, source, sale.source_name ?? "", customer?.customer_name ?? "", customer?.customer_phone ?? "", customer?.customer_city ?? "", paymentMethods[paymentMethod as PaymentMethod]?.short ?? paymentMethod, sale.account, sale.total_original, sale.currency, sale.total_lyd, "LYD"],
         ...sale.items.map((item) => [
           "صنف بيع خارجي",
           sale.date,

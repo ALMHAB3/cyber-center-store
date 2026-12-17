@@ -1,8 +1,9 @@
 "use client";
 
 import { useState, useTransition, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
 import { Loader2, Truck } from "lucide-react";
-import { sendToVanex, updateOrder, type ActionResult } from "@/app/actions/admin";
+import { confirmOrderPaymentReceived, sendToVanex, updateOrder, type ActionResult } from "@/app/actions/admin";
 import { orderStatuses, type OrderStatus } from "@/lib/site";
 import { Field, FormMessage, Input } from "@/components/ui/form";
 import { Button, buttonClass } from "@/components/ui/button";
@@ -163,6 +164,35 @@ export function VanexButton({ id, configured, status }: { id: string; configured
           <WhatsAppIcon size={18} /> فتح واتساب وإرسال التحديث
         </a>
       )}
+    </div>
+  );
+}
+
+export function OrderPaymentForm({ id, method }: { id: string; method: "onepay" | "lypay" }) {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const methodName = method === "onepay" ? "ون باي" : "لي باي";
+
+  return (
+    <div className="flex flex-col gap-2">
+      <p className="text-xs leading-5 text-muted">
+        بعد التحقق من وصول تحويل {methodName}، أكّده لإضافته إلى مصرف شمال أفريقيا. هذا الإجراء لا يغيّر حالة الطلب أو احتساب المبيعات. سجّل أي مبلغ مُعاد للزبون كصرف من الخزينة.
+      </p>
+      <Button
+        type="button"
+        variant="outline"
+        disabled={pending}
+        onClick={() => {
+          if (!window.confirm(`هل تحققت من وصول تحويل ${methodName} إلى مصرف شمال أفريقيا؟ سيُسجل مرة واحدة فقط.`)) return;
+          start(async () => {
+            const result = await confirmOrderPaymentReceived(id);
+            toast(result.message, result.ok ? "success" : "danger");
+            if (result.ok) router.refresh();
+          });
+        }}
+      >
+        {pending ? <><Loader2 size={16} className="animate-spin" aria-hidden /> جارٍ تسجيل القبض…</> : `تأكيد استلام ${methodName}`}
+      </Button>
     </div>
   );
 }

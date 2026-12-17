@@ -375,7 +375,7 @@ export function EditPurchaseReceiptForm({
                       }}
                       disabled={itemsLocked}
                     >
-                      <option value="">مخزون عام بدون لون</option>
+                      <option value="">المخزون العام</option>
                       {line.variantId && !currentVariantExists && <option value={line.variantId}>{line.variantLabel}</option>}
                       {variants.map((variant) => (
                         <option key={variant.id} value={variant.id}>{variant.colorName} · متاح {variant.stock} قطعة</option>

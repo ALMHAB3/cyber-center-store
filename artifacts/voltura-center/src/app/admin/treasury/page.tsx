@@ -118,6 +118,7 @@ const originalUsd = (value: number) =>
   new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 }).format(value);
 const num = (value: unknown) => Number(value ?? 0);
 const todayInTripoli = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Tripoli" }).format(new Date());
+const dateInTripoli = (date: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Tripoli" }).format(new Date(date));
 
 function lastSixMonthRanges(today: string) {
   const [year, month] = today.split("-").map(Number);
@@ -228,8 +229,8 @@ function paymentLabel(method: string) {
   const labels: Record<string, string> = {
     cash: "نقداً",
     bank_transfer: "تحويل مصرفي",
-    onepay: "تحويل مصرفي",
-    lypay: "تحويل مصرفي",
+    onepay: "ون باي",
+    lypay: "لي باي",
   };
   return labels[method] ?? method;
 }
@@ -238,7 +239,7 @@ export default async function TreasuryPage() {
   const supabase = await createClient();
   const today = todayInTripoli();
   const ranges = lastSixMonthRanges(today);
-  const [reportResponse, balancesResponse, incomeResponse, periodResponses, externalIncomeForChart, receiptsResponse, expensePaymentsResponse, externalSalesResponse] = await Promise.all([
+  const [reportResponse, balancesResponse, incomeResponse, periodResponses, externalIncomeForChart, receiptsResponse, expensePaymentsResponse, externalSalesResponse, externalSaleCustomersResponse, orderPaymentsResponse] = await Promise.all([
     supabase.rpc("admin_treasury_report"),
     supabase.rpc("admin_treasury_account_balances"),
     supabase.from("accounting_external_income").select("*").order("received_on", { ascending: false }).order("created_at", { ascending: false }).limit(40),
@@ -247,6 +248,8 @@ export default async function TreasuryPage() {
     supabase.from("inventory_receipts").select("id,invoice_ref,supplier_id,received_on,goods_cost_usd,shipping_cost_usd,customs_cost_usd,total_cost_lyd,total_cost_usd,exchange_rate,paid_before_system_lyd,paid_before_system_note").order("received_on", { ascending: false }).limit(100),
     supabase.from("accounting_expense_payments").select("id,expense_id,amount_lyd,paid_on,payment_method,bank_name,notes").order("paid_on", { ascending: false }).order("id", { ascending: false }).limit(40),
     supabase.rpc("admin_external_sales_report", { p_from: ranges[0].from, p_to: today }),
+    supabase.from("manual_sales").select("id,customer_name,customer_phone,customer_city,payment_method").gte("sale_date", ranges[0].from).lte("sale_date", today).order("sale_date", { ascending: false }).limit(40),
+    supabase.from("orders").select("id,order_number,total,payment_method,payment_received_at").not("payment_received_at", "is", null).order("payment_received_at", { ascending: false }).limit(40),
   ]);
   const rawReport = reportResponse.data as unknown;
   const report = (Array.isArray(rawReport) ? rawReport[0] : rawReport) as TreasuryReport | null;
@@ -289,8 +292,9 @@ export default async function TreasuryPage() {
   const unpaidReceipts = receipts.filter((receipt) => Number(receipt.total_cost_lyd) > Number(receipt.paid_before_system_lyd ?? 0) + (supplierPaidByReceipt.get(receipt.id) ?? 0));
   const supplierNames = new Map((suppliersResponse.data ?? []).map((supplier) => [supplier.id, supplier.name]));
   const expenses = new Map((expensesResponse.data ?? []).map((expense) => [expense.id, expense]));
-  const recordsError = receiptsResponse.error ?? expensePaymentsResponse.error ?? supplierPaymentsResponse.error ?? suppliersResponse.error ?? expensesResponse.error ?? externalSalesResponse.error;
+  const recordsError = receiptsResponse.error ?? expensePaymentsResponse.error ?? supplierPaymentsResponse.error ?? suppliersResponse.error ?? expensesResponse.error ?? externalSalesResponse.error ?? externalSaleCustomersResponse.error ?? orderPaymentsResponse.error;
   const receiptById = new Map(receipts.map((receipt) => [receipt.id, receipt]));
+  const externalSaleCustomers = new Map((externalSaleCustomersResponse.data ?? []).map((sale) => [sale.id, sale]));
   const treasuryEntries = [
     ...income.map((row) => ({
       id: `in-${row.id}`,
@@ -350,18 +354,38 @@ export default async function TreasuryPage() {
         notes: [payment.notes, fxNote].filter(Boolean).join(" · "),
       };
     }),
-    ...(externalSalesReport?.sales ?? []).map((sale) => ({
-      id: `manual-sale-${sale.id}`,
-      date: sale.date,
-      type: "بيع خارجي",
-      description: `${sale.source === "social_page" ? "صفحة تواصل" : "بيع حضوري"}${sale.source_name ? ` · ${sale.source_name}` : ""}`,
-      amountOriginal: Number(sale.total_original),
-      currency: sale.currency,
-      rate: Number(sale.exchange_rate_lyd),
-      amountLyd: Number(sale.total_lyd),
-      method: sale.account_id === "cash_lyd" || sale.account_id === "cash_usd" ? "cash" : "bank_transfer",
-      bankName: sale.account,
-      notes: sale.items.map((item) => `${item.product} × ${item.quantity}`).join(" · "),
+    ...(externalSalesReport?.sales ?? []).map((sale) => {
+      const customer = externalSaleCustomers.get(sale.id);
+      return {
+        id: `manual-sale-${sale.id}`,
+        date: sale.date,
+        type: "بيع خارجي",
+        description: `${customer?.customer_name || "زبون"} · ${sale.source === "social_page" ? "صفحة تواصل" : "بيع حضوري"}${sale.source_name ? ` · ${sale.source_name}` : ""}`,
+        amountOriginal: Number(sale.total_original),
+        currency: sale.currency,
+        rate: Number(sale.exchange_rate_lyd),
+        amountLyd: Number(sale.total_lyd),
+        method: customer?.payment_method ?? (sale.account_id === "cash_lyd" || sale.account_id === "cash_usd" ? "cash" : "bank_transfer"),
+        bankName: sale.account,
+        notes: [
+          customer?.customer_phone ? `الهاتف: ${customer.customer_phone}` : "",
+          customer?.customer_city ? `المدينة: ${customer.customer_city}` : "",
+          ...sale.items.map((item) => `${item.product} × ${item.quantity}`),
+        ].filter(Boolean).join(" · "),
+      };
+    }),
+    ...(orderPaymentsResponse.data ?? []).map((order) => ({
+      id: `web-order-payment-${order.id}`,
+      date: dateInTripoli(order.payment_received_at!),
+      type: "قبض تحويل طلب",
+      description: `طلب ${order.order_number}`,
+      amountOriginal: Number(order.total),
+      currency: "LYD",
+      rate: 1,
+      amountLyd: Number(order.total),
+      method: order.payment_method,
+      bankName: "مصرف شمال أفريقيا",
+      notes: order.payment_method === "onepay" ? "تم تأكيد استلام ون باي" : "تم تأكيد استلام لي باي",
     })),
   ].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 40);
   const cashEntries = treasuryEntries.filter((entry) => entry.method === "cash");

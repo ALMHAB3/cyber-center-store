@@ -38,6 +38,7 @@ import { createVanexShipment, vanexConfigured } from "@/lib/vanex";
 import { hijriYearAnniversary } from "@/lib/hijri-calendar";
 import { formatDate } from "@/lib/format";
 import { customerWhatsAppLink, orderStatusMessage } from "@/lib/whatsapp";
+import { libyanPhone } from "@/lib/validation";
 
 export type ActionResult = { ok: boolean; message: string; id?: number; whatsappUrl?: string; updatedStatus?: string; nextIdempotencyKey?: string };
 
@@ -876,6 +877,10 @@ export async function saveExternalSale(_: ActionResult | null, fd: FormData): Pr
     return { ok: false, message: "بيانات الأصناف غير مكتملة. أعد مراجعة البيع." };
   }
   const parsed = z.object({
+    customerName: z.string().trim().min(3, "اكتب اسم الزبون").max(80),
+    customerPhone: libyanPhone,
+    customerCity: z.string().trim().min(2, "اكتب مدينة الزبون").max(80),
+    paymentMethod: z.enum(["cash", "bank_transfer", "onepay", "lypay"]),
     idempotencyKey: z.string().uuid("معرّف العملية غير صحيح"),
     source: z.enum(["social_page", "in_person"]),
     sourceName: z.string().trim().max(120).optional(),
@@ -899,6 +904,16 @@ export async function saveExternalSale(_: ActionResult | null, fd: FormData): Pr
         || (value.currency === "USD" && !["cash_usd", "foreign_currency_usd"].includes(value.accountId))) {
       context.addIssue({ code: "custom", path: ["accountId"], message: "اختر حساباً بعملة البيع" });
     }
+    if (value.paymentMethod === "cash" && !["cash_lyd", "cash_usd"].includes(value.accountId)) {
+      context.addIssue({ code: "custom", path: ["accountId"], message: "اختر حساباً نقدياً" });
+    }
+    if (value.paymentMethod === "bank_transfer" && ["cash_lyd", "cash_usd"].includes(value.accountId)) {
+      context.addIssue({ code: "custom", path: ["accountId"], message: "اختر حساباً مصرفياً للتحويل" });
+    }
+    if (["onepay", "lypay"].includes(value.paymentMethod)
+        && (value.currency !== "LYD" || value.accountId !== "north_africa_bank")) {
+      context.addIssue({ code: "custom", path: ["accountId"], message: "ون باي ولي باي يُسجلان بالدينار في مصرف شمال أفريقيا" });
+    }
     if (value.currency === "LYD" && value.items.some((item) => !Number.isInteger(item.unitPrice))) {
       context.addIssue({ code: "custom", path: ["items"], message: "أدخل أسعار الدينار كأعداد صحيحة" });
     }
@@ -906,6 +921,10 @@ export async function saveExternalSale(_: ActionResult | null, fd: FormData): Pr
       context.addIssue({ code: "custom", path: ["items"], message: "أدخل أسعار الدولار بدقة سنتين كحد أقصى بعد الفاصلة" });
     }
   }).safeParse({
+    customerName: str(fd, "customerName"),
+    customerPhone: str(fd, "customerPhone"),
+    customerCity: str(fd, "customerCity"),
+    paymentMethod: str(fd, "paymentMethod"),
     idempotencyKey: str(fd, "idempotencyKey"),
     source: str(fd, "source"),
     sourceName: str(fd, "sourceName") ?? "",
@@ -917,7 +936,11 @@ export async function saveExternalSale(_: ActionResult | null, fd: FormData): Pr
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
   const d = parsed.data;
   const supabase = await createClient();
-  const { error } = await supabase.rpc("record_external_sale", {
+  const { error } = await supabase.rpc("record_external_sale_with_customer", {
+    p_customer_name: d.customerName,
+    p_customer_phone: d.customerPhone,
+    p_customer_city: d.customerCity,
+    p_payment_method: d.paymentMethod,
     p_idempotency_key: d.idempotencyKey,
     p_source: d.source,
     p_source_name: d.sourceName || "",
@@ -1190,7 +1213,7 @@ export async function updateOrder(_: ActionResult | null, fd: FormData): Promise
   const supabase = await createClient();
   const { data: order, error: orderError } = await supabase
     .from("orders")
-    .select("id,order_number,customer_name,phone,status,payment_method")
+    .select("id,order_number,customer_name,phone,status,payment_method,payment_currency,payment_total")
     .eq("id", id)
     .maybeSingle();
   if (orderError) return dbError(orderError);
@@ -1212,6 +1235,8 @@ export async function updateOrder(_: ActionResult | null, fd: FormData): Promise
     whatsappUrl = customerWhatsAppLink(order.phone, orderStatusMessage({
       order_number: order.order_number,
       payment_method: order.payment_method,
+      payment_currency: order.payment_currency,
+      payment_total: order.payment_total,
       status,
       vanex_tracking: tracking,
       rejection_reason: rejectionReason,
@@ -1226,6 +1251,27 @@ export async function updateOrder(_: ActionResult | null, fd: FormData): Promise
         : "تم تحديث الحالة؛ افتح واتساب لإرسال الإشعار للعميل.",
     whatsappUrl,
     updatedStatus: status,
+  };
+}
+
+export async function confirmOrderPaymentReceived(orderId: string): Promise<ActionResult> {
+  await requireAdmin();
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(orderId)) {
+    return { ok: false, message: "رقم الطلب غير صحيح" };
+  }
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("confirm_order_payment_received", { p_order_id: orderId });
+  if (error) return dbError(error);
+  const result = data as { already_received?: boolean } | null;
+  revalidatePath(`/admin/orders/${orderId}`);
+  revalidatePath("/admin/orders");
+  revalidatePath("/admin/treasury");
+  revalidatePath("/admin/reports");
+  return {
+    ok: true,
+    message: result?.already_received
+      ? "سبق تأكيد استلام التحويل؛ لم يُضف إلى الرصيد مرة أخرى."
+      : "تم تأكيد استلام التحويل وإضافته مرة واحدة إلى مصرف شمال أفريقيا.",
   };
 }
 
@@ -1254,6 +1300,8 @@ export async function sendToVanex(orderId: string): Promise<ActionResult> {
     whatsappUrl: customerWhatsAppLink(order.phone, orderStatusMessage({
       order_number: order.order_number,
       payment_method: order.payment_method,
+      payment_currency: order.payment_currency,
+      payment_total: order.payment_total,
       status: "shipped",
       vanex_tracking: result.tracking,
     })),

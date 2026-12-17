@@ -1,4 +1,4 @@
-/** Display currency. Orders are always recorded and paid in dinars; this only changes what customers see. */
+/** Store display currency. Checkout separately records the customer's payment currency. */
 export type Currency = "LYD" | "USD";
 export const CURRENCY_COOKIE = "vc-currency";
 

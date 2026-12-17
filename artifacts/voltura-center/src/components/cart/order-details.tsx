@@ -5,6 +5,7 @@ import type { OrderSummary } from "@/lib/orders";
 import { statusFlow } from "@/lib/orders";
 import { deliveryNote, orderStatuses, paymentMethods } from "@/lib/site";
 import { formatDateTime, formatPrice } from "@/lib/format";
+import { formatUsd } from "@/lib/currency";
 import { imageUrl } from "@/lib/images";
 import { cn } from "@/lib/cn";
 
@@ -48,6 +49,8 @@ export function StatusSteps({ status }: { status: OrderSummary["status"] }) {
 }
 
 export function OrderDetails({ order }: { order: OrderSummary }) {
+  const usdItemsTotal = order.items.reduce((sum, item) => sum + (item.line_total_usd ?? 0), 0);
+  const usdCouponDiscount = Math.max(0, usdItemsTotal - order.payment_total);
   return (
     <div className="flex flex-col gap-5">
       {order.status === "rejected" && order.rejection_reason && (
@@ -70,37 +73,58 @@ export function OrderDetails({ order }: { order: OrderSummary }) {
                 <span className="line-clamp-1 text-sm font-semibold">{item.name}</span>
               )}
               <span className="num block text-xs text-muted">
-                {item.quantity} × {formatPrice(item.unit_sale_price)}
+                {item.quantity} × {order.payment_currency === "USD"
+                  ? formatUsd(item.unit_sale_price_usd)
+                  : formatPrice(item.unit_sale_price)}
               </span>
             </span>
-            <span className="num text-sm font-bold">{formatPrice(item.line_total)}</span>
+            <span className="num text-sm font-bold">
+              {order.payment_currency === "USD" ? formatUsd(item.line_total_usd) : formatPrice(item.line_total)}
+            </span>
           </li>
         ))}
       </ul>
       <dl className="num flex flex-col gap-2 rounded-xl bg-surface-2 p-4 text-sm">
-        <div className="flex justify-between">
-          <dt className="text-muted">المجموع</dt>
-          <dd>{formatPrice(order.subtotal)}</dd>
-        </div>
-        {order.product_discount > 0 && (
-          <div className="flex justify-between text-success">
-            <dt>خصم المنتجات</dt>
-            <dd>- {formatPrice(order.product_discount)}</dd>
-          </div>
-        )}
-        {order.coupon_discount > 0 && (
-          <div className="flex justify-between text-success">
-            <dt>كود الخصم</dt>
-            <dd>- {formatPrice(order.coupon_discount)}</dd>
-          </div>
+        {order.payment_currency === "USD" ? (
+          <>
+            <div className="flex justify-between">
+              <dt className="text-muted">إجمالي المنتجات بعد عروضها</dt>
+              <dd>{formatUsd(usdItemsTotal)}</dd>
+            </div>
+            {usdCouponDiscount > 0 && (
+              <div className="flex justify-between text-success">
+                <dt>خصم الكوبون</dt>
+                <dd>- {formatUsd(usdCouponDiscount)}</dd>
+              </div>
+            )}
+          </>
+        ) : (
+          <>
+            <div className="flex justify-between">
+              <dt className="text-muted">المجموع</dt>
+              <dd>{formatPrice(order.subtotal)}</dd>
+            </div>
+            {order.product_discount > 0 && (
+              <div className="flex justify-between text-success">
+                <dt>خصم المنتجات</dt>
+                <dd>- {formatPrice(order.product_discount)}</dd>
+              </div>
+            )}
+            {order.coupon_discount > 0 && (
+              <div className="flex justify-between text-success">
+                <dt>كود الخصم</dt>
+                <dd>- {formatPrice(order.coupon_discount)}</dd>
+              </div>
+            )}
+          </>
         )}
         <div className="flex flex-col gap-1">
           <dt className="text-muted">رسوم التوصيل إلى {order.city_name}</dt>
           <dd className={order.delivery_fee > 0 ? undefined : "text-xs font-semibold leading-5"}>{order.delivery_fee > 0 ? formatPrice(order.delivery_fee) : deliveryNote}</dd>
         </div>
         <div className="flex justify-between border-t border-border pt-2 text-base font-bold">
-          <dt>{order.delivery_fee > 0 ? "الإجمالي" : "إجمالي المنتجات"}</dt>
-          <dd>{formatPrice(order.total)}</dd>
+          <dt>{order.payment_currency === "USD" ? "المطلوب بالدولار" : order.delivery_fee > 0 ? "الإجمالي" : "إجمالي المنتجات"}</dt>
+          <dd>{order.payment_currency === "USD" ? formatUsd(order.payment_total) : formatPrice(order.payment_total)}</dd>
         </div>
       </dl>
       <dl className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
@@ -116,7 +140,9 @@ export function OrderDetails({ order }: { order: OrderSummary }) {
         </div>
         <div>
           <dt className="text-xs text-muted">طريقة الدفع</dt>
-          <dd className="font-semibold">{paymentMethods[order.payment_method].label}</dd>
+          <dd className="font-semibold">
+            {paymentMethods[order.payment_method].label} · {order.payment_currency}
+          </dd>
         </div>
         <div>
           <dt className="text-xs text-muted">تاريخ الطلب</dt>

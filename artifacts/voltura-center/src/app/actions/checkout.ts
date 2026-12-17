@@ -32,6 +32,7 @@ export async function placeOrder(input: CheckoutInput, lines: CartLine[]): Promi
     p_city_name: d.cityName,
     p_address: d.address,
     p_payment_method: d.paymentMethod,
+    p_payment_currency: d.paymentCurrency,
     p_notes: d.notes || undefined,
     p_coupon_code: d.couponCode || undefined,
   });

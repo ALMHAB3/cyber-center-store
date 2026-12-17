@@ -163,14 +163,14 @@ isOneToOne: false
                 },
             "manual_sales": {
                   Row: {
-                    "account_id": string,"created_at": string,"created_by": string | null,"currency": string,"exchange_rate_lyd": number,"id": string,"idempotency_key": string,"sale_date": string,"source": string,"source_name": string | null,"total_lyd": number,"total_original": number
+                    "account_id": string,"created_at": string,"created_by": string | null,"currency": string,"customer_city": string | null,"customer_name": string | null,"customer_phone": string | null,"exchange_rate_lyd": number,"id": string,"idempotency_key": string,"payment_method": Database["public"]['Enums']["payment_method"] | null,"sale_date": string,"source": string,"source_name": string | null,"total_lyd": number,"total_original": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "account_id": string,"created_at"?: string,"created_by"?: string | null,"currency": string,"exchange_rate_lyd": number,"id"?: string,"idempotency_key": string,"sale_date": string,"source": string,"source_name"?: string | null,"total_lyd": number,"total_original": number
+                    "account_id": string,"created_at"?: string,"created_by"?: string | null,"currency": string,"customer_city"?: string | null,"customer_name"?: string | null,"customer_phone"?: string | null,"exchange_rate_lyd": number,"id"?: string,"idempotency_key": string,"payment_method"?: Database["public"]['Enums']["payment_method"],"sale_date": string,"source": string,"source_name"?: string | null,"total_lyd": number,"total_original": number
                   }
                   Update: {
-                    "account_id"?: string,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"exchange_rate_lyd"?: number,"id"?: string,"idempotency_key"?: string,"sale_date"?: string,"source"?: string,"source_name"?: string | null,"total_lyd"?: number,"total_original"?: number
+                    "account_id"?: string,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"customer_city"?: string | null,"customer_name"?: string | null,"customer_phone"?: string | null,"exchange_rate_lyd"?: number,"id"?: string,"idempotency_key"?: string,"payment_method"?: Database["public"]['Enums']["payment_method"],"sale_date"?: string,"source"?: string,"source_name"?: string | null,"total_lyd"?: number,"total_original"?: number
                   }
                   Relationships: []
                 },
@@ -439,14 +439,14 @@ isOneToOne: true
                   ]
                 },"order_items": {
                   Row: {
-                    "id": number,"image_path": string | null,"line_total": number,"order_id": string,"product_id": number | null,"product_name": string,"product_slug": string | null,"quantity": number,"unit_price": number,"unit_sale_price": number,"variant_id": number | null
+                    "id": number,"image_path": string | null,"line_total": number,"line_total_usd": number | null,"order_id": string,"product_id": number | null,"product_name": string,"product_slug": string | null,"quantity": number,"unit_price": number,"unit_sale_price": number,"unit_sale_price_usd": number | null,"variant_id": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "id"?: never,"image_path"?: string | null,"line_total": number,"order_id": string,"product_id"?: number | null,"product_name": string,"product_slug"?: string | null,"quantity": number,"unit_price": number,"unit_sale_price": number,"variant_id"?: number | null
+                    "id"?: never,"image_path"?: string | null,"line_total": number,"line_total_usd"?: number | null,"order_id": string,"product_id"?: number | null,"product_name": string,"product_slug"?: string | null,"quantity": number,"unit_price": number,"unit_sale_price": number,"unit_sale_price_usd"?: number | null,"variant_id"?: number | null
                   }
                   Update: {
-                    "id"?: never,"image_path"?: string | null,"line_total"?: number,"order_id"?: string,"product_id"?: number | null,"product_name"?: string,"product_slug"?: string | null,"quantity"?: number,"unit_price"?: number,"unit_sale_price"?: number,"variant_id"?: number | null
+                    "id"?: never,"image_path"?: string | null,"line_total"?: number,"line_total_usd"?: number | null,"order_id"?: string,"product_id"?: number | null,"product_name"?: string,"product_slug"?: string | null,"quantity"?: number,"unit_price"?: number,"unit_sale_price"?: number,"unit_sale_price_usd"?: number | null,"variant_id"?: number | null
                   }
                   Relationships: [
                     {
@@ -471,14 +471,14 @@ isOneToOne: false
                   ]
                 },"orders": {
                   Row: {
-                    "address": string,"city_id": number | null,"city_name": string,"coupon_code": string | null,"coupon_discount": number,"coupon_id": number | null,"created_at": string,"customer_name": string,"delivery_fee": number,"id": string,"notes": string | null,"order_number": string,"payment_method": Database["public"]['Enums']["payment_method"],"phone": string,"product_discount": number,"rejection_reason": string | null,"status": Database["public"]['Enums']["order_status"],"subtotal": number,"total": number,"updated_at": string,"user_id": string | null,"vanex_tracking": string | null
+                    "address": string,"city_id": number | null,"city_name": string,"coupon_code": string | null,"coupon_discount": number,"coupon_id": number | null,"created_at": string,"customer_name": string,"delivery_fee": number,"id": string,"notes": string | null,"order_number": string,"payment_currency": string,"payment_exchange_rate_lyd": number | null,"payment_method": Database["public"]['Enums']["payment_method"],"payment_received_at": string | null,"payment_total": number,"phone": string,"product_discount": number,"rejection_reason": string | null,"status": Database["public"]['Enums']["order_status"],"subtotal": number,"total": number,"updated_at": string,"user_id": string | null,"vanex_tracking": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "address": string,"city_id"?: number | null,"city_name": string,"coupon_code"?: string | null,"coupon_discount"?: number,"coupon_id"?: number | null,"created_at"?: string,"customer_name": string,"delivery_fee"?: number,"id"?: string,"notes"?: string | null,"order_number"?: string,"payment_method": Database["public"]['Enums']["payment_method"],"phone": string,"product_discount": number,"rejection_reason"?: string | null,"status"?: Database["public"]['Enums']["order_status"],"subtotal": number,"total": number,"updated_at"?: string,"user_id"?: string | null,"vanex_tracking"?: string | null
+                    "address": string,"city_id"?: number | null,"city_name": string,"coupon_code"?: string | null,"coupon_discount"?: number,"coupon_id"?: number | null,"created_at"?: string,"customer_name": string,"delivery_fee"?: number,"id"?: string,"notes"?: string | null,"order_number"?: string,"payment_currency"?: string,"payment_exchange_rate_lyd"?: number | null,"payment_method": Database["public"]['Enums']["payment_method"],"payment_received_at"?: string | null,"payment_total"?: number,"phone": string,"product_discount": number,"rejection_reason"?: string | null,"status"?: Database["public"]['Enums']["order_status"],"subtotal": number,"total": number,"updated_at"?: string,"user_id"?: string | null,"vanex_tracking"?: string | null
                   }
                   Update: {
-                    "address"?: string,"city_id"?: number | null,"city_name"?: string,"coupon_code"?: string | null,"coupon_discount"?: number,"coupon_id"?: number | null,"created_at"?: string,"customer_name"?: string,"delivery_fee"?: number,"id"?: string,"notes"?: string | null,"order_number"?: string,"payment_method"?: Database["public"]['Enums']["payment_method"],"phone"?: string,"product_discount"?: number,"rejection_reason"?: string | null,"status"?: Database["public"]['Enums']["order_status"],"subtotal"?: number,"total"?: number,"updated_at"?: string,"user_id"?: string | null,"vanex_tracking"?: string | null
+                    "address"?: string,"city_id"?: number | null,"city_name"?: string,"coupon_code"?: string | null,"coupon_discount"?: number,"coupon_id"?: number | null,"created_at"?: string,"customer_name"?: string,"delivery_fee"?: number,"id"?: string,"notes"?: string | null,"order_number"?: string,"payment_currency"?: string,"payment_exchange_rate_lyd"?: number | null,"payment_method"?: Database["public"]['Enums']["payment_method"],"payment_received_at"?: string | null,"payment_total"?: number,"phone"?: string,"product_discount"?: number,"rejection_reason"?: string | null,"status"?: Database["public"]['Enums']["order_status"],"subtotal"?: number,"total"?: number,"updated_at"?: string,"user_id"?: string | null,"vanex_tracking"?: string | null
                   }
                   Relationships: [
                     {
@@ -732,11 +732,17 @@ isOneToOne: false
 "admin_treasury_method_balances":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+            "confirm_order_payment_received":
+{ Args: { "p_order_id": string }; Returns: Json
+                           },
             "record_accounting_expense_payment_for_account":
 { Args: { "p_account_id": string,"p_amount_lyd": number,"p_expense_id": number,"p_notes"?: string | null,"p_paid_on": string }; Returns: number
                            },
             "record_external_sale":
 { Args: { "p_account_id": string,"p_currency": string,"p_idempotency_key": string,"p_items": Json,"p_sale_date": string,"p_source": string,"p_source_name": string }; Returns: Json
+                           },
+            "record_external_sale_with_customer":
+{ Args: { "p_account_id": string,"p_currency": string,"p_customer_city": string,"p_customer_name": string,"p_customer_phone": string,"p_idempotency_key": string,"p_items": Json,"p_payment_method": Database["public"]['Enums']["payment_method"],"p_sale_date": string,"p_source": string,"p_source_name": string }; Returns: Json
                            },
             "record_supplier_payment_for_account":
 { Args: { "p_account_id": string,"p_amount": number,"p_currency": string,"p_notes"?: string | null,"p_paid_on": string,"p_receipt_id": string }; Returns: number
@@ -808,7 +814,7 @@ isOneToOne: false
 { Args: { "p_address": string,"p_city_id": number,"p_coupon_code"?: string,"p_customer_name": string,"p_items": Json,"p_notes"?: string,"p_payment_method": Database["public"]['Enums']["payment_method"],"p_phone": string }; Returns: Json
                            },
 "place_order_with_city":
- { Args: { "p_address": string,"p_city_id": number | null,"p_city_name": string,"p_coupon_code"?: string,"p_customer_name": string,"p_items": Json,"p_notes"?: string,"p_payment_method": Database["public"]['Enums']["payment_method"],"p_phone": string }; Returns: Json
+ { Args: { "p_address": string,"p_city_id": number | null,"p_city_name": string,"p_coupon_code"?: string,"p_customer_name": string,"p_items": Json,"p_notes"?: string,"p_payment_currency": string,"p_payment_method": Database["public"]['Enums']["payment_method"],"p_phone": string }; Returns: Json
                             },
 "save_product_variants":
 { Args: { "p_product_id": number,"p_variants": Json }; Returns: undefined

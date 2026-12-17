@@ -4,11 +4,12 @@ import { ChevronRight } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { deliveryNote, paymentMethods } from "@/lib/site";
 import { formatDateTime, formatPrice } from "@/lib/format";
+import { formatUsd } from "@/lib/currency";
 import { customerWhatsAppLink, orderStatusMessage } from "@/lib/whatsapp";
 import { vanexConfigured } from "@/lib/vanex";
 import { AdminPageHeader, Panel, Table } from "@/components/admin/ui";
 import { StatusBadge } from "@/components/cart/order-details";
-import { OrderStatusForm, VanexButton } from "@/components/admin/order-actions";
+import { OrderPaymentForm, OrderStatusForm, VanexButton } from "@/components/admin/order-actions";
 import { WhatsAppIcon } from "@/components/ui/brand-icons";
 import { buttonClass } from "@/components/ui/button";
 
@@ -68,7 +69,11 @@ export default async function AdminOrderPage({ params }: PageProps<"/admin/order
               <div className="flex justify-between"><dt className="text-muted">خصم المنتجات</dt><dd>- {formatPrice(order.product_discount)}</dd></div>
               <div className="flex justify-between"><dt className="text-muted">كوبون {order.coupon_code ?? ""}</dt><dd>- {formatPrice(order.coupon_discount)}</dd></div>
               <div className="flex flex-col gap-1"><dt className="text-muted">رسوم التوصيل</dt><dd className={order.delivery_fee > 0 ? undefined : "text-xs leading-5"}>{order.delivery_fee > 0 ? formatPrice(order.delivery_fee) : deliveryNote}</dd></div>
-              <div className="flex justify-between font-bold"><dt>{order.delivery_fee > 0 ? "الإجمالي المطلوب" : "إجمالي المنتجات"}</dt><dd>{formatPrice(order.total)}</dd></div>
+              <div className="flex justify-between font-bold"><dt>الإجمالي المحاسبي بالدينار</dt><dd>{formatPrice(order.total)}</dd></div>
+              <div className="flex justify-between font-bold text-primary-strong">
+                <dt>المبلغ المطلوب من العميل ({order.payment_currency})</dt>
+                <dd>{order.payment_currency === "USD" ? formatUsd(order.payment_total) : formatPrice(order.payment_total)}</dd>
+              </div>
               <div className="flex justify-between font-bold text-success"><dt>ربح الطلب</dt><dd>{formatPrice(profit)}</dd></div>
             </dl>
           </Panel>
@@ -80,7 +85,21 @@ export default async function AdminOrderPage({ params }: PageProps<"/admin/order
               <div><dt className="text-xs text-muted">الاسم</dt><dd className="font-semibold">{order.customer_name}</dd></div>
               <div><dt className="text-xs text-muted">الهاتف</dt><dd className="num font-semibold" dir="ltr" style={{ textAlign: "end" }}>{order.phone}</dd></div>
               <div><dt className="text-xs text-muted">العنوان</dt><dd className="font-semibold">{order.city_name}، {order.address}</dd></div>
-              <div><dt className="text-xs text-muted">الدفع</dt><dd className="font-semibold">{paymentMethods[order.payment_method].label}</dd></div>
+              <div><dt className="text-xs text-muted">الدفع</dt><dd className="font-semibold">{paymentMethods[order.payment_method].label} · {order.payment_currency}</dd></div>
+              {(order.payment_method === "onepay" || order.payment_method === "lypay") && (
+                <div className="rounded-xl border border-primary-strong/20 bg-primary/5 p-3">
+                  <p className="text-xs text-muted">حساب التحويل: مصرف شمال أفريقيا</p>
+                  {order.payment_received_at ? (
+                    <p className="mt-1 text-sm font-semibold text-success">
+                      تم تأكيد استلام التحويل · {formatDateTime(order.payment_received_at)}
+                    </p>
+                  ) : (
+                    <div className="mt-2">
+                      <OrderPaymentForm id={order.id} method={order.payment_method} />
+                    </div>
+                  )}
+                </div>
+              )}
               {order.notes && <div><dt className="text-xs text-muted">ملاحظات</dt><dd>{order.notes}</dd></div>}
               {order.status === "rejected" && order.rejection_reason && (
                 <div className="rounded-lg bg-danger/10 p-3 text-danger">
@@ -96,6 +115,8 @@ export default async function AdminOrderPage({ params }: PageProps<"/admin/order
                   href={customerWhatsAppLink(order.phone, orderStatusMessage({
                     order_number: order.order_number,
                     payment_method: order.payment_method,
+                    payment_currency: order.payment_currency,
+                    payment_total: order.payment_total,
                     status: order.status,
                     vanex_tracking: order.vanex_tracking,
                     rejection_reason: order.rejection_reason,

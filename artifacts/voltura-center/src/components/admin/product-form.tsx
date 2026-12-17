@@ -156,7 +156,7 @@ export function ProductForm({
           <div className="flex flex-col gap-4 p-4">
             <p className="text-sm text-muted">
               أضف صورة ومخزوناً لكل لون. عند اختيار اللون في المتجر ستظهر صورته، ويُخصم الطلب من مخزون ذلك اللون.
-              المخزون الحالي والشحنات الجديدة محفوظة بدون لون؛ وزّعها هنا على الألوان عند معرفة كمياتها.
+              المخزون الحالي والشحنات الجديدة محفوظة في المخزون العام؛ وزّعها هنا على الألوان عند معرفة كمياتها.
             </p>
             {variants.fields.length === 0 && (
               <p className="rounded-xl bg-surface-2 p-3 text-sm">
@@ -273,7 +273,7 @@ export function ProductForm({
               <Input id="offerEndsAt" type="datetime-local" {...register("offerEndsAt")} />
             </Field>
             <Field
-              label={watchedVariants.length ? "مخزون بدون لون محدد" : "الكمية في المخزون"}
+              label={watchedVariants.length ? "المخزون العام" : "الكمية في المخزون"}
               htmlFor="stock"
               error={e.stock?.message}
               hint={watchedVariants.length ? "المخزون السابق محفوظ هنا؛ أعد توزيعه على الألوان عند معرفة كمياتها." : undefined}

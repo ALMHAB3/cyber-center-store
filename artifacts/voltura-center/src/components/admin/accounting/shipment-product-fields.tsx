@@ -191,7 +191,7 @@ export function ShipmentProductFields({
       >
         <div className="flex flex-col gap-3 p-3">
           <p className="text-xs leading-5 text-muted">
-            أضف صور الألوان ووزّع كمية الشحنة عليها. أي قطع غير موزعة ستدخل المخزون العام بدون لون.
+            أضف صور الألوان ووزّع كمية الشحنة عليها. القطع غير الموزعة ستدخل المخزون العام.
           </p>
           {value.variants.map((variant, index) => (
             <section key={`${prefix}-variant-${index}`} className="flex flex-col gap-3 rounded-xl border border-border p-3">

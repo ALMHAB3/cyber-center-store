@@ -10,6 +10,7 @@ import { checkoutSchema, type CheckoutInput } from "@/lib/validation";
 import { deliveryNote, deliveryRegions, paymentMethods, type DeliveryRegion } from "@/lib/site";
 import { PaymentInstructions } from "@/components/cart/payment-instructions";
 import { formatPrice } from "@/lib/format";
+import { formatUsd, usdAfterDiscount } from "@/lib/currency";
 import { imageUrl } from "@/lib/images";
 import { formatLibyanNationalDigits, libyanNationalDigits } from "@/lib/phone";
 import { useCart } from "@/components/store/cart-provider";
@@ -24,7 +25,10 @@ import { useCartProducts } from "./use-cart-products";
 type City = { id: number; name: string; region: DeliveryRegion };
 type CheckoutPaymentMethod = CheckoutInput["paymentMethod"];
 
-const checkoutPaymentMethods: CheckoutPaymentMethod[] = ["cash", "onepay", "lypay"];
+const checkoutPaymentMethods: Record<"LYD" | "USD", CheckoutPaymentMethod[]> = {
+  LYD: ["cash", "onepay", "lypay"],
+  USD: ["cash"],
+};
 const paymentIcons: Record<CheckoutPaymentMethod, typeof Banknote> = {
   cash: Banknote,
   onepay: Smartphone,
@@ -52,7 +56,7 @@ export function CheckoutForm({
 }) {
   const router = useRouter();
   const { lines, clear } = useCart();
-  const { items, loading, saleTotal, stockIssues, subtotalDisplay, saleDisplay, discountDisplay } = useCartProducts();
+  const { items, loading, subtotal, saleTotal, stockIssues } = useCartProducts();
   const money = useMoney();
   const [serverError, setServerError] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -70,6 +74,7 @@ export function CheckoutForm({
       cityName: "",
       address: "",
       notes: "",
+      paymentCurrency: "LYD",
       paymentMethod: "cash",
     },
   });
@@ -92,12 +97,25 @@ export function CheckoutForm({
         .slice(0, 8)
     : [];
   const cityId = cityIdValue ? Number(cityIdValue) : null;
+  const paymentCurrency = useWatch({ control, name: "paymentCurrency" }) ?? "LYD";
   const payment = useWatch({ control, name: "paymentMethod" });
   const city = cityId === null ? undefined : cities.find((c) => c.id === cityId);
   const couponDiscount = coupon ? Math.min(coupon.discount, saleTotal) : 0;
-  // Delivery is not charged at checkout ("calculated with the price").
-  const total = saleTotal - couponDiscount; // dinars: what the order is charged
-  const totalDisplay = saleDisplay - money.toDisplay(couponDiscount);
+  const subtotalUsd = items.reduce((sum, item) => sum + item.product.price_usd * item.quantity, 0);
+  const saleTotalUsd = items.reduce(
+    (sum, item) => sum + usdAfterDiscount(item.product.price_usd, item.product.discount_percent) * item.quantity,
+    0,
+  );
+  const couponDiscountPayment = paymentCurrency === "USD" && money.rate > 0
+    ? Math.round((couponDiscount / money.rate) * 100) / 100
+    : couponDiscount;
+  // Delivery is not charged at checkout; the stored LYD total remains the accounting basis.
+  const total = saleTotal - couponDiscount;
+  const paymentSubtotal = paymentCurrency === "USD" ? subtotalUsd : subtotal;
+  const paymentProductDiscount = paymentCurrency === "USD" ? subtotalUsd - saleTotalUsd : subtotal - saleTotal;
+  const paymentTotal = paymentCurrency === "USD" ? saleTotalUsd - couponDiscountPayment : total;
+  const formatPaymentAmount = (value: number) => paymentCurrency === "USD" ? formatUsd(value) : formatPrice(value);
+  const availablePaymentMethods = checkoutPaymentMethods[paymentCurrency];
   const errors = formState.errors;
 
   function selectCity(selectedCity: City) {
@@ -114,7 +132,7 @@ export function CheckoutForm({
       const res = await checkCoupon(code, saleTotal);
       if (res.valid && res.code) {
         setCoupon({ code: res.code, discount: res.discount ?? 0 });
-        setCouponMessage({ ok: true, text: `${res.message}: وفّرت ${money.amount(res.discount ?? 0)}` });
+        setCouponMessage({ ok: true, text: res.message });
       } else {
         setCoupon(null);
         setCouponMessage({ ok: false, text: res.message });
@@ -284,9 +302,39 @@ export function CheckoutForm({
         </section>
 
         <section className="rounded-2xl border border-border bg-surface p-5">
+          <h2 className="mb-4 text-lg font-bold">عملة الدفع</h2>
+          <div className="mb-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2" role="radiogroup" aria-label="عملة الدفع">
+            {(["LYD", "USD"] as const).map((value) => {
+              const active = paymentCurrency === value;
+              const registration = register("paymentCurrency", {
+                onChange: (event) => {
+                  if (event.currentTarget.value === "USD" && payment !== "cash") {
+                    setValue("paymentMethod", "cash", { shouldDirty: true, shouldValidate: true });
+                  }
+                },
+              });
+              return (
+                <label
+                  key={value}
+                  className={cn(
+                    "flex cursor-pointer items-center gap-3 rounded-xl border-2 p-3.5 transition-colors",
+                    active ? "border-primary-strong bg-primary/10" : "border-border hover:border-primary-strong/50",
+                  )}
+                >
+                  <input type="radio" value={value} className="sr-only" disabled={money.rate <= 0 && value === "USD"} {...registration} />
+                  <span className="text-sm font-semibold">{value === "LYD" ? "الدينار الليبي" : "الدولار الأمريكي"}</span>
+                </label>
+              );
+            })}
+          </div>
+          <p className="mb-5 text-xs leading-5 text-muted">
+            {paymentCurrency === "USD"
+              ? "يُحسب المبلغ من أسعار البيع بالدولار المسجلة للمنتجات. الدفع بالدولار نقداً فقط."
+              : "اختر الدفع نقداً أو عبر ون باي أو لي باي."}
+          </p>
           <h2 className="mb-4 text-lg font-bold">طريقة الدفع</h2>
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2" role="radiogroup" aria-label="طريقة الدفع">
-            {checkoutPaymentMethods.map((key) => {
+            {availablePaymentMethods.map((key) => {
               const Icon = paymentIcons[key];
               const active = payment === key;
               return (
@@ -301,7 +349,11 @@ export function CheckoutForm({
                   <span className={cn("flex size-10 items-center justify-center rounded-lg", active ? "bg-ink text-primary" : "bg-surface-2 text-muted")}>
                     <Icon size={20} aria-hidden />
                   </span>
-                  <span className="text-sm font-semibold">{paymentMethods[key].label}</span>
+                  <span className="text-sm font-semibold">
+                    {key === "cash"
+                      ? `نقداً عند الاستلام · ${paymentCurrency}`
+                      : paymentMethods[key].label}
+                  </span>
                 </label>
               );
             })}
@@ -331,11 +383,15 @@ export function CheckoutForm({
                   <span className="line-clamp-2 block">{product.name}</span>
                   {(variant?.color_name || (product.has_variants && variantId === null)) && (
                     <span className="mt-0.5 block text-xs text-muted">
-                      {variant?.color_name ? `اللون: ${variant.color_name}` : "بدون لون محدد"}
+                      {variant?.color_name ? `اللون: ${variant.color_name}` : "المخزون العام"}
                     </span>
                   )}
                 </span>
-                <span className="num text-sm font-semibold">{money.format(money.saleValue(product.sale_price, product.price_usd, product.discount_percent) * quantity)}</span>
+                <span className="num text-sm font-semibold">
+                  {formatPaymentAmount((paymentCurrency === "USD"
+                    ? usdAfterDiscount(product.price_usd, product.discount_percent)
+                    : product.sale_price) * quantity)}
+                </span>
               </li>
             ))}
           </ul>
@@ -371,18 +427,18 @@ export function CheckoutForm({
         <dl className="num flex flex-col gap-2 border-t border-border pt-3 text-sm">
           <div className="flex justify-between">
             <dt className="text-muted">المجموع</dt>
-            <dd>{money.format(subtotalDisplay)}</dd>
+            <dd>{formatPaymentAmount(paymentSubtotal)}</dd>
           </div>
-          {discountDisplay > 0 && (
+          {paymentProductDiscount > 0 && (
             <div className="flex justify-between text-success">
               <dt>خصم المنتجات</dt>
-              <dd>- {money.format(discountDisplay)}</dd>
+              <dd>- {formatPaymentAmount(paymentProductDiscount)}</dd>
             </div>
           )}
-          {couponDiscount > 0 && (
+          {couponDiscountPayment > 0 && (
             <div className="flex justify-between text-success">
               <dt>كود الخصم ({coupon?.code})</dt>
-              <dd>- {money.amount(couponDiscount)}</dd>
+              <dd>- {formatPaymentAmount(couponDiscountPayment)}</dd>
             </div>
           )}
           <div className="flex flex-col gap-1">
@@ -390,15 +446,9 @@ export function CheckoutForm({
             <dd className="text-xs font-semibold leading-5">{deliveryNote}</dd>
           </div>
           <div className="flex justify-between border-t border-border pt-2 text-lg font-bold">
-            <dt>إجمالي المنتجات (بدون التوصيل)</dt>
-            <dd>{money.format(totalDisplay)}</dd>
+            <dt>المبلغ المطلوب ({paymentCurrency})</dt>
+            <dd>{formatPaymentAmount(paymentTotal)}</dd>
           </div>
-          {money.isUsd && (
-            <div className="flex justify-between rounded-lg bg-surface-2 px-3 py-2 text-sm font-semibold">
-              <dt>المبلغ المطلوب بالدينار</dt>
-              <dd>{formatPrice(total)}</dd>
-            </div>
-          )}
         </dl>
 
         <FormMessage>{serverError}</FormMessage>

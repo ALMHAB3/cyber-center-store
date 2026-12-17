@@ -25,7 +25,12 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/or
   const order = data as unknown as OrderSummary;
   const statusContent = customerOrderStatusContent({
     ...order,
-    items: order.items.map((i) => ({ name: i.name, quantity: i.quantity, line_total: i.line_total })),
+    items: order.items.map((i) => ({
+      name: i.name,
+      quantity: i.quantity,
+      line_total: i.line_total,
+      line_total_usd: i.line_total_usd,
+    })),
   });
   const showPaymentInstructions = ["pending", "confirmed", "processing", "shipped"].includes(order.status);
   const showPaymentAccount = ["confirmed", "processing", "shipped"].includes(order.status);
