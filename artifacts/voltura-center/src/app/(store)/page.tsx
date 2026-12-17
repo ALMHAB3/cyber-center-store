@@ -50,7 +50,7 @@ export default async function HomePage() {
         <section className="rounded-3xl border border-border bg-surface p-4 sm:p-6">
           <SectionHeader
             eyebrow="لفترة محدودة"
-            title="عروض بخصومات حقيقية"
+            title="عروض لفترة محدودة"
             href="/offers"
             aside={offerEnd ? <Countdown endsAt={offerEnd} className="hidden sm:flex" /> : null}
           />
