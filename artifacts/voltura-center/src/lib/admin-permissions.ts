@@ -110,6 +110,7 @@ export function getAdminRoutePermission(pathname: string): AdminRoutePermission 
   if (pathname.startsWith("/admin/products/export")) return { module: "products", action: "export" };
   if (pathname === "/admin/products/new") return { module: "products", action: "create" };
   if (pathname === "/admin/products" || pathname.startsWith("/admin/products/")) return { module: "products", action: "view" };
+  if (pathname === "/admin/inventory" || pathname.startsWith("/admin/inventory/")) return { module: "products", action: "view" };
   if (pathname.startsWith("/admin/daily-sales/export")) return { module: "daily_sales", action: "export" };
   if (pathname === "/admin/daily-sales") return { module: "daily_sales", action: "view" };
   if (pathname.startsWith("/admin/orders/export")) return { module: "orders", action: "export" };

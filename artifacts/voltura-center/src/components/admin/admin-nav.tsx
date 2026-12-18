@@ -16,6 +16,7 @@ const links: {
   { href: "/admin/orders", label: "الطلبات", icon: Receipt, module: "orders" },
   { href: "/admin/warranties", label: "فواتير الضمان", icon: FileBadge, module: "warranties" },
   { href: "/admin/products", label: "المنتجات", icon: Package, module: "products" },
+  { href: "/admin/inventory", label: "حركة المخزون", icon: Package, module: "products" },
   { href: "/admin/daily-sales", label: "المبيعات اليومية", icon: BarChart3, module: "daily_sales" },
   { href: "/admin/reports", label: "التقارير", icon: BarChart3, module: "reports" },
   { href: "/admin/accounting/purchases", label: "الشحنات", icon: Truck, module: "shipments" },

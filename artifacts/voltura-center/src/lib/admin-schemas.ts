@@ -46,6 +46,7 @@ export const productSchema = z.object({
   discountPercent: z.coerce.number().int().min(0).max(90, "أقصى خصم 90%"),
   costUsd: optionalUsd,
   stock: z.coerce.number().int().min(0, "المخزون لا يقل عن صفر"),
+  reorderThreshold: z.coerce.number().int().min(0).max(1_000_000),
   variants: z.array(productVariantSchema).max(24, "الحد الأقصى 24 لوناً"),
   warrantyMonths: z.coerce.number().int().min(0).max(120),
   offerEndsAt: z.string().optional().or(z.literal("")),
@@ -64,7 +65,7 @@ const shipmentProductVariantSchema = productVariantSchema
   });
 
 export const shipmentNewProductSchema = productSchema
-  .omit({ costUsd: true, stock: true, variants: true })
+  .omit({ costUsd: true, stock: true, reorderThreshold: true, variants: true })
   .extend({
     variants: z.array(shipmentProductVariantSchema).max(24, "الحد الأقصى 24 لوناً"),
   });

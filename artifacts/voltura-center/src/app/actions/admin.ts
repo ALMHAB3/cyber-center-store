@@ -218,6 +218,7 @@ export async function saveProduct(id: number | null, values: ProductFormValues):
     price_usd: d.priceUsd,
     discount_percent: d.discountPercent,
     unassigned_stock: d.stock,
+    reorder_threshold: d.reorderThreshold,
     warranty_months: d.warrantyMonths,
     offer_ends_at: d.offerEndsAt ? new Date(d.offerEndsAt).toISOString() : null,
     is_featured: d.isFeatured,

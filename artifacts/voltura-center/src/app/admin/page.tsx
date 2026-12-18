@@ -18,7 +18,7 @@ export default async function AdminHome() {
     supabase.rpc("admin_report", { p_from: today, p_to: today }),
     supabase.rpc("admin_report", { p_from: monthStart, p_to: today }),
     supabase.from("orders").select("id", { count: "exact", head: true }).eq("status", "pending"),
-    supabase.from("products").select("id, name, stock, sold_count").eq("is_active", true).lte("stock", 3).order("stock").limit(8),
+    supabase.from("products").select("id, name, stock, reorder_threshold").eq("is_low_stock", true).order("stock").limit(8),
     supabase.from("orders").select("id, order_number, customer_name, city_name, total, status, created_at").order("created_at", { ascending: false }).limit(8),
   ]);
   const t = todayReport as Record<string, number> | null;
@@ -72,7 +72,7 @@ export default async function AdminHome() {
           </Table>
         </Panel>
 
-        <Panel title="منتجات قاربت على النفاد">
+        <Panel title="تنبيهات إعادة الطلب" actions={<Link href="/admin/products?stock=low" className="text-sm font-semibold text-primary-strong">كل المنتجات</Link>}>
           <ul className="divide-y divide-border">
             {(lowStock ?? []).map((p) => (
               <li key={p.id} className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
@@ -81,11 +81,11 @@ export default async function AdminHome() {
                 </Link>
                 <span className={`num flex shrink-0 items-center gap-1 rounded-lg px-2 py-0.5 text-xs font-bold ${p.stock === 0 ? "bg-danger/15 text-danger" : "bg-warning/15 text-warning"}`}>
                   {p.stock === 0 && <AlertTriangle size={12} aria-hidden />}
-                  {p.stock === 0 ? "نفد" : `${p.stock} متبقي`}
+                  {p.stock === 0 ? `نفد · الحد ${p.reorder_threshold}` : `${p.stock} متبقي · الحد ${p.reorder_threshold}`}
                 </span>
               </li>
             ))}
-            {!lowStock?.length && <li className="px-4 py-6 text-center text-sm text-muted">كل المنتجات متوفرة بكميات جيدة</li>}
+            {!lowStock?.length && <li className="px-4 py-6 text-center text-sm text-muted">لا توجد منتجات وصلت إلى حد إعادة الطلب</li>}
           </ul>
         </Panel>
       </div>

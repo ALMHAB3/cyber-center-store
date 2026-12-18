@@ -288,6 +288,14 @@ export function ProductForm({
             >
               <Input id="stock" inputMode="numeric" className="num" {...register("stock")} />
             </Field>
+            <Field
+              label="حد إعادة الطلب"
+              htmlFor="reorderThreshold"
+              error={e.reorderThreshold?.message}
+              hint="يظهر تنبيه عند وصول إجمالي المخزون إلى هذا الرقم أو أقل. أدخل 0 للتنبيه عند نفاد المخزون فقط."
+            >
+              <Input id="reorderThreshold" inputMode="numeric" className="num" {...register("reorderThreshold")} />
+            </Field>
             <Field label="الضمان (شهر)" htmlFor="warrantyMonths">
               <Input id="warrantyMonths" inputMode="numeric" className="num" {...register("warrantyMonths")} />
             </Field>

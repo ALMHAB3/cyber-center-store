@@ -24,11 +24,11 @@ export default async function AdminProductsPage({ searchParams }: PageProps<"/ad
   const supabase = await getAdminDataClient("products");
   let query = supabase
     .from("products")
-    .select("id, name, slug, sku, price, sale_price, price_usd, discount_percent, stock, is_active, is_featured, category:categories(name), product_images(path, sort_order)", { count: "exact" })
+    .select("id, name, slug, sku, price, sale_price, price_usd, discount_percent, stock, reorder_threshold, is_low_stock, is_active, is_featured, category:categories(name), product_images(path, sort_order)", { count: "exact" })
     .order("created_at", { ascending: false });
   const term = normalizeSearch(q).replace(/[%_,()]/g, " ").trim();
   if (term) query = query.ilike("search_text", `%${term}%`);
-  if (sp.stock === "low") query = query.lte("stock", 3);
+  if (sp.stock === "low") query = query.eq("is_low_stock", true);
   const { data: products, count } = await query.range((page - 1) * PAGE, page * PAGE - 1);
 
   return (
@@ -86,26 +86,32 @@ export default async function AdminProductsPage({ searchParams }: PageProps<"/ad
                     <span className="block text-xs text-muted">{formatUsd(Number(p.price_usd))}{p.discount_percent > 0 ? ` · -${p.discount_percent}%` : ""}</span>
                   </td>
                   <td>
-                    <span className={`num rounded-lg px-2 py-0.5 text-xs font-bold ${p.stock === 0 ? "bg-danger/15 text-danger" : p.stock <= 3 ? "bg-warning/15 text-warning" : "bg-success/15 text-success"}`}>
+                    <span className={`num rounded-lg px-2 py-0.5 text-xs font-bold ${p.stock === 0 ? "bg-danger/15 text-danger" : p.is_low_stock ? "bg-warning/15 text-warning" : "bg-success/15 text-success"}`}>
                       {p.stock}
                     </span>
+                    <span className="block text-xs text-muted">حد التنبيه: {p.reorder_threshold}</span>
                   </td>
                   <td className="text-xs">
                     {p.is_active ? "ظاهر" : <span className="text-muted">مخفي</span>}
                     {p.is_featured && <span className="ms-1 text-primary-strong">· مميز</span>}
                   </td>
                   <td>
-                    {(hasAdminPermission(current.profile?.admin_permissions, "products", "edit")
-                      || hasAdminPermission(current.profile?.admin_permissions, "products", "delete")) && (
-                      <div className="flex gap-1">
+                    <div className="flex gap-1">
+                      <Link href={`/admin/inventory?product=${p.id}`} className="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-muted hover:bg-surface-2">
+                        الحركة
+                      </Link>
+                      {(hasAdminPermission(current.profile?.admin_permissions, "products", "edit")
+                        || hasAdminPermission(current.profile?.admin_permissions, "products", "delete")) && (
+                        <>
                         {hasAdminPermission(current.profile?.admin_permissions, "products", "edit") && (
                           <Link href={`/admin/products/${p.id}`} className="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-primary-strong hover:bg-surface-2">
                             تعديل
                           </Link>
                         )}
                         {hasAdminPermission(current.profile?.admin_permissions, "products", "delete") && <DeleteButton onDelete={deleteProduct.bind(null, p.id)} />}
-                      </div>
-                    )}
+                        </>
+                      )}
+                    </div>
                   </td>
                 </tr>
               );

@@ -42,6 +42,9 @@ export default async function EditProductPage({ params }: PageProps<"/admin/prod
         title={p.name}
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            <Link href={`/admin/inventory?product=${id}`} className="flex items-center gap-1 rounded-xl px-3 py-2 text-sm font-semibold text-primary-strong hover:bg-surface-2">
+              حركة المخزون
+            </Link>
             <Link href={`/product/${p.slug}`} target="_blank" className="flex items-center gap-1 rounded-xl px-3 py-2 text-sm font-semibold text-primary-strong hover:bg-surface-2">
               <ExternalLink size={14} aria-hidden /> عرض في المتجر
             </Link>
@@ -69,6 +72,7 @@ export default async function EditProductPage({ params }: PageProps<"/admin/prod
           discountPercent: p.discount_percent,
           costUsd: cost ? Number(cost.cost_usd) : ("" as unknown as number),
           stock: p.unassigned_stock,
+          reorderThreshold: p.reorder_threshold ?? 3,
           variants: (p.product_variants ?? [])
             .filter((variant) => variant.is_active)
             .map((variant) => ({

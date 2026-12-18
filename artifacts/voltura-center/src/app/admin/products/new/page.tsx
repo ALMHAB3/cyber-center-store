@@ -30,6 +30,7 @@ export default async function NewProductPage() {
           discountPercent: 0,
           costUsd: "" as unknown as number,
           stock: 0,
+          reorderThreshold: 3,
           variants: [],
           warrantyMonths: 0,
           offerEndsAt: "",

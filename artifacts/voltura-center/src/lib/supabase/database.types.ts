@@ -382,16 +382,30 @@ isOneToOne: false
                   ]
                 },"inventory_movements": {
                   Row: {
-                    "created_at": string,"effective_on": string,"id": number,"product_id": number,"quantity_delta": number,"source_ref": string | null,"source_type": string,"unit_cost_lyd": number,"value_delta_lyd": number
+                    "actor_id": string | null,"created_at": string,"effective_on": string,"id": number,"product_id": number,"quantity_delta": number,"source_ref": string | null,"source_type": string,"unit_cost_lyd": number,"value_delta_lyd": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"effective_on"?: string,"id"?: never,"product_id": number,"quantity_delta": number,"source_ref"?: string | null,"source_type": string,"unit_cost_lyd"?: number,"value_delta_lyd": number
+                    "actor_id"?: string | null,"created_at"?: string,"effective_on"?: string,"id"?: never,"product_id": number,"quantity_delta": number,"source_ref"?: string | null,"source_type": string,"unit_cost_lyd"?: number,"value_delta_lyd": number
                   }
                   Update: {
-                    "created_at"?: string,"effective_on"?: string,"id"?: never,"product_id"?: number,"quantity_delta"?: number,"source_ref"?: string | null,"source_type"?: string,"unit_cost_lyd"?: number,"value_delta_lyd"?: number
+                    "actor_id"?: string | null,"created_at"?: string,"effective_on"?: string,"id"?: never,"product_id"?: number,"quantity_delta"?: number,"source_ref"?: string | null,"source_type"?: string,"unit_cost_lyd"?: number,"value_delta_lyd"?: number
                   }
-                  Relationships: []
+                  Relationships: [
+                    {
+      foreignKeyName: "inventory_movements_product_id_fkey"
+      columns: ["product_id"]
+isOneToOne: false
+      referencedRelation: "products"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "inventory_movements_actor_id_fkey"
+      columns: ["actor_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"inventory_receipt_items": {
                   Row: {
                     "id": number,"landed_cost_lyd": number,"landed_cost_usd": number | null,"product_id": number,"product_name": string,"quantity": number,"quantity_unit": "piece","receipt_id": string,"unit_cost_lyd": number,"unit_cost_usd": number | null,"variant_id": number | null
@@ -582,14 +596,14 @@ isOneToOne: false
                   ]
                 },"products": {
                   Row: {
-                    "brand_id": number | null,"category_id": number | null,"created_at": string,"created_by": string | null,"description": string | null,"discount_percent": number,"id": number,"is_active": boolean,"is_featured": boolean,"name": string,"offer_ends_at": string | null,"price": number,"price_usd": number,"rating_avg": number,"rating_count": number,"sale_price": number | null,"search_text": string | null,"show_stock_quantity": boolean,"sku": string | null,"slug": string,"sold_count": number,"specs": NonNullable<Json>,"stock": number,"unassigned_stock": number,"updated_at": string,"warranty_months": number
+                    "brand_id": number | null,"category_id": number | null,"created_at": string,"created_by": string | null,"description": string | null,"discount_percent": number,"id": number,"is_active": boolean,"is_featured": boolean,"is_low_stock": boolean,"name": string,"offer_ends_at": string | null,"price": number,"price_usd": number,"rating_avg": number,"rating_count": number,"reorder_threshold": number,"sale_price": number | null,"search_text": string | null,"show_stock_quantity": boolean,"sku": string | null,"slug": string,"sold_count": number,"specs": NonNullable<Json>,"stock": number,"unassigned_stock": number,"updated_at": string,"warranty_months": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "brand_id"?: number | null,"category_id"?: number | null,"created_at"?: string,"created_by"?: string | null,"description"?: string | null,"discount_percent"?: number,"id"?: never,"is_active"?: boolean,"is_featured"?: boolean,"name": string,"offer_ends_at"?: string | null,"price"?: number,"price_usd": number,"rating_avg"?: number,"rating_count"?: number,"sale_price"?: never,"search_text"?: never,"show_stock_quantity"?: boolean,"sku"?: string | null,"slug": string,"sold_count"?: number,"specs"?: NonNullable<Json>,"stock"?: number,"unassigned_stock"?: number,"updated_at"?: string,"warranty_months"?: number
+                    "brand_id"?: number | null,"category_id"?: number | null,"created_at"?: string,"created_by"?: string | null,"description"?: string | null,"discount_percent"?: number,"id"?: never,"is_active"?: boolean,"is_featured"?: boolean,"name": string,"offer_ends_at"?: string | null,"price"?: number,"price_usd": number,"rating_avg"?: number,"rating_count"?: number,"reorder_threshold"?: number,"sale_price"?: never,"search_text"?: never,"show_stock_quantity"?: boolean,"sku"?: string | null,"slug": string,"sold_count"?: number,"specs"?: NonNullable<Json>,"stock"?: number,"unassigned_stock"?: number,"updated_at"?: string,"warranty_months"?: number
                   }
                   Update: {
-                    "brand_id"?: number | null,"category_id"?: number | null,"created_at"?: string,"created_by"?: string | null,"description"?: string | null,"discount_percent"?: number,"id"?: never,"is_active"?: boolean,"is_featured"?: boolean,"name"?: string,"offer_ends_at"?: string | null,"price"?: number,"price_usd"?: number,"rating_avg"?: number,"rating_count"?: number,"sale_price"?: never,"search_text"?: never,"show_stock_quantity"?: boolean,"sku"?: string | null,"slug"?: string,"sold_count"?: number,"specs"?: NonNullable<Json>,"stock"?: number,"unassigned_stock"?: number,"updated_at"?: string,"warranty_months"?: number
+                    "brand_id"?: number | null,"category_id"?: number | null,"created_at"?: string,"created_by"?: string | null,"description"?: string | null,"discount_percent"?: number,"id"?: never,"is_active"?: boolean,"is_featured"?: boolean,"name"?: string,"offer_ends_at"?: string | null,"price"?: number,"price_usd"?: number,"rating_avg"?: number,"rating_count"?: number,"reorder_threshold"?: number,"sale_price"?: never,"search_text"?: never,"show_stock_quantity"?: boolean,"sku"?: string | null,"slug"?: string,"sold_count"?: number,"specs"?: NonNullable<Json>,"stock"?: number,"unassigned_stock"?: number,"updated_at"?: string,"warranty_months"?: number
                   }
                   Relationships: [
                     {
