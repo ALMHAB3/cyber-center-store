@@ -6,6 +6,7 @@ import { Check, ChevronDown, CircleAlert, Plus, ReceiptText, ShieldCheck, Trash2
 import { saveExternalSale, type ActionResult } from "@/app/actions/admin";
 import { Button } from "@/components/ui/button";
 import { Field, FormMessage, Input, Select } from "@/components/ui/form";
+import { usdAfterDiscount } from "@/lib/currency";
 
 type Product = {
   id: number;
@@ -26,7 +27,18 @@ type PaymentMethod = "cash" | "bank_transfer" | "onepay" | "lypay";
 
 const currencyLabel: Record<Currency, string> = { LYD: "د.ل", USD: "$" };
 const money = (value: number, currency: Currency) =>
-  `${new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value)} ${currencyLabel[currency]}`;
+  `${new Intl.NumberFormat("en-US", {
+    minimumFractionDigits: currency === "USD" && Number.isInteger(value) ? 0 : 2,
+    maximumFractionDigits: 2,
+  }).format(value)} ${currencyLabel[currency]}`;
+
+function productSaleUnitPrice(product: Product, currency: Currency) {
+  if (currency === "USD") {
+    const price = usdAfterDiscount(product.priceUsd, product.discountPercent);
+    return product.discountPercent > 0 ? String(price) : price.toFixed(2);
+  }
+  return (product.priceLyd * (1 - Math.max(0, product.discountPercent) / 100)).toFixed(2);
+}
 
 function emptyLine(key: number): SaleLine {
   return { key, productId: "", variantId: "none", quantity: "1", unitPrice: "", serialNumbersText: "" };
@@ -115,9 +127,7 @@ export function ExternalSaleForm({
       if (!line.productId) return line;
       const product = products.find((item) => item.id === Number(line.productId));
       if (!product) return { ...line, unitPrice: "" };
-      const base = value === "LYD" ? product.priceLyd : product.priceUsd;
-      const discounted = base * (1 - Math.max(0, product.discountPercent) / 100);
-      return { ...line, unitPrice: discounted.toFixed(2) };
+      return { ...line, unitPrice: productSaleUnitPrice(product, value) };
     }));
   }
 
@@ -134,12 +144,10 @@ export function ExternalSaleForm({
       updateLine(key, { productId: "", variantId: "none", unitPrice: "", serialNumbersText: "" });
       return;
     }
-    const base = currency === "LYD" ? product.priceLyd : product.priceUsd;
-    const discounted = base * (1 - Math.max(0, product.discountPercent) / 100);
     updateLine(key, {
       productId: value,
       variantId: product.variants.length ? "" : "none",
-      unitPrice: discounted.toFixed(2),
+      unitPrice: productSaleUnitPrice(product, currency),
       serialNumbersText: "",
     });
   }

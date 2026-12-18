@@ -21,9 +21,11 @@ export function formatUsdCost(value: number | null | undefined): string {
   return usdCostPrecision.format(value ?? 0);
 }
 
-/** Dollar price after a percentage discount, to the cent (dinar prices round up to 5 instead). */
+/** Discounted USD sale prices round up to whole dollars; undiscounted prices retain their cents. */
 export function usdAfterDiscount(priceUsd: number, percent: number): number {
-  return percent > 0 ? Math.round(priceUsd * (100 - percent)) / 100 : priceUsd;
+  if (percent <= 0) return priceUsd;
+  const priceCents = Math.round(priceUsd * 100);
+  return Math.ceil((priceCents * (100 - percent)) / 10_000);
 }
 
 /** A dinar amount (delivery fee, coupon, total) shown in dollars at the current rate. */
