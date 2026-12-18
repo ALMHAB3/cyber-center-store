@@ -1,4 +1,4 @@
-- [Treasury inventory valuation](treasury-inventory-valuation.md) — show cost and retail separately; keep USD inventory costs exact and round only sale prices.
+- [Treasury inventory valuation](treasury-inventory-valuation.md) — keep costs exact; round discounted USD prices up to whole dollars and dinar sale prices up to 5.
 - [Shipment SKU matching](shipment-sku-matching.md) — exact active SKU matches reuse stock and cost; never update the sale price during receipt.
 - [Product URL slugs](product-url-slugs.md) — Arabic product names use manually entered URL slugs; do not add automatic transliteration.
 - [Preview hydration warnings](preview-hydration-warnings.md) — an injected `fdprocessedid` attribute can cause harmless hydration warnings on admin buttons.

@@ -3,8 +3,8 @@ name: Treasury inventory valuation
 description: How Voltura Center distinguishes inventory cost from current retail value in the cashbox.
 ---
 
-The treasury should show both the recorded cost of current inventory and its current retail value. Use recorded cost for asset and net-asset totals; keep retail value separate as a potential sales value, not realized profit. Preserve USD invoice and inventory costs exactly; apply retail-price rounding only to sale prices, never to purchase costs.
+The treasury should show both the recorded cost of current inventory and its current retail value. Use recorded cost for asset and net-asset totals; keep retail value separate as a potential sales value, not realized profit. Preserve USD invoice and inventory costs exactly; apply retail-price rounding only to sale prices, never to purchase costs. When a USD product has a percentage discount, round its final sale price up to the next whole dollar (for example, $42.40 becomes $43). If there is no discount, keep the entered USD cents.
 
-**Why:** The user explicitly asked to see both inventory valuations and stated that only sale prices should be rounded, not invoice or product costs.
+**Why:** The user explicitly asked to see both inventory valuations, keep invoice and product costs exact, and round discounted USD prices such as $42.40 up to $43.
 
-**How to apply:** Keep both figures visible in future cashbox and inventory reports, do not add retail value to net assets, and calculate inventory-cost averages in USD rather than reconstructing them from rounded dinar values.
+**How to apply:** Keep both figures visible in future cashbox and inventory reports, do not add retail value to net assets, and calculate inventory-cost averages in USD rather than reconstructing them from rounded dinar values. Apply discounted-USD rounding consistently to displayed product prices and authoritative checkout totals.
