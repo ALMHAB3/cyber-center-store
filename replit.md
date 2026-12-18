@@ -40,5 +40,4 @@ The app is an Arabic electronics storefront with search, categories, product pag
 - Use `next/script` with `afterInteractive` for theme initialization; a raw script in the root layout causes React warnings, and putting it in `<head>` can conflict with Replit's injected devtools script.
 - The seed has no products or admin user; add products in `/admin` and create the first admin with `scripts/create-admin.mjs`.
 - Keep Supabase Auth signups disabled; it is used only for existing administrator sign-in and password recovery.
-- Vanex shipment requests still need to be checked against Vanex's current API documentation.
 - Do not include browser-submitted product prices or admin permissions as trusted values; validate and calculate them on the server.

@@ -7,10 +7,9 @@ import { deliveryNote, paymentMethods } from "@/lib/site";
 import { formatDateTime, formatPrice } from "@/lib/format";
 import { formatUsd } from "@/lib/currency";
 import { customerWhatsAppLink, orderStatusMessage } from "@/lib/whatsapp";
-import { vanexConfigured } from "@/lib/vanex";
 import { AdminPageHeader, Panel, Table } from "@/components/admin/ui";
 import { StatusBadge } from "@/components/cart/order-details";
-import { OrderPaymentForm, OrderStatusForm, VanexButton } from "@/components/admin/order-actions";
+import { OrderPaymentForm, OrderStatusForm } from "@/components/admin/order-actions";
 import { WhatsAppIcon } from "@/components/ui/brand-icons";
 import { buttonClass } from "@/components/ui/button";
 
@@ -177,7 +176,7 @@ export default async function AdminOrderPage({ params }: PageProps<"/admin/order
                     payment_currency: order.payment_currency,
                     payment_total: order.payment_total,
                     status: order.status,
-                    vanex_tracking: order.vanex_tracking,
+                    tracking_number: order.tracking_number,
                     rejection_reason: order.rejection_reason,
                   }))}
                   target="_blank"
@@ -193,8 +192,7 @@ export default async function AdminOrderPage({ params }: PageProps<"/admin/order
             <div className="flex flex-col gap-5 p-4">
               {hasAdminPermission(current.profile?.admin_permissions, "orders", "edit") ? (
                 <>
-                  <OrderStatusForm id={order.id} status={order.status} tracking={order.vanex_tracking} orderItems={orderItemsForForm} />
-                  <VanexButton id={order.id} configured={vanexConfigured()} status={order.status} hasWarrantySerials={hasWarrantySerials} />
+                  <OrderStatusForm id={order.id} status={order.status} trackingNumber={order.tracking_number} orderItems={orderItemsForForm} />
                 </>
               ) : <p className="text-sm text-muted">حسابك يتيح مشاهدة الطلب فقط.</p>}
             </div>

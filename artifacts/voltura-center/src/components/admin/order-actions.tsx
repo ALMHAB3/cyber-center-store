@@ -2,8 +2,8 @@
 
 import { useMemo, useState, useTransition, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, Truck } from "lucide-react";
-import { confirmOrderPaymentReceived, saveOrderWarrantySerials, sendToVanex, updateOrder, type ActionResult } from "@/app/actions/admin";
+import { Loader2 } from "lucide-react";
+import { confirmOrderPaymentReceived, saveOrderWarrantySerials, updateOrder, type ActionResult } from "@/app/actions/admin";
 import { orderStatuses, type OrderStatus } from "@/lib/site";
 import { Field, FormMessage, Input } from "@/components/ui/form";
 import { Button, buttonClass } from "@/components/ui/button";
@@ -31,12 +31,12 @@ const nextActions: Record<OrderStatus, StatusAction[]> = {
 export function OrderStatusForm({
   id,
   status: initialStatus,
-  tracking,
+  trackingNumber,
   orderItems,
 }: {
   id: string;
   status: OrderStatus;
-  tracking: string | null;
+  trackingNumber: string | null;
   orderItems: { id: number; productName: string; quantity: number; warrantyMonths: number; serialNumbers: string[] }[];
 }) {
   const [state, setState] = useState<ActionResult | null>(null);
@@ -175,12 +175,12 @@ export function OrderStatusForm({
       )}
       {(status === "processing" || status === "shipped") && (
         <>
-          <Field label="رقم تتبع الشحنة (Vanex)" htmlFor={`vanex-tracking-${id}`}>
+          <Field label="رقم تتبع الشحنة" htmlFor={`tracking-number-${id}`}>
             <Input
-              key={tracking ?? "empty"}
-              id={`vanex-tracking-${id}`}
-              name="vanexTracking"
-              defaultValue={tracking ?? ""}
+              key={trackingNumber ?? "empty"}
+              id={`tracking-number-${id}`}
+              name="trackingNumber"
+              defaultValue={trackingNumber ?? ""}
               dir="ltr"
               className="text-end"
               disabled={isTerminal || pending}
@@ -229,39 +229,6 @@ export function OrderStatusForm({
         </div>
       )}
     </form>
-  );
-}
-
-export function VanexButton({ id, configured, status, hasWarrantySerials }: { id: string; configured: boolean; status: OrderStatus; hasWarrantySerials: boolean }) {
-  const [pending, start] = useTransition();
-  const [whatsappUrl, setWhatsappUrl] = useState("");
-  const [message, setMessage] = useState("");
-  return (
-    <div className="flex flex-col gap-2">
-      <Button
-        variant="outline"
-        disabled={!configured || pending || status !== "processing" || !hasWarrantySerials}
-        onClick={() =>
-          start(async () => {
-            const result = await sendToVanex(id);
-            setMessage(result.message);
-            setWhatsappUrl(result.ok ? result.whatsappUrl ?? "" : "");
-            toast(result.message, result.ok ? "success" : "danger");
-          })
-        }
-      >
-        <Truck size={16} aria-hidden /> إنشاء شحنة في Vanex
-      </Button>
-      {!configured && <p className="text-xs text-muted">يتفعّل بعد إضافة مفتاح Vanex في إعدادات الخادم.</p>}
-      {configured && status === "processing" && !hasWarrantySerials && <p className="text-xs text-muted">أدخل الأرقام التسلسلية أولاً قبل إنشاء الشحنة.</p>}
-      {configured && status !== "processing" && <p className="text-xs text-muted">يتاح إنشاء الشحنة بعد تأكيد تجهيز الطلب.</p>}
-      {message && <p className="text-xs text-muted" role="status">{message}</p>}
-      {whatsappUrl && (
-        <a href={whatsappUrl} target="_blank" rel="noopener noreferrer" className={buttonClass("whatsapp", "md", "w-fit")}>
-          <WhatsAppIcon size={18} /> فتح واتساب وإرسال التحديث
-        </a>
-      )}
-    </div>
   );
 }
 

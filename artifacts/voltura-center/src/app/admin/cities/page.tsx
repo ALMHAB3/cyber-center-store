@@ -9,7 +9,7 @@ import { deleteRow, saveCity } from "@/app/actions/admin";
 
 export const metadata = { title: "المدن والتوصيل" };
 
-type City = { id: number; name: string; region: DeliveryRegion; vanex_city_id: number | null; is_active: boolean };
+type City = { id: number; name: string; region: DeliveryRegion; is_active: boolean };
 const regions = Object.keys(deliveryRegions) as DeliveryRegion[];
 
 function CityFields({ c }: { c?: City }) {
@@ -25,7 +25,6 @@ function CityFields({ c }: { c?: City }) {
           </option>
         ))}
       </SelectField>
-      <TextField prefix={p} name="vanexCityId" label="رقم المدينة في Vanex" type="number" defaultValue={c?.vanex_city_id} hint="اختياري، للربط مع Vanex" />
       <CheckField name="isActive" label="التوصيل متاح" defaultChecked={c?.is_active ?? true} />
     </>
   );
@@ -34,7 +33,7 @@ function CityFields({ c }: { c?: City }) {
 export default async function CitiesPage() {
   const current = await requireAdminPermission("cities", "view");
   const supabase = await getAdminDataClient("cities");
-  const { data } = await supabase.from("cities").select("id, name, region, vanex_city_id, is_active").order("sort_order");
+  const { data } = await supabase.from("cities").select("id, name, region, is_active").order("sort_order");
   const cities = (data ?? []) as City[];
   return (
     <div className="flex flex-col gap-6">

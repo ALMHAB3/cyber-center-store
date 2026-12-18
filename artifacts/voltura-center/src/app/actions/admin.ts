@@ -47,7 +47,6 @@ import {
   productSchema,
   type ProductFormValues,
 } from "@/lib/admin-schemas";
-import { createVanexShipment, vanexConfigured } from "@/lib/vanex";
 import { hijriYearAnniversary } from "@/lib/hijri-calendar";
 import { formatDate } from "@/lib/format";
 import { receiptEditLockMessage, receiptEditLockReason } from "@/lib/inventory-receipt-edit-policy";
@@ -65,7 +64,6 @@ function dbError(error: { code?: string; message: string }): ActionResult {
   if (error.code === "23503") return { ok: false, message: "لا يمكن الحذف: هذا العنصر مرتبط بطلبات أو منتجات" };
   return { ok: false, message: error.message };
 }
-
 function refreshStore() {
   revalidatePath("/", "layout");
 }
@@ -1375,14 +1373,13 @@ export async function saveCity(_: ActionResult | null, fd: FormData): Promise<Ac
   const parsed = citySchema.safeParse({
     name: str(fd, "name"),
     region: str(fd, "region"),
-    vanexCityId: str(fd, "vanexCityId"),
     isActive: bool(fd, "isActive"),
   });
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
   const d = parsed.data;
   const id = Number(fd.get("id")) || null;
   const { supabase } = await getAdminMutationClient("cities", id ? "edit" : "create");
-  const row = { name: d.name, region: d.region, vanex_city_id: d.vanexCityId, is_active: d.isActive };
+  const row = { name: d.name, region: d.region, is_active: d.isActive };
   const { error } = id ? await supabase.from("cities").update(row).eq("id", id) : await supabase.from("cities").insert(row);
   if (error) return dbError(error);
   revalidatePath("/admin/cities");
@@ -1428,7 +1425,7 @@ export async function updateOrder(_: ActionResult | null, fd: FormData): Promise
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id) || !statuses.includes(status)) {
     return { ok: false, message: "الطلب أو الحالة غير صحيحة" };
   }
-  const tracking = String(fd.get("vanexTracking") ?? "").trim() || null;
+  const trackingNumber = String(fd.get("trackingNumber") ?? "").trim() || null;
   const { data: order, error: orderError } = await supabase
     .from("orders")
     .select("id,order_number,customer_name,phone,status,payment_method,payment_currency,payment_total")
@@ -1477,7 +1474,7 @@ export async function updateOrder(_: ActionResult | null, fd: FormData): Promise
     error = result.error;
   } else {
     const result = await supabase.from("orders")
-      .update({ status, vanex_tracking: tracking, rejection_reason: rejectionReason })
+      .update({ status, tracking_number: trackingNumber, rejection_reason: rejectionReason })
       .eq("id", id);
     error = result.error;
   }
@@ -1495,7 +1492,7 @@ export async function updateOrder(_: ActionResult | null, fd: FormData): Promise
       payment_currency: order.payment_currency,
       payment_total: order.payment_total,
       status,
-      vanex_tracking: tracking,
+       tracking_number: trackingNumber,
       rejection_reason: rejectionReason,
     }));
   }
@@ -1556,37 +1553,5 @@ export async function confirmOrderPaymentReceived(orderId: string): Promise<Acti
     message: result?.already_received
       ? "سبق تأكيد استلام التحويل؛ لم يُضف إلى الرصيد مرة أخرى."
       : "تم تأكيد استلام التحويل وإضافته مرة واحدة إلى مصرف شمال أفريقيا.",
-  };
-}
-
-export async function sendToVanex(orderId: string): Promise<ActionResult> {
-  const { supabase } = await getAdminMutationClient("orders", "edit");
-  if (!vanexConfigured()) return { ok: false, message: "أضف VANEX_API_URL و VANEX_API_KEY في الإعدادات أولاً" };
-  const { data: order } = await supabase.from("orders").select("*, order_items(*), city:cities(vanex_city_id)").eq("id", orderId).single();
-  if (!order) return { ok: false, message: "الطلب غير موجود" };
-  if (order.status !== "processing") return { ok: false, message: "أنشئ شحنة Vanex بعد تجهيز الطلب فقط" };
-  const result = await createVanexShipment(order);
-  if (!result.ok) return { ok: false, message: result.message };
-  const { error } = await supabase.from("orders").update({
-    vanex_tracking: result.tracking,
-    status: "shipped",
-    rejection_reason: null,
-  }).eq("id", orderId);
-  if (error) return dbError(error);
-  revalidatePath("/admin", "layout");
-  revalidatePath(`/admin/orders/${orderId}`);
-  revalidatePath("/admin/orders");
-  return {
-    ok: true,
-    message: `تم إنشاء الشحنة: ${result.tracking}. افتح رابط واتساب لإرسال التحديث للعميل.`,
-    updatedStatus: "shipped",
-    whatsappUrl: customerWhatsAppLink(order.phone, orderStatusMessage({
-      order_number: order.order_number,
-      payment_method: order.payment_method,
-      payment_currency: order.payment_currency,
-      payment_total: order.payment_total,
-      status: "shipped",
-      vanex_tracking: result.tracking,
-    })),
   };
 }

@@ -58,7 +58,7 @@ export function orderStatusMessage(order: {
   payment_currency: Currency;
   payment_total: number;
   status: OrderStatus;
-  vanex_tracking: string | null;
+  tracking_number: string | null;
   rejection_reason?: string | null;
 }) {
   const messages: Record<OrderStatus, string> = {
@@ -70,8 +70,8 @@ export function orderStatusMessage(order: {
       "إذا رغبت بمنتج بديل، أرسل لنا اسمه.",
     ].join("\n"),
     processing: `تم تجهيز طلبك رقم ${ltr(order.order_number)}، وسيُسلّم للتوصيل قريباً.`,
-    shipped: order.vanex_tracking
-      ? `طلبك رقم ${ltr(order.order_number)} قيد التوصيل الآن.\nرقم التتبع: ${ltr(order.vanex_tracking)}.`
+    shipped: order.tracking_number
+      ? `طلبك رقم ${ltr(order.order_number)} قيد التوصيل الآن.\nرقم التتبع: ${ltr(order.tracking_number)}.`
       : `طلبك رقم ${ltr(order.order_number)} قيد التوصيل الآن.`,
     delivered: `تم تسليم طلبك رقم ${ltr(order.order_number)} بنجاح.\nشكراً لثقتك بفولتورا سنتر.`,
     not_delivered: [

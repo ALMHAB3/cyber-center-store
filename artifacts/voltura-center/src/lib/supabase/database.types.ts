@@ -354,14 +354,14 @@ isOneToOne: false
                   ]
                 },"cities": {
                   Row: {
-                    "delivery_fee": number,"id": number,"is_active": boolean,"name": string,"region": string,"sort_order": number,"vanex_city_id": number | null
+                    "delivery_fee": number,"id": number,"is_active": boolean,"name": string,"region": string,"sort_order": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "delivery_fee"?: number,"id"?: never,"is_active"?: boolean,"name": string,"region"?: string,"sort_order"?: number,"vanex_city_id"?: number | null
+                    "delivery_fee"?: number,"id"?: never,"is_active"?: boolean,"name": string,"region"?: string,"sort_order"?: number
                   }
                   Update: {
-                    "delivery_fee"?: number,"id"?: never,"is_active"?: boolean,"name"?: string,"region"?: string,"sort_order"?: number,"vanex_city_id"?: number | null
+                    "delivery_fee"?: number,"id"?: never,"is_active"?: boolean,"name"?: string,"region"?: string,"sort_order"?: number
                   }
                   Relationships: [
                     
@@ -510,14 +510,14 @@ isOneToOne: false
                   ]
                 },"orders": {
                   Row: {
-                    "address": string,"city_id": number | null,"city_name": string,"coupon_code": string | null,"coupon_discount": number,"coupon_id": number | null,"created_at": string,"customer_name": string,"delivery_fee": number,"id": string,"notes": string | null,"order_number": string,"payment_currency": "LYD" | "USD","payment_exchange_rate_lyd": number | null,"payment_method": Database["public"]['Enums']["payment_method"],"payment_received_at": string | null,"payment_total": number,"phone": string,"product_discount": number,"rejection_reason": string | null,"status": Database["public"]['Enums']["order_status"],"subtotal": number,"total": number,"updated_at": string,"user_id": string | null,"vanex_tracking": string | null
+                    "address": string,"city_id": number | null,"city_name": string,"coupon_code": string | null,"coupon_discount": number,"coupon_id": number | null,"created_at": string,"customer_name": string,"delivery_fee": number,"id": string,"notes": string | null,"order_number": string,"payment_currency": "LYD" | "USD","payment_exchange_rate_lyd": number | null,"payment_method": Database["public"]['Enums']["payment_method"],"payment_received_at": string | null,"payment_total": number,"phone": string,"product_discount": number,"rejection_reason": string | null,"status": Database["public"]['Enums']["order_status"],"subtotal": number,"total": number,"tracking_number": string | null,"updated_at": string,"user_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "address": string,"city_id"?: number | null,"city_name": string,"coupon_code"?: string | null,"coupon_discount"?: number,"coupon_id"?: number | null,"created_at"?: string,"customer_name": string,"delivery_fee"?: number,"id"?: string,"notes"?: string | null,"order_number"?: string,"payment_currency"?: "LYD" | "USD","payment_exchange_rate_lyd"?: number | null,"payment_method": Database["public"]['Enums']["payment_method"],"payment_received_at"?: string | null,"payment_total"?: number,"phone": string,"product_discount": number,"rejection_reason"?: string | null,"status"?: Database["public"]['Enums']["order_status"],"subtotal": number,"total": number,"updated_at"?: string,"user_id"?: string | null,"vanex_tracking"?: string | null
+                    "address": string,"city_id"?: number | null,"city_name": string,"coupon_code"?: string | null,"coupon_discount"?: number,"coupon_id"?: number | null,"created_at"?: string,"customer_name": string,"delivery_fee"?: number,"id"?: string,"notes"?: string | null,"order_number"?: string,"payment_currency"?: "LYD" | "USD","payment_exchange_rate_lyd"?: number | null,"payment_method": Database["public"]['Enums']["payment_method"],"payment_received_at"?: string | null,"payment_total"?: number,"phone": string,"product_discount": number,"rejection_reason"?: string | null,"status"?: Database["public"]['Enums']["order_status"],"subtotal": number,"total": number,"tracking_number"?: string | null,"updated_at"?: string,"user_id"?: string | null
                   }
                   Update: {
-                    "address"?: string,"city_id"?: number | null,"city_name"?: string,"coupon_code"?: string | null,"coupon_discount"?: number,"coupon_id"?: number | null,"created_at"?: string,"customer_name"?: string,"delivery_fee"?: number,"id"?: string,"notes"?: string | null,"order_number"?: string,"payment_currency"?: "LYD" | "USD","payment_exchange_rate_lyd"?: number | null,"payment_method"?: Database["public"]['Enums']["payment_method"],"payment_received_at"?: string | null,"payment_total"?: number,"phone"?: string,"product_discount"?: number,"rejection_reason"?: string | null,"status"?: Database["public"]['Enums']["order_status"],"subtotal"?: number,"total"?: number,"updated_at"?: string,"user_id"?: string | null,"vanex_tracking"?: string | null
+                    "address"?: string,"city_id"?: number | null,"city_name"?: string,"coupon_code"?: string | null,"coupon_discount"?: number,"coupon_id"?: number | null,"created_at"?: string,"customer_name"?: string,"delivery_fee"?: number,"id"?: string,"notes"?: string | null,"order_number"?: string,"payment_currency"?: "LYD" | "USD","payment_exchange_rate_lyd"?: number | null,"payment_method"?: Database["public"]['Enums']["payment_method"],"payment_received_at"?: string | null,"payment_total"?: number,"phone"?: string,"product_discount"?: number,"rejection_reason"?: string | null,"status"?: Database["public"]['Enums']["order_status"],"subtotal"?: number,"total"?: number,"tracking_number"?: string | null,"updated_at"?: string,"user_id"?: string | null
                   }
                   Relationships: [
                     {
