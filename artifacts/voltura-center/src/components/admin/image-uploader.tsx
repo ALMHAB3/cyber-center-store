@@ -5,6 +5,7 @@ import { useRef, useState } from "react";
 import { ArrowDown, ArrowUp, ImagePlus, Loader2, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { imageUrl } from "@/lib/images";
+import { isSafeBrandLogoDisplayPath, rasterImageMimeType } from "@/lib/brand-logo-vector";
 import { cn } from "@/lib/cn";
 
 const MAX_BYTES = 5 * 1024 * 1024;
@@ -45,6 +46,10 @@ export function ImageUploader({
         setError("حجم الصورة أكبر من 5 ميغابايت");
         continue;
       }
+      if (folder === "brands" && !rasterImageMimeType(new Uint8Array(await file.slice(0, 64).arrayBuffer()))) {
+        setError("ارفع صورة شعار نقطية صالحة؛ ملفات SVG لا تُقبل مباشرة.");
+        continue;
+      }
       const ext = file.name.split(".").pop()?.toLowerCase() || "jpg";
       const path = `${folder}/${crypto.randomUUID()}.${ext}`;
       const { error: upErr } = await supabase.storage.from("media").upload(path, file, { cacheControl: "31536000", contentType: file.type });
@@ -77,7 +82,11 @@ export function ImageUploader({
       <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6">
         {value.map((path, i) => (
           <li key={path} className="group relative aspect-square overflow-hidden rounded-xl border border-border bg-surface-2">
-            <Image src={imageUrl(path)!} alt="" fill sizes="160px" className="object-cover" />
+            {folder !== "brands" || isSafeBrandLogoDisplayPath(path) ? (
+              <Image src={imageUrl(path)!} alt="" fill sizes="160px" unoptimized={folder === "brands"} className="object-cover" />
+            ) : (
+              <span className="absolute inset-0 flex items-center justify-center p-3 text-center text-xs text-muted">SVG غير معتمد — ارفع صورة نقطية</span>
+            )}
             {i === 0 && multiple && <span className="absolute start-1.5 top-1.5 rounded-md bg-ink px-1.5 py-0.5 text-[10px] font-bold text-primary">الرئيسية</span>}
             <div className="absolute inset-x-1 bottom-1 flex justify-between gap-1">
               {multiple && (

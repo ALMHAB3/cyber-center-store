@@ -9,6 +9,16 @@ import {
   requireAdmin,
 } from "@/lib/auth";
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
+import {
+  buildSafeBrandLogoSvg,
+  createBrandLogoVectorPath,
+  getOriginalBrandLogoPath,
+  isGeneratedBrandLogoVectorPath,
+  isBrandRasterStoragePath,
+  isSafeGeneratedBrandLogoSvg,
+  rasterImageMimeType,
+  validateBrandLogoVector,
+} from "@/lib/brand-logo-vector";
 import { type OrderStatus } from "@/lib/site";
 import {
   bannerSchema,
@@ -1150,11 +1160,153 @@ export async function saveBrand(_: ActionResult | null, fd: FormData): Promise<A
   const d = parsed.data;
   const id = Number(fd.get("id")) || null;
   const { supabase } = await getAdminMutationClient("brands", id ? "edit" : "create");
+  let existingLogoPath: string | null = null;
+  if (id) {
+    const { data: existing, error: lookupError } = await supabase
+      .from("brands")
+      .select("logo_path")
+      .eq("id", id)
+      .maybeSingle();
+    if (lookupError || !existing) return { ok: false, message: "تعذّر العثور على الماركة." };
+    existingLogoPath = existing.logo_path;
+  }
+  const isUnchangedLogo = Boolean(id && d.logoPath === existingLogoPath);
+  if (d.logoPath && !isUnchangedLogo) {
+    if (isGeneratedBrandLogoVectorPath(d.logoPath)) {
+      const sourcePath = getOriginalBrandLogoPath(d.logoPath);
+      const previousSourcePath = getOriginalBrandLogoPath(existingLogoPath);
+      if (!sourcePath || sourcePath !== previousSourcePath) {
+        return { ok: false, message: "لا يمكن تعيين ملف SVG غير معتمد كشعار. أنشئ معاينة واعتمدها من صفحة الماركات." };
+      }
+      const { data: svgFile, error: svgError } = await supabase.storage.from("media").download(d.logoPath);
+      if (svgError || !svgFile || svgFile.size > 1_000_000 || !isSafeGeneratedBrandLogoSvg(await svgFile.text())) {
+        return { ok: false, message: "محتوى SVG غير آمن أو غير صالح؛ لم يتغير الشعار." };
+      }
+    } else if (isBrandRasterStoragePath(d.logoPath)) {
+      const { data: imageFile, error: imageError } = await supabase.storage.from("media").download(d.logoPath);
+      if (imageError || !imageFile || imageFile.size > 5 * 1024 * 1024
+        || !rasterImageMimeType(new Uint8Array(await imageFile.arrayBuffer()))) {
+        return { ok: false, message: "ملف الشعار ليس صورة نقطية آمنة؛ لم يتغير الشعار." };
+      }
+    } else {
+      return { ok: false, message: "استخدم صورة نقطية مرفوعة إلى صور الماركات، أو اعتمد SVG من المعاينة." };
+    }
+  }
   const row = { name: d.name, slug: d.slug, logo_path: d.logoPath || null, sort_order: d.sortOrder, is_active: d.isActive };
   const { error } = id ? await supabase.from("brands").update(row).eq("id", id) : await supabase.from("brands").insert(row);
   if (error) return dbError(error);
   refreshStore();
   return { ok: true, message: "تم حفظ الماركة" };
+}
+
+export async function saveBrandLogoVector(input: unknown): Promise<ActionResult> {
+  const current = await requireAdmin();
+  const parsed = z.object({
+    brandId: z.number().int().positive(),
+    sourcePath: z.string().min(1).max(500),
+    vector: z.unknown(),
+  }).safeParse(input);
+  if (!parsed.success) return { ok: false, message: "بيانات معاينة الشعار غير صالحة." };
+  const { brandId, sourcePath } = parsed.data;
+  const vector = validateBrandLogoVector(parsed.data.vector);
+  if (!vector || !isBrandRasterStoragePath(sourcePath)) {
+    return { ok: false, message: "تعذّر اعتماد هذه المعاينة. أبقينا الشعار الحالي كما هو." };
+  }
+
+  const service = createServiceRoleClient(current.user.id);
+  const { data: brand, error: lookupError } = await service
+    .from("brands")
+    .select("logo_path")
+    .eq("id", brandId)
+    .maybeSingle();
+  if (lookupError || !brand?.logo_path) {
+    return { ok: false, message: "تعذّر العثور على الشعار الحالي." };
+  }
+  const originalPath = getOriginalBrandLogoPath(brand.logo_path);
+  if (originalPath !== sourcePath) {
+    return { ok: false, message: "تغيّر الشعار منذ إنشاء المعاينة. أعد إنشاء المعاينة قبل اعتمادها." };
+  }
+
+  const { data: source, error: downloadError } = await service.storage.from("media").download(sourcePath);
+  if (downloadError || !source || source.size > 5 * 1024 * 1024) {
+    return { ok: false, message: "تعذّر قراءة الصورة الأصلية أو تجاوزت 5 ميغابايت." };
+  }
+  const sourceBytes = new Uint8Array(await source.arrayBuffer());
+  if (!rasterImageMimeType(sourceBytes)) {
+    return { ok: false, message: "الملف الأصلي ليس صورة نقطية آمنة؛ لم يتم تغيير الشعار." };
+  }
+
+  let svg: string;
+  try {
+    svg = buildSafeBrandLogoSvg(vector);
+  } catch {
+    return { ok: false, message: "محتوى SVG غير آمن أو غير صالح؛ لم يتم تغيير الشعار." };
+  }
+  if (new TextEncoder().encode(svg).byteLength > 1_000_000) {
+    return { ok: false, message: "نتيجة SVG كبيرة جداً؛ أبقينا الصورة الأصلية دون تغيير." };
+  }
+
+  const vectorPath = createBrandLogoVectorPath(sourcePath, randomUUID());
+  const { error: uploadError } = await service.storage.from("media").upload(vectorPath, svg, {
+    cacheControl: "31536000",
+    contentType: "image/svg+xml",
+    upsert: false,
+  });
+  if (uploadError) return { ok: false, message: "تعذّر حفظ نسخة SVG؛ لم يتغير الشعار الحالي." };
+
+  const { data: updated, error: updateError } = await service
+    .from("brands")
+    .update({ logo_path: vectorPath })
+    .eq("id", brandId)
+    .eq("logo_path", brand.logo_path)
+    .select("id")
+    .maybeSingle();
+  if (updateError || !updated) {
+    await service.storage.from("media").remove([vectorPath]);
+    return { ok: false, message: "تغيّر الشعار قبل الحفظ؛ لم يتم اعتماد النسخة الجديدة." };
+  }
+
+  revalidatePath("/admin/brands");
+  refreshStore();
+  return { ok: true, message: "اعتمدنا نسخة SVG المتجهية، وبقيت الصورة الأصلية محفوظة للاستعادة." };
+}
+
+export async function restoreBrandLogoOriginal(brandId: number): Promise<ActionResult> {
+  const current = await requireAdmin();
+  if (!Number.isInteger(brandId) || brandId < 1) {
+    return { ok: false, message: "رقم الماركة غير صالح." };
+  }
+  const service = createServiceRoleClient(current.user.id);
+  const { data: brand, error: lookupError } = await service
+    .from("brands")
+    .select("logo_path")
+    .eq("id", brandId)
+    .maybeSingle();
+  if (lookupError || !brand?.logo_path) {
+    return { ok: false, message: "تعذّر العثور على شعار الماركة." };
+  }
+  const originalPath = getOriginalBrandLogoPath(brand.logo_path);
+  if (!originalPath || originalPath === brand.logo_path) {
+    return { ok: false, message: "لا توجد نسخة SVG مع نسخة أصلية مرتبطة للاستعادة." };
+  }
+  const { data: source, error: downloadError } = await service.storage.from("media").download(originalPath);
+  if (downloadError || !source || source.size > 5 * 1024 * 1024
+    || !rasterImageMimeType(new Uint8Array(await source.arrayBuffer()))) {
+    return { ok: false, message: "لم نعثر على الصورة الأصلية الآمنة؛ لم يتغير الشعار." };
+  }
+  const { data: updated, error: updateError } = await service
+    .from("brands")
+    .update({ logo_path: originalPath })
+    .eq("id", brandId)
+    .eq("logo_path", brand.logo_path)
+    .select("id")
+    .maybeSingle();
+  if (updateError || !updated) {
+    return { ok: false, message: "تغيّر الشعار قبل الاستعادة؛ أعد المحاولة." };
+  }
+  revalidatePath("/admin/brands");
+  refreshStore();
+  return { ok: true, message: "استعدنا الصورة الأصلية للشعار." };
 }
 
 export async function saveBanner(_: ActionResult | null, fd: FormData): Promise<ActionResult> {
