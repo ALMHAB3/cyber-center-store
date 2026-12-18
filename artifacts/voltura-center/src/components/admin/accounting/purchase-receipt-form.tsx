@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useTransition, type FormEvent } from "react";
 import Image from "next/image";
 import { FileText, Loader2, X } from "lucide-react";
-import { getShipmentProductVariants, receiveInventoryShipment } from "@/app/actions/admin";
+import { getShipmentProductVariants, receiveInventoryShipment, removeTemporarySupplierInvoice } from "@/app/actions/admin";
 import { createClient } from "@/lib/supabase/client";
 import {
   emptyShipmentProductDraft,
@@ -255,8 +255,13 @@ export function PurchaseReceiptForm({
 
   async function removeInvoiceAttachment(attachment: InvoiceAttachmentDraft) {
     setInvoiceUploadError(null);
-    const { error } = await createClient().storage.from("supplier-invoices").remove([attachment.path]);
-    if (error) {
+    const keyInput = formRef.current?.elements.namedItem("idempotencyKey");
+    if (!(keyInput instanceof HTMLInputElement) || !keyInput.value) {
+      setInvoiceUploadError("تعذر التحقق من رقم الشحنة؛ أعد تحميل الصفحة.");
+      return;
+    }
+    const result = await removeTemporarySupplierInvoice(attachment.path, keyInput.value);
+    if (!result.ok) {
       setInvoiceUploadError(`تعذر حذف الملف ${attachment.fileName}`);
       return;
     }

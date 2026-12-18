@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
 import { getCurrentUser } from "@/lib/auth";
+import { getInitialAdminPath } from "@/lib/admin-permissions";
 import { emailSchema, loginSchema, newPasswordSchema } from "@/lib/validation";
 import { site } from "@/lib/site";
 
@@ -50,11 +51,21 @@ export async function adminSignIn(input: unknown): Promise<Result> {
       message: error.code === "email_not_confirmed" ? "أكّد بريدك الإلكتروني أولاً من الرسالة التي أرسلناها" : "البريد أو كلمة المرور غير صحيحة",
     };
   }
-  const { data: profile, error: profileError } = await createServiceRoleClient()
+  const service = createServiceRoleClient();
+  let { data: profile, error: profileError } = await service
     .from("profiles")
-    .select("role")
+    .select("role,is_owner,username,admin_permissions")
     .eq("id", data.user.id)
     .maybeSingle();
+  if (profileError?.code === "42703" || profileError?.code === "PGRST204") {
+    const legacy = await service
+      .from("profiles")
+      .select("role,is_owner,username")
+      .eq("id", data.user.id)
+      .maybeSingle();
+    profile = legacy.data ? { ...legacy.data, admin_permissions: null } : null;
+    profileError = legacy.error;
+  }
   if (profileError) {
     await supabase.auth.signOut();
     console.error("[admin-sign-in] Could not verify profile role", { code: profileError.code });
@@ -65,8 +76,19 @@ export async function adminSignIn(input: unknown): Promise<Result> {
     revalidatePath("/", "layout");
     return { ok: false, message: "بيانات الدخول غير صحيحة أو غير مخوّلة." };
   }
+  if (parsed.data.identifier.includes("@") && !profile.is_owner && profile.username) {
+    await supabase.auth.signOut();
+    revalidatePath("/", "layout");
+    return { ok: false, message: "استخدم اسم المستخدم للدخول إلى حساب المدير." };
+  }
+  const initialPath = getInitialAdminPath(profile.is_owner, profile.admin_permissions);
+  if (!initialPath) {
+    await supabase.auth.signOut();
+    revalidatePath("/", "layout");
+    return { ok: false, message: "لم تُمنح لهذا الحساب صلاحية مشاهدة أي قسم. تواصل مع المالك." };
+  }
   revalidatePath("/", "layout");
-  redirect("/admin");
+  redirect(initialPath);
 }
 
 export async function sendPasswordReset(input: unknown): Promise<Result> {

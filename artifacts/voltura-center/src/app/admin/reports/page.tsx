@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { createClient } from "@/lib/supabase/server";
+import { getAdminDataClient, requireAdminPermission } from "@/lib/auth";
+import { hasAdminPermission } from "@/lib/admin-permissions";
 import { formatNumber, formatPrice } from "@/lib/format";
 import { paymentMethods, type PaymentMethod } from "@/lib/site";
 import { AdminPageHeader, Panel, StatCard, Table } from "@/components/admin/ui";
@@ -112,6 +113,7 @@ function presets() {
 }
 
 export default async function ReportsPage({ searchParams }: PageProps<"/admin/reports">) {
+  const current = await requireAdminPermission("reports", "view");
   const sp = await searchParams;
   const ranges = presets();
   const from = isDate(sp.from) ? sp.from : ranges[2].from;
@@ -121,7 +123,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/admin/re
   const goalYear = isYear(sp.goalYear) ? Number(sp.goalYear) : currentYear;
   const goalYearEnd = goalYear === currentYear ? today : `${goalYear}-12-31`;
 
-  const supabase = await createClient();
+  const supabase = await getAdminDataClient("reports");
   const [
     { data, error: reportError },
     { data: annualData, error: annualReportError },
@@ -220,7 +222,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/admin/re
         </form>
       </div>
 
-      <Panel title="تنزيل التقرير بصيغة CSV" className="mb-6">
+      {hasAdminPermission(current.profile?.admin_permissions, "reports", "export") && <Panel title="تنزيل التقرير بصيغة CSV" className="mb-6">
         <form action="/admin/reports/export" method="get" className="flex flex-wrap items-end gap-3 p-4">
           <Field label="من تاريخ" htmlFor="report-export-from">
             <Input id="report-export-from" name="from" type="date" defaultValue={from} required dir="ltr" />
@@ -231,7 +233,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/admin/re
           <Button type="submit">تنزيل التقرير</Button>
           <p className="w-full text-xs text-muted">يشمل مبيعات المتجر والخارج، البيع حسب المصدر، الأداء اليومي، طرق الدفع، والمنتجات الأكثر مبيعاً.</p>
         </form>
-      </Panel>
+      </Panel>}
 
       <Panel title={`الأهداف السنوية · ${goalYear}`} className="mb-6">
         {annualGoalError || !annual ? (
@@ -263,7 +265,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/admin/re
                 format={formatNumber}
               />
             </div>
-            <div className="mt-5 border-t border-border pt-5">
+            {hasAdminPermission(current.profile?.admin_permissions, "reports", "edit") && <div className="mt-5 border-t border-border pt-5">
               <h3 className="mb-3 text-sm font-semibold">تحديد أهداف السنة · القيم المالية بالدينار الليبي</h3>
               <EntityForm action={saveAnnualGoals} submitLabel="حفظ الأهداف">
                 <input type="hidden" name="year" value={goalYear} />
@@ -271,7 +273,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/admin/re
                 <TextField prefix="annual-goals" name="profitTarget" label="هدف صافي الأرباح" type="number" step="1" defaultValue={annualGoal?.profit_target ?? 0} ltr />
                 <TextField prefix="annual-goals" name="ordersTarget" label="هدف عدد الطلبات" type="number" step="1" defaultValue={annualGoal?.orders_target ?? 0} ltr />
               </EntityForm>
-            </div>
+            </div>}
           </div>
         )}
       </Panel>

@@ -19,9 +19,7 @@ const links: {
   { href: "/admin/daily-sales", label: "المبيعات اليومية", icon: BarChart3, module: "daily_sales" },
   { href: "/admin/reports", label: "التقارير", icon: BarChart3, module: "reports" },
   { href: "/admin/accounting/purchases", label: "الشحنات", icon: Truck, module: "shipments" },
-  { href: "/admin/accounting", label: "المحاسبة", icon: Receipt, module: "accounting" },
-  { href: "/admin/treasury", label: "الخزينة", icon: Coins, module: "treasury" },
-  { href: "/admin/zakat", label: "الزكاة", icon: Coins, module: "zakat" },
+  { href: "/admin/treasury", label: "الخزينة والمحاسبة", icon: Coins, module: "treasury" },
   { href: "/admin/categories", label: "الأقسام", icon: FolderTree, module: "categories" },
   { href: "/admin/brands", label: "العلامات التجارية", icon: Tag, module: "brands" },
   { href: "/admin/banners", label: "البانرات", icon: ImageIcon, module: "banners" },
@@ -33,11 +31,11 @@ const links: {
 
 export function AdminNav({ isOwner, permissions }: { isOwner: boolean; permissions: unknown }) {
   const pathname = usePathname();
-  const visibleLinks = links.filter(({ module }) =>
-    isOwner || module === "admins"
-      ? isOwner
-      : hasAdminPermission(permissions, module, "view"),
-  );
+  const visibleLinks = links.filter(({ module }) => {
+    if (isOwner) return true;
+    if (module === "admins") return false;
+    return hasAdminPermission(permissions, module, "view");
+  });
   return (
     <nav aria-label="لوحة التحكم" className="scrollbar-none flex gap-1 overflow-x-auto lg:flex-col">
       {visibleLinks.map(({ href, label, icon: Icon }) => {

@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireAdmin } from "@/lib/auth";
-import { createClient } from "@/lib/supabase/server";
+import { getAdminDataClient } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 const pageSize = 1000;
@@ -13,8 +12,7 @@ function csvCell(value: unknown) {
 }
 
 export async function GET() {
-  await requireAdmin();
-  const supabase = await createClient();
+  const supabase = await getAdminDataClient("products", "export");
   const products: {
     id: number;
     name: string;

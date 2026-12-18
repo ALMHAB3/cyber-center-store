@@ -1,5 +1,6 @@
 import Image from "next/image";
-import { createClient } from "@/lib/supabase/server";
+import { getAdminDataClient, requireAdminPermission } from "@/lib/auth";
+import { hasAdminPermission } from "@/lib/admin-permissions";
 import { AdminPageHeader, Panel } from "@/components/admin/ui";
 import { EntityForm } from "@/components/admin/entity-form";
 import { EntityImageInput } from "@/components/admin/entity-image-input";
@@ -27,18 +28,19 @@ function BrandFields({ b }: { b?: Brand }) {
 }
 
 export default async function BrandsPage() {
-  const supabase = await createClient();
+  const current = await requireAdminPermission("brands", "view");
+  const supabase = await getAdminDataClient("brands");
   const { data } = await supabase.from("brands").select("*").order("sort_order");
   return (
     <div className="flex flex-col gap-6">
       <AdminPageHeader title="الماركات" />
-      <Panel title="ماركة جديدة">
+      {hasAdminPermission(current.profile?.admin_permissions, "brands", "create") && <Panel title="ماركة جديدة">
         <div className="p-4">
           <EntityForm action={saveBrand} submitLabel="إضافة" resetOnSuccess>
             <BrandFields />
           </EntityForm>
         </div>
-      </Panel>
+      </Panel>}
       <Panel>
         <ul className="divide-y divide-border">
           {(data ?? []).map((b) => (
@@ -52,13 +54,13 @@ export default async function BrandsPage() {
                 <span className="flex-1 font-semibold">
                   {b.name} {!b.is_active && <span className="text-xs text-danger">مخفية</span>}
                 </span>
-                <DeleteButton onDelete={deleteRow.bind(null, "brands", b.id)} />
+                {hasAdminPermission(current.profile?.admin_permissions, "brands", "delete") && <DeleteButton onDelete={deleteRow.bind(null, "brands", b.id)} />}
               </div>
-              <EditDetails>
+              {hasAdminPermission(current.profile?.admin_permissions, "brands", "edit") && <EditDetails>
                 <EntityForm action={saveBrand}>
                   <BrandFields b={b} />
                 </EntityForm>
-              </EditDetails>
+              </EditDetails>}
             </li>
           ))}
         </ul>

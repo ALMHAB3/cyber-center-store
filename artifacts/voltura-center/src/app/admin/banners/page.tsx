@@ -1,5 +1,6 @@
 import Image from "next/image";
-import { createClient } from "@/lib/supabase/server";
+import { getAdminDataClient, requireAdminPermission } from "@/lib/auth";
+import { hasAdminPermission } from "@/lib/admin-permissions";
 import { imageUrl } from "@/lib/images";
 import { AdminPageHeader, Panel } from "@/components/admin/ui";
 import { BannerForm } from "@/components/admin/banner-form";
@@ -10,16 +11,17 @@ import { deleteRow } from "@/app/actions/admin";
 export const metadata = { title: "البانرات" };
 
 export default async function BannersPage() {
-  const supabase = await createClient();
+  const current = await requireAdminPermission("banners", "view");
+  const supabase = await getAdminDataClient("banners");
   const { data } = await supabase.from("banners").select("*").order("sort_order");
   return (
     <div className="flex flex-col gap-6">
       <AdminPageHeader title="بانرات الصفحة الرئيسية" />
-      <Panel title="بانر جديد">
+      {hasAdminPermission(current.profile?.admin_permissions, "banners", "create") && <Panel title="بانر جديد">
         <div className="p-4">
           <BannerForm />
         </div>
-      </Panel>
+      </Panel>}
       <Panel>
         <ul className="divide-y divide-border">
           {(data ?? []).map((b) => (
@@ -32,11 +34,11 @@ export default async function BannersPage() {
                   <span className="block font-semibold">{b.title}</span>
                   <span className="text-xs text-muted">{b.is_active ? "ظاهر" : "مخفي"} · ترتيب {b.sort_order}</span>
                 </span>
-                <DeleteButton onDelete={deleteRow.bind(null, "banners", b.id)} />
+                {hasAdminPermission(current.profile?.admin_permissions, "banners", "delete") && <DeleteButton onDelete={deleteRow.bind(null, "banners", b.id)} />}
               </div>
-              <EditDetails>
+              {hasAdminPermission(current.profile?.admin_permissions, "banners", "edit") && <EditDetails>
                 <BannerForm banner={b} />
-              </EditDetails>
+              </EditDetails>}
             </li>
           ))}
         </ul>

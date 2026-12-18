@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireAdmin } from "@/lib/auth";
+import { getAdminDataClient } from "@/lib/auth";
 import type { Database } from "@/lib/supabase/database.types";
-import { createClient } from "@/lib/supabase/server";
 
 type Receipt = Database["public"]["Tables"]["inventory_receipts"]["Row"];
 type ReceiptItem = Database["public"]["Tables"]["inventory_receipt_items"]["Row"];
@@ -28,14 +27,13 @@ function chunks<T>(values: T[], size: number) {
 }
 
 export async function GET(request: NextRequest) {
-  await requireAdmin();
+  const supabase = await getAdminDataClient("shipments", "export");
   const from = request.nextUrl.searchParams.get("from");
   const to = request.nextUrl.searchParams.get("to");
   if (!isValidDate(from) || !isValidDate(to) || from > to) {
     return NextResponse.json({ error: "اختر نطاقاً زمنياً صحيحاً للشحنات" }, { status: 400 });
   }
 
-  const supabase = await createClient();
   const receipts: Receipt[] = [];
   for (let offset = 0; ; offset += pageSize) {
     const { data, error } = await supabase

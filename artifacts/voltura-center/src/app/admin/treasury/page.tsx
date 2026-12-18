@@ -18,7 +18,8 @@ import { SelectField, TextField } from "@/components/admin/fields";
 import { AdminPageHeader, Panel, StatCard, Table } from "@/components/admin/ui";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/form";
-import { createClient } from "@/lib/supabase/server";
+import { getAdminDataClient, requireAdminPermission } from "@/lib/auth";
+import { hasAdminPermission } from "@/lib/admin-permissions";
 import { formatDate, formatPrice } from "@/lib/format";
 
 export const metadata = { title: "الخزينة" };
@@ -135,7 +136,7 @@ function lastSixMonthRanges(today: string) {
 }
 
 async function loadExternalIncomeForChart(
-  supabase: Awaited<ReturnType<typeof createClient>>,
+  supabase: Awaited<ReturnType<typeof getAdminDataClient>>,
   from: string,
   to: string,
 ) {
@@ -236,7 +237,12 @@ function paymentLabel(method: string) {
 }
 
 export default async function TreasuryPage() {
-  const supabase = await createClient();
+  const current = await requireAdminPermission("treasury", "view");
+  const canCreate = hasAdminPermission(current.profile?.admin_permissions, "treasury", "create");
+  const canEdit = hasAdminPermission(current.profile?.admin_permissions, "treasury", "edit");
+  const canEditShipments = hasAdminPermission(current.profile?.admin_permissions, "shipments", "edit");
+  const canExport = hasAdminPermission(current.profile?.admin_permissions, "treasury", "export");
+  const supabase = await getAdminDataClient("treasury");
   const today = todayInTripoli();
   const ranges = lastSixMonthRanges(today);
   const [reportResponse, balancesResponse, incomeResponse, periodResponses, externalIncomeForChart, receiptsResponse, expensePaymentsResponse, externalSalesResponse, externalSaleCustomersResponse, orderPaymentsResponse] = await Promise.all([
@@ -416,7 +422,7 @@ export default async function TreasuryPage() {
   return (
     <div className="flex flex-col gap-6">
       <AdminPageHeader
-        title="الخزينة"
+        title="الخزينة والمحاسبة"
         description="صورة مالية عملية للنقد والمبيعات والمخزون والالتزامات المسجلة."
       />
 
@@ -491,6 +497,8 @@ export default async function TreasuryPage() {
               <p className="p-4 text-sm leading-6 text-muted">
                 سُجّلت حركات في الخزينة؛ لذلك أصبحت الأرصدة الافتتاحية مقفلة حتى لا يتغير سجل الحسابات بأثر رجعي.
               </p>
+            ) : !canEdit ? (
+              <p className="p-4 text-sm leading-6 text-muted">حسابك يتيح مشاهدة الأرصدة دون تعديلها.</p>
             ) : (
               <div className="p-4">
                 <p className="mb-4 text-xs leading-5 text-muted">
@@ -517,7 +525,7 @@ export default async function TreasuryPage() {
 
           <Panel
             title="المبيعات خارج المتجر"
-            actions={
+            actions={canCreate ? (
               <Link
                 href="/admin/treasury/external-sales/new"
                 className="inline-flex h-9 items-center gap-2 rounded-xl bg-ink px-3 text-sm font-semibold text-primary transition hover:opacity-90"
@@ -525,7 +533,7 @@ export default async function TreasuryPage() {
                 <ExternalLink size={15} aria-hidden />
                 تسجيل بيع خارجي
               </Link>
-            }
+            ) : undefined}
           >
             <p className="px-4 py-3 text-sm leading-6 text-muted">
               سجّل البيع عبر صفحات التواصل أو حضورياً، واختر حساب القبض. تُخصم الكميات من المخزون مرة واحدة وتظهر في التقارير.
@@ -588,7 +596,7 @@ export default async function TreasuryPage() {
               </div>
               <div className="border-t border-border p-4">
                 <h3 className="mb-3 text-sm font-semibold">تسجيل إيصال قبض</h3>
-                <EntityForm action={saveTreasuryExternalIncome} submitLabel="حفظ إيصال القبض" resetOnSuccess>
+                {canCreate && <EntityForm action={saveTreasuryExternalIncome} submitLabel="حفظ إيصال القبض" resetOnSuccess>
                   <TextField prefix="treasury-income" name="category" label="التصنيف" />
                   <TextField prefix="treasury-income" name="description" label="البيان" />
                   <TextField prefix="treasury-income" name="amount" label="المبلغ" type="number" step="0.01" ltr />
@@ -600,7 +608,8 @@ export default async function TreasuryPage() {
                   <SelectField prefix="treasury-income" name="accountId" label="الحساب الذي وصل إليه المبلغ" defaultValue="cash_lyd">
                     {treasuryAccounts.map((account) => <option key={account.id} value={account.id}>{account.name} · {account.currency}</option>)}
                   </SelectField>
-                </EntityForm>
+                </EntityForm>}
+                {!canCreate && <p className="text-sm text-muted">حسابك يتيح مشاهدة الإيصالات فقط.</p>}
               </div>
             </Panel>
 
@@ -610,7 +619,7 @@ export default async function TreasuryPage() {
               </div>
               <div className="border-t border-border p-4">
                 <h3 className="mb-3 text-sm font-semibold">تسجيل إيصال صرف</h3>
-                <EntityForm action={saveTreasuryCashOut} submitLabel="حفظ إيصال الصرف" resetOnSuccess>
+                {canCreate && <EntityForm action={saveTreasuryCashOut} submitLabel="حفظ إيصال الصرف" resetOnSuccess>
                   <TextField prefix="treasury-cash-out" name="category" label="التصنيف" />
                   <TextField prefix="treasury-cash-out" name="description" label="البيان" />
                   <TextField prefix="treasury-cash-out" name="amount" label="المبلغ المصروف" type="number" step="0.01" ltr />
@@ -623,7 +632,8 @@ export default async function TreasuryPage() {
                     {treasuryAccounts.map((account) => <option key={account.id} value={account.id}>{account.name} · {account.currency}</option>)}
                   </SelectField>
                   <TextField prefix="treasury-cash-out" name="notes" label="ملاحظات" />
-                </EntityForm>
+                </EntityForm>}
+                {!canCreate && <p className="text-sm text-muted">حسابك يتيح مشاهدة الإيصالات فقط.</p>}
               </div>
             </Panel>
           </div>
@@ -669,7 +679,7 @@ export default async function TreasuryPage() {
                         </td>
                         <td className="num font-semibold text-warning">{formatPrice(due)}<span className="block text-xs font-normal text-muted">{usd(due, rate)}</span></td>
                         <td>
-                          <AccountingPaymentForm
+                          {canEditShipments ? <AccountingPaymentForm
                             action={recordSupplierPayment}
                             idName="receiptId"
                             recordId={receipt.id}
@@ -677,7 +687,7 @@ export default async function TreasuryPage() {
                             remainingUsd={remainingUsd}
                             remainingLyd={due}
                             accounts={treasuryAccounts.map(({ id, name, currency }) => ({ id, name, currency }))}
-                          />
+                          /> : <span className="text-xs text-muted">مشاهدة فقط</span>}
                         </td>
                       </tr>
                     );
@@ -703,7 +713,7 @@ export default async function TreasuryPage() {
         </Panel>
       </div>
 
-      <Panel title="تصدير كشف الخزينة">
+      {canExport && <Panel title="تصدير كشف الخزينة">
         <form action="/admin/treasury/export" method="get" className="flex flex-wrap items-end gap-3 p-4">
           <Field label="من تاريخ" htmlFor="treasury-export-from">
             <Input id="treasury-export-from" name="from" type="date" defaultValue={`${today.slice(0, 7)}-01`} required dir="ltr" />
@@ -716,7 +726,7 @@ export default async function TreasuryPage() {
             يتضمن القبض الخارجي ودفعات الموردين والمصروفات المدفوعة، مع العملة الأصلية وسعر الصرف والمكافئ بالدينار.
           </p>
         </form>
-      </Panel>
+      </Panel>}
 
       <div className="rounded-xl border border-border bg-surface-2/60 px-4 py-3 text-xs leading-6 text-muted">
         <p className="font-semibold text-foreground">ملاحظة تحويل العملات</p>

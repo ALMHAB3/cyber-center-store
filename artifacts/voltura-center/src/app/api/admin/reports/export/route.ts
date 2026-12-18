@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireAdmin } from "@/lib/auth";
+import { getAdminDataClient } from "@/lib/auth";
 import { paymentMethods, type PaymentMethod } from "@/lib/site";
-import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
@@ -19,14 +18,13 @@ function csvCell(value: unknown) {
 }
 
 export async function GET(request: NextRequest) {
-  await requireAdmin();
+  const supabase = await getAdminDataClient("reports", "export");
   const from = request.nextUrl.searchParams.get("from");
   const to = request.nextUrl.searchParams.get("to");
   if (!isValidDate(from) || !isValidDate(to) || from > to) {
     return NextResponse.json({ error: "اختر نطاقاً زمنياً صحيحاً للتقرير" }, { status: 400 });
   }
 
-  const supabase = await createClient();
   const [{ data, error }, { data: settings }] = await Promise.all([
     supabase.rpc("admin_report", { p_from: from, p_to: to }),
     supabase.from("store_settings").select("usd_to_lyd").eq("id", 1).maybeSingle(),

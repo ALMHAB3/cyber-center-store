@@ -8,11 +8,11 @@ import { TextField } from "@/components/admin/fields";
 import { Field, Input } from "@/components/ui/form";
 import { getUsdRate } from "@/lib/currency-server";
 import { formatUsd, formatUsdCost } from "@/lib/currency";
-import { createClient } from "@/lib/supabase/server";
+import { getAdminDataClient, requireAdminPermission } from "@/lib/auth";
+import { hasAdminPermission } from "@/lib/admin-permissions";
 import { formatDate, formatNumber, formatPrice, normalizeSearch } from "@/lib/format";
 import { receiptEditLockMessage, receiptEditLockReason } from "@/lib/inventory-receipt-edit-policy";
 import { Pagination } from "@/components/listing/pagination";
-import { requireAdmin } from "@/lib/auth";
 
 export const metadata = { title: "الشحنات" };
 
@@ -20,12 +20,12 @@ const todayInTripoli = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Afric
 const RECEIPTS_PAGE_SIZE = 30;
 
 export default async function PurchasesPage({ searchParams }: PageProps<"/admin/accounting/purchases">) {
-  const current = await requireAdmin();
+  const current = await requireAdminPermission("shipments", "view");
   const params = await searchParams;
   const rawQuery = typeof params.q === "string" ? params.q : "";
   const query = normalizeSearch(rawQuery).replace(/[^\p{L}\p{N}\s-]/gu, " ").trim().slice(0, 80);
   const page = Math.max(1, Number(params.page) || 1);
-  const supabase = await createClient();
+  const supabase = await getAdminDataClient("shipments");
   const today = todayInTripoli();
   const exportFrom = `${today.slice(0, 7)}-01`;
   const [
@@ -136,7 +136,7 @@ export default async function PurchasesPage({ searchParams }: PageProps<"/admin/
       </div>
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1.4fr)_minmax(280px,0.8fr)]">
-        <Panel title="تسجيل شحنة / فاتورة شراء">
+        {hasAdminPermission(current.profile?.admin_permissions, "shipments", "create") && <Panel title="تسجيل شحنة / فاتورة شراء">
           <PurchaseReceiptForm
             suppliers={(suppliers ?? []).filter((supplier) => supplier.is_active).map(({ id, name, phone }) => ({ id, name, phone }))}
             products={(products ?? []).map(({ id, name, sku, stock }) => ({ id, name, sku, stock }))}
@@ -146,16 +146,17 @@ export default async function PurchasesPage({ searchParams }: PageProps<"/admin/
             rate={rate}
             initialIdempotencyKey={randomUUID()}
           />
-        </Panel>
+        </Panel>}
 
         <Panel title="إضافة مورد">
           <div className="p-4">
-            <EntityForm action={saveAccountingSupplier} submitLabel="حفظ المورد" resetOnSuccess>
+            {hasAdminPermission(current.profile?.admin_permissions, "shipments", "create") && <EntityForm action={saveAccountingSupplier} submitLabel="حفظ المورد" resetOnSuccess>
               <TextField prefix="accounting-supplier" name="name" label="اسم المورد" />
               <TextField prefix="accounting-supplier" name="phone" label="الهاتف" />
               <TextField prefix="accounting-supplier" name="email" label="البريد الإلكتروني" type="email" />
               <TextField prefix="accounting-supplier" name="notes" label="ملاحظات" />
-            </EntityForm>
+            </EntityForm>}
+            {!hasAdminPermission(current.profile?.admin_permissions, "shipments", "create") && <p className="text-sm text-muted">حسابك يتيح مشاهدة الموردين فقط.</p>}
           </div>
           <div className="border-t border-border p-4">
             <h3 className="mb-3 text-sm font-semibold">قائمة الموردين</h3>
@@ -173,7 +174,7 @@ export default async function PurchasesPage({ searchParams }: PageProps<"/admin/
         </Panel>
       </div>
 
-      <Panel title="تصدير سجل الشحنات">
+      {hasAdminPermission(current.profile?.admin_permissions, "shipments", "export") && <Panel title="تصدير سجل الشحنات">
         <form action="/admin/accounting/purchases/export" method="get" className="flex flex-wrap items-end gap-3 p-4">
           <Field label="من تاريخ" htmlFor="shipment-export-from">
             <Input id="shipment-export-from" name="from" type="date" defaultValue={exportFrom} required dir="ltr" />
@@ -186,7 +187,7 @@ export default async function PurchasesPage({ searchParams }: PageProps<"/admin/
             يشمل المورد والفاتورة والمنتج واللون والقطع والتكلفة الواصلة بالدولار والدينار والمخزون الحالي.
           </p>
         </form>
-      </Panel>
+      </Panel>}
 
       <Panel title="البحث عن فاتورة شحن">
         <form action="/admin/accounting/purchases" method="get" className="flex flex-wrap items-end gap-3 p-4">
@@ -341,12 +342,14 @@ export default async function PurchasesPage({ searchParams }: PageProps<"/admin/
                           <p className="num font-semibold text-warning">
                             {formatPrice(due)} <span className="text-xs font-normal">({formatUsd(rate > 0 ? due / rate : 0)} تقريباً)</span>
                           </p>
-                          <LinkButton href="/admin/treasury" variant="outline" size="sm">إصدار إيصال السداد</LinkButton>
+                          {hasAdminPermission(current.profile?.admin_permissions, "shipments", "edit")
+                            && hasAdminPermission(current.profile?.admin_permissions, "treasury", "view")
+                            && <LinkButton href="/admin/treasury" variant="outline" size="sm">إصدار إيصال السداد</LinkButton>}
                         </div>
                       ) : <span className="text-xs text-success">مسددة بالكامل</span>}
                     </td>
                     <td>
-                      {current.isOwner && (
+                      {hasAdminPermission(current.profile?.admin_permissions, "shipments", "edit") && (
                         paymentsResponse?.error ? (
                           <span className="text-xs text-danger">تعذر التحقق من الدفعات؛ أوقفنا التعديل احتياطياً.</span>
                         ) : editLockReason ? (

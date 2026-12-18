@@ -1,8 +1,7 @@
 import Link from "next/link";
 import { ExternalSaleForm } from "@/components/admin/treasury/external-sale-form";
 import { AdminPageHeader, Panel } from "@/components/admin/ui";
-import { requireAdmin } from "@/lib/auth";
-import { createClient } from "@/lib/supabase/server";
+import { getAdminDataClient, requireAdminPermission } from "@/lib/auth";
 
 export const metadata = { title: "تسجيل بيع خارجي" };
 
@@ -12,8 +11,8 @@ const todayInTripoli = () =>
 type AccountOption = { id: string; name: string; currency: "LYD" | "USD" };
 
 export default async function NewExternalSalePage() {
-  await requireAdmin();
-  const supabase = await createClient();
+  await requireAdminPermission("treasury", "create");
+  const supabase = await getAdminDataClient("treasury", "create");
   const [{ data: productRows, error: productsError }, { data: accountData, error: accountsError }] = await Promise.all([
     supabase
       .from("products")

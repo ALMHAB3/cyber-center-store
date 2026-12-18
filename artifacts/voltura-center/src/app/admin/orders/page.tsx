@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { createClient } from "@/lib/supabase/server";
+import { getAdminDataClient, requireAdminPermission } from "@/lib/auth";
 import { orderStatuses, paymentMethods } from "@/lib/site";
 import { formatDateTime, formatPrice } from "@/lib/format";
 import { formatUsd } from "@/lib/currency";
@@ -9,6 +9,7 @@ import { Pagination } from "@/components/listing/pagination";
 import { cn } from "@/lib/cn";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/form";
+import { hasAdminPermission } from "@/lib/admin-permissions";
 
 export const metadata = { title: "الطلبات" };
 const PAGE = 20;
@@ -17,6 +18,7 @@ const isFilterableOrderStatus = (key: string): key is keyof typeof orderStatuses
   key in orderStatuses;
 
 export default async function AdminOrdersPage({ searchParams }: PageProps<"/admin/orders">) {
+  const current = await requireAdminPermission("orders", "view");
   const sp = await searchParams;
   const status = typeof sp.status === "string" && isFilterableOrderStatus(sp.status) ? sp.status : undefined;
   const q =
@@ -28,7 +30,7 @@ export default async function AdminOrdersPage({ searchParams }: PageProps<"/admi
   const from = typeof sp.from === "string" && /^\d{4}-\d{2}-\d{2}$/.test(sp.from) ? sp.from : `${today.slice(0, 7)}-01`;
   const to = typeof sp.to === "string" && /^\d{4}-\d{2}-\d{2}$/.test(sp.to) ? sp.to : today;
 
-  const supabase = await createClient();
+  const supabase = await getAdminDataClient("orders");
   let query = supabase
     .from("orders")
     .select("id, order_number, customer_name, phone, city_name, total, payment_total, payment_currency, status, payment_method, payment_received_at, created_at", { count: "exact" })
@@ -48,6 +50,7 @@ export default async function AdminOrdersPage({ searchParams }: PageProps<"/admi
   return (
     <div>
       <AdminPageHeader title="الطلبات" description={`${count ?? 0} طلب`} />
+      {hasAdminPermission(current.profile?.admin_permissions, "orders", "export") && (
       <Panel title="تصدير سجل المبيعات والطلبات">
         <form action="/admin/orders/export" method="get" className="flex flex-wrap items-end gap-3 p-4">
           <Field label="من تاريخ" htmlFor="orders-export-from">
@@ -61,6 +64,7 @@ export default async function AdminOrdersPage({ searchParams }: PageProps<"/admi
           <p className="w-full text-xs text-muted">صف لكل منتج داخل الطلب، مع إجماليات الطلب وبيانات العميل الأساسية.</p>
         </form>
       </Panel>
+      )}
       <div className="mb-4 flex flex-wrap items-center gap-2">
         {tabs.map((t) => (
           <Link

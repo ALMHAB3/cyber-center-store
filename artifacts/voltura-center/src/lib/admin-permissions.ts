@@ -7,8 +7,6 @@ export const ADMIN_PERMISSION_MODULES = [
   { key: "reports", label: "التقارير", actions: ["view", "edit", "export"] },
   { key: "shipments", label: "الشحنات والموردون", actions: ["view", "create", "edit", "export"] },
   { key: "treasury", label: "الخزينة والمبيعات الخارجية", actions: ["view", "create", "edit", "export"] },
-  { key: "accounting", label: "المحاسبة والمصروفات", actions: ["view", "create", "edit"] },
-  { key: "zakat", label: "الزكاة", actions: ["view", "edit"] },
   { key: "categories", label: "الأقسام", actions: ["view", "create", "edit", "delete"] },
   { key: "brands", label: "العلامات التجارية", actions: ["view", "create", "edit", "delete"] },
   { key: "banners", label: "البانرات", actions: ["view", "create", "edit", "delete"] },
@@ -35,24 +33,24 @@ export function normalizeAdminPermissions(value: unknown): AdminPermissions {
 
   const source = value as Record<string, unknown>;
   const permissions: AdminPermissions = {};
-  for (const module of ADMIN_PERMISSION_MODULES) {
-    const rawModule = source[module.key];
+  for (const section of ADMIN_PERMISSION_MODULES) {
+    const rawModule = source[section.key];
     if (!rawModule || typeof rawModule !== "object" || Array.isArray(rawModule)) continue;
     const rawActions = rawModule as Record<string, unknown>;
     const allowed: Partial<Record<AdminPermissionAction, boolean>> = {};
-    for (const action of module.actions) {
+    for (const action of section.actions) {
       if (rawActions[action] === true) allowed[action] = true;
     }
     if (Object.keys(allowed).some((action) => action !== "view")) allowed.view = true;
-    if (Object.keys(allowed).length) permissions[module.key] = allowed;
+    if (Object.keys(allowed).length) permissions[section.key] = allowed;
   }
   return permissions;
 }
 
 export function parseAdminPermissionFields(values: FormDataEntryValue[]): AdminPermissions {
   const allowed = new Set<string>();
-  for (const module of ADMIN_PERMISSION_MODULES) {
-    for (const action of module.actions) allowed.add(`${module.key}.${action}`);
+  for (const section of ADMIN_PERMISSION_MODULES) {
+    for (const action of section.actions) allowed.add(`${section.key}.${action}`);
   }
 
   const permissions: AdminPermissions = {};
@@ -72,6 +70,28 @@ export function hasAdminPermission(
 ): boolean {
   const permissions = normalizeAdminPermissions(value);
   return permissions[module]?.[action] === true;
+}
+
+export function getInitialAdminPath(isOwner: boolean, value: unknown): string | null {
+  if (isOwner) return "/admin";
+  const routes: Partial<Record<AdminPermissionModule, string>> = {
+    dashboard: "/admin",
+    orders: "/admin/orders",
+    warranties: "/admin/warranties",
+    products: "/admin/products",
+    daily_sales: "/admin/daily-sales",
+    reports: "/admin/reports",
+    shipments: "/admin/accounting/purchases",
+    treasury: "/admin/treasury",
+    categories: "/admin/categories",
+    brands: "/admin/brands",
+    banners: "/admin/banners",
+    coupons: "/admin/coupons",
+    cities: "/admin/cities",
+    settings: "/admin/settings",
+  };
+  const firstVisibleModule = ADMIN_PERMISSION_MODULES.find(({ key }) => hasAdminPermission(value, key, "view"));
+  return firstVisibleModule ? routes[firstVisibleModule.key] ?? null : null;
 }
 
 export function getAdminRoutePermission(pathname: string): AdminRoutePermission {
@@ -95,9 +115,9 @@ export function getAdminRoutePermission(pathname: string): AdminRoutePermission 
   if (pathname.startsWith("/admin/treasury/export")) return { module: "treasury", action: "export" };
   if (pathname === "/admin/treasury" || pathname.startsWith("/admin/treasury/")) return { module: "treasury", action: "view" };
   if (pathname === "/admin/accounting/zakat" || pathname.startsWith("/admin/accounting/zakat/") || pathname === "/admin/zakat") {
-    return { module: "zakat", action: "view" };
+    return { module: "treasury", action: "view" };
   }
-  if (pathname === "/admin/accounting" || pathname.startsWith("/admin/accounting/")) return { module: "accounting", action: "view" };
+  if (pathname === "/admin/accounting" || pathname.startsWith("/admin/accounting/")) return { module: "treasury", action: "view" };
   if (pathname === "/admin/settings") return { module: "settings", action: "view" };
   if (pathname === "/admin/categories") return { module: "categories", action: "view" };
   if (pathname === "/admin/brands") return { module: "brands", action: "view" };

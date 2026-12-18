@@ -16,11 +16,23 @@ export const getCurrentUser = cache(async () => {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return null;
-  const { data: profile } = await createServiceRoleClient()
+  const service = createServiceRoleClient();
+  const { data, error } = await service
     .from("profiles")
     .select("id, full_name, phone, role, preferred_currency, is_owner, username, admin_permissions")
     .eq("id", user.id)
     .maybeSingle();
+  let profile = data;
+  if (error?.code === "42703" || error?.code === "PGRST204") {
+    const legacy = await service
+      .from("profiles")
+      .select("id, full_name, phone, role, preferred_currency, is_owner")
+      .eq("id", user.id)
+      .maybeSingle();
+    profile = legacy.data
+      ? { ...legacy.data, username: null, admin_permissions: null }
+      : null;
+  }
   return {
     user,
     profile,
@@ -35,11 +47,6 @@ export async function requireAdmin() {
   if (!current) redirect("/admin");
   if (!current.isOwner) notFound();
   return current;
-}
-
-/** Restricted admins may create products and read daily sales only. */
-export async function requireProductManager() {
-  return requireAdminPermission("products", "create");
 }
 
 /** Server-side permission guard for a specific admin area or action. */

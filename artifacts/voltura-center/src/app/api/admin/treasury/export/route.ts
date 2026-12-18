@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireAdmin } from "@/lib/auth";
+import { getAdminDataClient } from "@/lib/auth";
 import type { Database } from "@/lib/supabase/database.types";
-import { createClient } from "@/lib/supabase/server";
 
 type Income = Database["public"]["Tables"]["accounting_external_income"]["Row"];
 type SupplierPayment = Database["public"]["Tables"]["supplier_payments"]["Row"];
@@ -40,14 +39,13 @@ function paymentLabel(method: string) {
 }
 
 export async function GET(request: NextRequest) {
-  await requireAdmin();
+  const supabase = await getAdminDataClient("treasury", "export");
   const from = request.nextUrl.searchParams.get("from");
   const to = request.nextUrl.searchParams.get("to");
   if (!isValidDate(from) || !isValidDate(to) || from > to) {
     return NextResponse.json({ error: "اختر نطاقاً زمنياً صحيحاً للخزينة" }, { status: 400 });
   }
 
-  const supabase = await createClient();
   const [openingResponse] = await Promise.all([
     supabase.from("accounting_opening_balances").select("*").eq("id", 1).maybeSingle(),
   ]);

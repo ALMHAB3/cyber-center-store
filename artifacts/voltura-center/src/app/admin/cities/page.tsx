@@ -1,4 +1,5 @@
-import { createClient } from "@/lib/supabase/server";
+import { getAdminDataClient, requireAdminPermission } from "@/lib/auth";
+import { hasAdminPermission } from "@/lib/admin-permissions";
 import { deliveryNote, deliveryRegions, type DeliveryRegion } from "@/lib/site";
 import { AdminPageHeader, Panel } from "@/components/admin/ui";
 import { EntityForm } from "@/components/admin/entity-form";
@@ -31,7 +32,8 @@ function CityFields({ c }: { c?: City }) {
 }
 
 export default async function CitiesPage() {
-  const supabase = await createClient();
+  const current = await requireAdminPermission("cities", "view");
+  const supabase = await getAdminDataClient("cities");
   const { data } = await supabase.from("cities").select("id, name, region, vanex_city_id, is_active").order("sort_order");
   const cities = (data ?? []) as City[];
   return (
@@ -40,13 +42,13 @@ export default async function CitiesPage() {
         title="المدن ومناطق التوصيل"
         description={`رسوم التوصيل لا تدخل في إجمالي الطلب، وتُؤكَّد حسب المدينة. ${deliveryNote}`}
       />
-      <Panel title="مدينة جديدة">
+      {hasAdminPermission(current.profile?.admin_permissions, "cities", "create") && <Panel title="مدينة جديدة">
         <div className="p-4">
           <EntityForm action={saveCity} submitLabel="إضافة" resetOnSuccess>
             <CityFields />
           </EntityForm>
         </div>
-      </Panel>
+      </Panel>}
       {regions.map((r) => (
         <Panel key={r} title={`${deliveryRegions[r].label} · ${deliveryRegions[r].days}`}>
           <ul className="divide-y divide-border">
@@ -59,13 +61,13 @@ export default async function CitiesPage() {
                       <span className="font-semibold">{c.name}</span>
                       {!c.is_active && <span className="ms-2 text-xs text-danger">متوقف</span>}
                     </span>
-                    <DeleteButton onDelete={deleteRow.bind(null, "cities", c.id)} />
+                    {hasAdminPermission(current.profile?.admin_permissions, "cities", "delete") && <DeleteButton onDelete={deleteRow.bind(null, "cities", c.id)} />}
                   </div>
-                  <EditDetails>
+                  {hasAdminPermission(current.profile?.admin_permissions, "cities", "edit") && <EditDetails>
                     <EntityForm action={saveCity}>
                       <CityFields c={c} />
                     </EntityForm>
-                  </EditDetails>
+                  </EditDetails>}
                 </li>
               ))}
           </ul>

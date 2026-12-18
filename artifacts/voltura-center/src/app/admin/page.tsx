@@ -1,10 +1,9 @@
 import Link from "next/link";
 import { AlertTriangle } from "lucide-react";
-import { createClient } from "@/lib/supabase/server";
+import { getAdminDataClient } from "@/lib/auth";
 import { formatDateTime, formatNumber, formatPrice } from "@/lib/format";
 import { AdminPageHeader, Panel, StatCard, Table } from "@/components/admin/ui";
 import { StatusBadge } from "@/components/cart/order-details";
-import { requireAdmin } from "@/lib/auth";
 
 function tripoliDate(offsetDays = 0) {
   const d = new Date(Date.now() + offsetDays * 86400000);
@@ -12,8 +11,7 @@ function tripoliDate(offsetDays = 0) {
 }
 
 export default async function AdminHome() {
-  await requireAdmin();
-  const supabase = await createClient();
+  const supabase = await getAdminDataClient("dashboard");
   const today = tripoliDate();
   const monthStart = today.slice(0, 8) + "01";
   const [{ data: todayReport }, { data: monthReport }, { count: pending }, { data: lowStock }, { data: recent }] = await Promise.all([

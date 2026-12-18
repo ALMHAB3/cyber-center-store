@@ -1,8 +1,8 @@
 import { AdminPageHeader, Panel, StatCard } from "@/components/admin/ui";
 import { LinkButton } from "@/components/ui/button";
 import { formatNumber, formatPrice } from "@/lib/format";
-import { createClient } from "@/lib/supabase/server";
-import { requireProductManager } from "@/lib/auth";
+import { getAdminDataClient, requireAdminPermission } from "@/lib/auth";
+import { hasAdminPermission } from "@/lib/admin-permissions";
 
 export const metadata = { title: "المبيعات اليومية" };
 
@@ -14,11 +14,11 @@ const isDate = (value: string) => {
 };
 
 export default async function DailySalesPage({ searchParams }: PageProps<"/admin/daily-sales">) {
-  await requireProductManager();
+  const current = await requireAdminPermission("daily_sales", "view");
   const params = await searchParams;
   const requestedDay = typeof params.day === "string" ? params.day : "";
   const day = isDate(requestedDay) ? requestedDay : todayInTripoli();
-  const supabase = await createClient();
+  const supabase = await getAdminDataClient("daily_sales");
   const { data, error } = await supabase.rpc("product_manager_daily_sales", { p_day: day });
   if (error) throw new Error("تعذّر تحميل إجماليات المبيعات لهذا اليوم.");
 
@@ -35,9 +35,9 @@ export default async function DailySalesPage({ searchParams }: PageProps<"/admin
           <button type="submit" className="h-11 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground">
             عرض
           </button>
-          <LinkButton href={`/admin/daily-sales/export?day=${day}`} variant="outline">
-            تنزيل CSV
-          </LinkButton>
+          {hasAdminPermission(current.profile?.admin_permissions, "daily_sales", "export") && (
+            <LinkButton href={`/admin/daily-sales/export?day=${day}`} variant="outline">تنزيل CSV</LinkButton>
+          )}
         </form>
       </Panel>
       <div className="mt-4 grid gap-3 sm:grid-cols-3">

@@ -1,4 +1,5 @@
-import { createClient } from "@/lib/supabase/server";
+import { getAdminDataClient, requireAdminPermission } from "@/lib/auth";
+import { hasAdminPermission } from "@/lib/admin-permissions";
 import { formatDate, formatPrice } from "@/lib/format";
 import { AdminPageHeader, Panel } from "@/components/admin/ui";
 import { EntityForm } from "@/components/admin/entity-form";
@@ -31,18 +32,19 @@ function CouponFields({ c }: { c?: Coupon }) {
 }
 
 export default async function CouponsPage() {
-  const supabase = await createClient();
+  const current = await requireAdminPermission("coupons", "view");
+  const supabase = await getAdminDataClient("coupons");
   const { data } = await supabase.from("coupons").select("*").order("created_at", { ascending: false });
   return (
     <div className="flex flex-col gap-6">
       <AdminPageHeader title="كوبونات الخصم" description="خصم الكوبون يُحسب على المجموع بعد خصومات المنتجات، قبل رسوم التوصيل." />
-      <Panel title="كوبون جديد">
+      {hasAdminPermission(current.profile?.admin_permissions, "coupons", "create") && <Panel title="كوبون جديد">
         <div className="p-4">
           <EntityForm action={saveCoupon} submitLabel="إضافة الكوبون" resetOnSuccess>
             <CouponFields />
           </EntityForm>
         </div>
-      </Panel>
+      </Panel>}
       <Panel>
         <ul className="divide-y divide-border">
           {(data ?? []).map((c) => (
@@ -58,13 +60,13 @@ export default async function CouponsPage() {
                     {!c.is_active ? " · معطّل" : ""}
                   </span>
                 </span>
-                <DeleteButton onDelete={deleteRow.bind(null, "coupons", c.id)} />
+                {hasAdminPermission(current.profile?.admin_permissions, "coupons", "delete") && <DeleteButton onDelete={deleteRow.bind(null, "coupons", c.id)} />}
               </div>
-              <EditDetails>
+              {hasAdminPermission(current.profile?.admin_permissions, "coupons", "edit") && <EditDetails>
                 <EntityForm action={saveCoupon}>
                   <CouponFields c={c} />
                 </EntityForm>
-              </EditDetails>
+              </EditDetails>}
             </li>
           ))}
         </ul>

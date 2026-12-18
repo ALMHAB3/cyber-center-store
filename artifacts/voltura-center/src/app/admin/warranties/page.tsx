@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { FileSearch, Search } from "lucide-react";
-import { requireAdmin } from "@/lib/auth";
-import { createClient } from "@/lib/supabase/server";
+import { getAdminDataClient, requireAdminPermission } from "@/lib/auth";
 import { formatDate } from "@/lib/format";
 import { AdminPageHeader, Panel, Table } from "@/components/admin/ui";
 
@@ -12,11 +11,11 @@ function pattern(value: string) {
 }
 
 export default async function WarrantyInvoicesPage({ searchParams }: PageProps<"/admin/warranties">) {
-  await requireAdmin();
+  await requireAdminPermission("warranties", "view");
   const { q: rawQuery } = await searchParams;
   const queryValue = Array.isArray(rawQuery) ? rawQuery[0] ?? "" : rawQuery ?? "";
   const query = queryValue.trim().slice(0, 120);
-  const supabase = await createClient();
+  const supabase = await getAdminDataClient("warranties");
 
   let invoiceIds: string[] | null = null;
   let searchError: string | null = null;

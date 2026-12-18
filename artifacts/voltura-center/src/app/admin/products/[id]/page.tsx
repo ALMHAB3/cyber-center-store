@@ -1,14 +1,14 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ExternalLink } from "lucide-react";
-import { createClient } from "@/lib/supabase/server";
+import { getAdminDataClient, requireAdminPermission } from "@/lib/auth";
 import { getAdminOptions } from "@/lib/admin-data";
 import { getUsdRate } from "@/lib/currency-server";
 import { AdminPageHeader } from "@/components/admin/ui";
 import { ProductForm } from "@/components/admin/product-form";
 import { DeleteButton } from "@/components/admin/delete-button";
 import { deleteProduct } from "@/app/actions/admin";
-import { requireAdmin } from "@/lib/auth";
+import { hasAdminPermission } from "@/lib/admin-permissions";
 
 export const metadata = { title: "تعديل منتج" };
 
@@ -20,10 +20,10 @@ function toLocalInput(iso: string | null) {
 }
 
 export default async function EditProductPage({ params }: PageProps<"/admin/products/[id]">) {
-  const current = await requireAdmin();
+  const current = await requireAdminPermission("products", "view");
   const id = Number((await params).id);
   if (!Number.isInteger(id)) notFound();
-  const supabase = await createClient();
+  const supabase = await getAdminDataClient("products");
   const [{ data: p }, { data: cost }, options, rate] = await Promise.all([
     supabase
       .from("products")
@@ -31,7 +31,7 @@ export default async function EditProductPage({ params }: PageProps<"/admin/prod
       .eq("id", id)
       .maybeSingle(),
     supabase.from("product_costs").select("cost_usd").eq("product_id", id).maybeSingle(),
-    getAdminOptions(),
+    getAdminOptions(hasAdminPermission(current.profile?.admin_permissions, "products", "edit") ? "edit" : "view"),
     getUsdRate(),
   ]);
   if (!p) notFound();
@@ -41,12 +41,14 @@ export default async function EditProductPage({ params }: PageProps<"/admin/prod
       <AdminPageHeader
         title={p.name}
         actions={
-          <>
+          <div className="flex flex-wrap items-center gap-2">
             <Link href={`/product/${p.slug}`} target="_blank" className="flex items-center gap-1 rounded-xl px-3 py-2 text-sm font-semibold text-primary-strong hover:bg-surface-2">
               <ExternalLink size={14} aria-hidden /> عرض في المتجر
             </Link>
-            <DeleteButton onDelete={deleteProduct.bind(null, p.id)} redirectTo="/admin/products" />
-          </>
+            {hasAdminPermission(current.profile?.admin_permissions, "products", "delete") && (
+              <DeleteButton onDelete={deleteProduct.bind(null, p.id)} redirectTo="/admin/products" />
+            )}
+          </div>
         }
       />
       <ProductForm
@@ -55,6 +57,7 @@ export default async function EditProductPage({ params }: PageProps<"/admin/prod
         categories={options.categories}
         brands={options.brands}
         isOwner={current.isOwner}
+        canEdit={hasAdminPermission(current.profile?.admin_permissions, "products", "edit")}
         defaults={{
           name: p.name,
           slug: p.slug,

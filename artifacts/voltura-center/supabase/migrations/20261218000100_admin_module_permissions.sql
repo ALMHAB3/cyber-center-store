@@ -32,7 +32,7 @@ as $$
             or (p_module = 'daily_sales' and p_action = 'view')
           )
         )
-        or coalesce((p.admin_permissions -> p_module ->> p_action)::boolean, false)
+        or (p.admin_permissions -> p_module ->> p_action) = 'true'
       )
   );
 $$;
@@ -142,11 +142,15 @@ declare
   v_table text;
 begin
   for v_table in
-    select table_name
-    from information_schema.columns
-    where table_schema = 'public'
-      and column_name in ('created_by', 'updated_by', 'actor_id')
-    group by table_name
+    select c.table_name
+    from information_schema.columns c
+    join information_schema.tables t
+      on t.table_schema = c.table_schema
+     and t.table_name = c.table_name
+    where c.table_schema = 'public'
+      and c.column_name in ('created_by', 'updated_by', 'actor_id')
+      and t.table_type = 'BASE TABLE'
+    group by c.table_name
   loop
     execute format('drop trigger if exists admin_actor_fields on public.%I', v_table);
     execute format(
@@ -185,10 +189,10 @@ create policy "media: permissioned admin insert" on storage.objects
   with check (
     bucket_id = 'media'
     and (
-      (name like 'products/%' and public.has_admin_permission('products', 'create'))
-      or (name like 'categories/%' and public.has_admin_permission('categories', 'create'))
-      or (name like 'brands/%' and public.has_admin_permission('brands', 'create'))
-      or (name like 'banners/%' and public.has_admin_permission('banners', 'create'))
+      (name like 'products/%' and (public.has_admin_permission('products', 'create') or public.has_admin_permission('products', 'edit')))
+      or (name like 'categories/%' and (public.has_admin_permission('categories', 'create') or public.has_admin_permission('categories', 'edit')))
+      or (name like 'brands/%' and (public.has_admin_permission('brands', 'create') or public.has_admin_permission('brands', 'edit')))
+      or (name like 'banners/%' and (public.has_admin_permission('banners', 'create') or public.has_admin_permission('banners', 'edit')))
     )
   );
 
@@ -235,7 +239,10 @@ create policy "supplier invoices: permissioned admin read" on storage.objects
 drop policy if exists "supplier invoices: permissioned admin insert" on storage.objects;
 create policy "supplier invoices: permissioned admin insert" on storage.objects
   for insert to authenticated
-  with check (bucket_id = 'supplier-invoices' and public.has_admin_permission('shipments', 'create'));
+  with check (
+    bucket_id = 'supplier-invoices'
+    and (public.has_admin_permission('shipments', 'create') or public.has_admin_permission('shipments', 'edit'))
+  );
 
 drop policy if exists "supplier invoices: permissioned admin update" on storage.objects;
 create policy "supplier invoices: permissioned admin update" on storage.objects

@@ -1,5 +1,6 @@
 import Image from "next/image";
-import { createClient } from "@/lib/supabase/server";
+import { getAdminDataClient, requireAdminPermission } from "@/lib/auth";
+import { hasAdminPermission } from "@/lib/admin-permissions";
 import { AdminPageHeader, Panel } from "@/components/admin/ui";
 import { EntityForm } from "@/components/admin/entity-form";
 import { EntityImageInput } from "@/components/admin/entity-image-input";
@@ -40,7 +41,8 @@ function CategoryFields({ c, roots }: { c?: Cat; roots: Cat[] }) {
 }
 
 export default async function CategoriesPage() {
-  const supabase = await createClient();
+  const current = await requireAdminPermission("categories", "view");
+  const supabase = await getAdminDataClient("categories");
   const { data } = await supabase.from("categories").select("*").order("sort_order");
   const all = (data ?? []) as Cat[];
   const roots = all.filter((c) => !c.parent_id);
@@ -49,13 +51,13 @@ export default async function CategoriesPage() {
   return (
     <div className="flex flex-col gap-6">
       <AdminPageHeader title="الأقسام" description="الأقسام الفرعية تظهر تحت قسمها الرئيسي في القائمة." />
-      <Panel title="قسم جديد">
+      {hasAdminPermission(current.profile?.admin_permissions, "categories", "create") && <Panel title="قسم جديد">
         <div className="p-4">
           <EntityForm action={saveCategory} submitLabel="إضافة القسم" resetOnSuccess>
             <CategoryFields roots={roots} />
           </EntityForm>
         </div>
-      </Panel>
+      </Panel>}
       <Panel>
         <ul className="divide-y divide-border">
           {ordered.map((c) => (
@@ -75,13 +77,13 @@ export default async function CategoriesPage() {
                   <span className="ms-2 text-xs text-muted" dir="ltr">/{c.slug}</span>
                   {!c.is_active && <span className="ms-2 text-xs text-danger">مخفي</span>}
                 </span>
-                <DeleteButton onDelete={deleteRow.bind(null, "categories", c.id)} />
+                {hasAdminPermission(current.profile?.admin_permissions, "categories", "delete") && <DeleteButton onDelete={deleteRow.bind(null, "categories", c.id)} />}
               </div>
-              <EditDetails>
+              {hasAdminPermission(current.profile?.admin_permissions, "categories", "edit") && <EditDetails>
                 <EntityForm action={saveCategory}>
                   <CategoryFields c={c} roots={roots} />
                 </EntityForm>
-              </EditDetails>
+              </EditDetails>}
             </li>
           ))}
         </ul>

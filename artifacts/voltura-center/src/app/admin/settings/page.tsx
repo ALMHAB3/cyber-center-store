@@ -1,4 +1,5 @@
-import { createClient } from "@/lib/supabase/server";
+import { getAdminDataClient, requireAdminPermission } from "@/lib/auth";
+import { hasAdminPermission } from "@/lib/admin-permissions";
 import { formatDateTime } from "@/lib/format";
 import { lydFromUsd } from "@/lib/currency";
 import { AdminPageHeader, Panel } from "@/components/admin/ui";
@@ -9,7 +10,8 @@ import { saveSettings } from "@/app/actions/admin";
 export const metadata = { title: "سعر الصرف" };
 
 export default async function SettingsPage() {
-  const supabase = await createClient();
+  const current = await requireAdminPermission("settings", "view");
+  const supabase = await getAdminDataClient("settings");
   const { data } = await supabase.from("store_settings").select("usd_to_lyd, updated_at").eq("id", 1).single();
   const rate = Number(data?.usd_to_lyd ?? 0);
   const examples = [10, 32, 99.99, 490];
@@ -26,9 +28,11 @@ export default async function SettingsPage() {
             1$ = {rate} د.ل
             {data?.updated_at && <span className="ms-3 text-xs font-normal text-muted">آخر تحديث: {formatDateTime(data.updated_at)}</span>}
           </p>
-          <EntityForm action={saveSettings} submitLabel="حفظ وتحديث الأسعار">
-            <TextField prefix="settings" name="usdToLyd" label="كم ديناراً يساوي الدولار؟" type="number" step="0.0001" defaultValue={rate} ltr hint="مثال: 6.85" />
-          </EntityForm>
+          {hasAdminPermission(current.profile?.admin_permissions, "settings", "edit") ? (
+            <EntityForm action={saveSettings} submitLabel="حفظ وتحديث الأسعار">
+              <TextField prefix="settings" name="usdToLyd" label="كم ديناراً يساوي الدولار؟" type="number" step="0.0001" defaultValue={rate} ltr hint="مثال: 6.85" />
+            </EntityForm>
+          ) : <p className="text-sm text-muted">حسابك يتيح مشاهدة سعر الصرف فقط.</p>}
         </div>
       </Panel>
       <Panel title="أمثلة بسعر الصرف الحالي">

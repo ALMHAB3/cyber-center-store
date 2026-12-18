@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireAdmin } from "@/lib/auth";
+import { getAdminDataClient } from "@/lib/auth";
 import { orderStatuses, paymentMethods, type OrderStatus, type PaymentMethod } from "@/lib/site";
-import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 const pageSize = 1000;
@@ -31,7 +30,7 @@ function tripoliEndExclusive(day: string) {
 }
 
 export async function GET(request: NextRequest) {
-  await requireAdmin();
+  const supabase = await getAdminDataClient("orders", "export");
   const from = request.nextUrl.searchParams.get("from");
   const to = request.nextUrl.searchParams.get("to");
   const requestedStatus = request.nextUrl.searchParams.get("status");
@@ -41,7 +40,6 @@ export async function GET(request: NextRequest) {
   }
   if (requestedStatus && !status) return NextResponse.json({ error: "حالة الطلب غير صحيحة" }, { status: 400 });
 
-  const supabase = await createClient();
   const orders: {
     id: string;
     order_number: string;

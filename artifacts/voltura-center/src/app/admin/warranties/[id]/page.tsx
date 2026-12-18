@@ -1,8 +1,7 @@
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { notFound } from "next/navigation";
-import { requireAdmin } from "@/lib/auth";
-import { createClient } from "@/lib/supabase/server";
+import { getAdminDataClient, requireAdminPermission } from "@/lib/auth";
 import WarrantyInvoiceDocument from "@/components/admin/warranty-invoice-document";
 import { buttonClass } from "@/components/ui/button";
 import type { WarrantyInvoiceItem } from "@/components/admin/warranty-invoice-document";
@@ -10,9 +9,9 @@ import type { WarrantyInvoiceItem } from "@/components/admin/warranty-invoice-do
 export const metadata = { title: "فاتورة الضمان" };
 
 export default async function WarrantyInvoicePage({ params }: PageProps<"/admin/warranties/[id]">) {
-  await requireAdmin();
+  await requireAdminPermission("warranties", "view");
   const { id } = await params;
-  const supabase = await createClient();
+  const supabase = await getAdminDataClient("warranties");
   const [{ data: invoice, error: invoiceError }, { data: items, error: itemsError }] = await Promise.all([
     supabase
       .from("warranty_invoices")

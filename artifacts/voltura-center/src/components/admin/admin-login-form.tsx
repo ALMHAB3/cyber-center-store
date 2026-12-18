@@ -59,7 +59,7 @@ export function AdminLoginForm() {
 
   return (
     <form onSubmit={submitLogin} className="flex flex-col gap-4">
-      <Field label="البريد الإلكتروني أو اسم المستخدم" htmlFor="admin-identifier">
+      <Field label="اسم المستخدم (البريد للمالك فقط)" htmlFor="admin-identifier">
         <Input
           id="admin-identifier"
           type="text"

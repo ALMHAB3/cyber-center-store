@@ -7,8 +7,6 @@ import {
   getAdminDataClient,
   getAdminMutationClient,
   requireAdmin,
-  requireAdminPermission,
-  requireProductManager,
 } from "@/lib/auth";
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
 import { type OrderStatus } from "@/lib/site";
@@ -145,7 +143,7 @@ export async function updateAdminAccount(_previous: ActionResult | null, formDat
   const { data: usernameOwner, error: usernameError } = await service
     .from("profiles")
     .select("id")
-    .ilike("username", parsed.data.username)
+    .eq("username", parsed.data.username)
     .neq("id", parsed.data.id)
     .maybeSingle();
   if (usernameError) return { ok: false, message: "تعذّر التحقق من اسم المستخدم." };
@@ -163,9 +161,6 @@ export async function updateAdminAccount(_previous: ActionResult | null, formDat
     .eq("is_owner", false);
   if (error) return dbError(error);
 
-  await service.auth.admin.updateUserById(parsed.data.id, {
-    user_metadata: { full_name: parsed.data.name },
-  });
   revalidatePath("/admin/admins");
   revalidatePath("/", "layout");
   return { ok: true, message: "تم تحديث بيانات المدير وصلاحياته." };
@@ -465,6 +460,28 @@ export async function receiveInventoryShipment(_: ActionResult | null, fd: FormD
   };
 }
 
+export async function removeTemporarySupplierInvoice(path: string, idempotencyKey: string): Promise<ActionResult> {
+  const { supabase } = await getAdminMutationClient("shipments", "create");
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(idempotencyKey)) {
+    return { ok: false, message: "معرّف الشحنة غير صالح." };
+  }
+  const folder = `receipts/${idempotencyKey}`;
+  const validPath = new RegExp(`^${folder}/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.(pdf|jpg|png|webp)$`, "i");
+  if (!validPath.test(path)) return { ok: false, message: "مسار ملف الفاتورة غير صالح." };
+
+  const { data: linked, error: lookupError } = await supabase
+    .from("inventory_receipt_attachments")
+    .select("object_path")
+    .eq("object_path", path)
+    .maybeSingle();
+  if (lookupError) return { ok: false, message: "تعذر التحقق من ارتباط الملف بفاتورة." };
+  if (linked) return { ok: false, message: "لا يمكن حذف ملف مرتبط بفاتورة محفوظة." };
+
+  const { error } = await supabase.storage.from("supplier-invoices").remove([path]);
+  if (error) return { ok: false, message: "تعذر حذف الملف المرفوع." };
+  return { ok: true, message: "تم حذف الملف المرفوع." };
+}
+
 export async function editInventoryReceipt(_: ActionResult | null, fd: FormData): Promise<ActionResult> {
   const { supabase } = await getAdminMutationClient("shipments", "edit");
 
@@ -586,7 +603,7 @@ export async function getShipmentProductVariants(productId: number): Promise<{
   ok: boolean;
   variants: { id: number; colorName: string; colorHex: string; imagePath: string; stock: number; sku: string | null }[];
 }> {
-  const supabase = await getAdminDataClient("shipments", "create");
+  const supabase = await getAdminDataClient("shipments", "view");
   if (!Number.isSafeInteger(productId) || productId <= 0) return { ok: false, variants: [] };
   const { data, error } = await supabase
     .from("product_variants")
@@ -640,7 +657,7 @@ export async function recordSupplierPayment(_: ActionResult | null, fd: FormData
 }
 
 export async function saveAccountingExpense(_: ActionResult | null, fd: FormData): Promise<ActionResult> {
-  const { current, supabase } = await getAdminMutationClient("accounting", "create");
+  const { current, supabase } = await getAdminMutationClient("treasury", "create");
   const parsed = accountingExpenseSchema.safeParse({
     expenseType: str(fd, "expenseType"),
     category: str(fd, "category"),
@@ -672,7 +689,7 @@ export async function saveAccountingExpense(_: ActionResult | null, fd: FormData
 }
 
 export async function saveAccountingExpenseTemplate(_: ActionResult | null, fd: FormData): Promise<ActionResult> {
-  const { current, supabase } = await getAdminMutationClient("accounting", "create");
+  const { current, supabase } = await getAdminMutationClient("treasury", "create");
   const parsed = accountingExpenseTemplateSchema.safeParse({
     title: str(fd, "title"),
     expenseType: str(fd, "expenseType"),
@@ -705,7 +722,7 @@ export async function saveAccountingExpenseTemplate(_: ActionResult | null, fd: 
 }
 
 export async function saveSalaryExpense(_: ActionResult | null, fd: FormData): Promise<ActionResult> {
-  const { current, supabase } = await getAdminMutationClient("accounting", "create");
+  const { current, supabase } = await getAdminMutationClient("treasury", "create");
   const parsed = salaryExpenseSchema.safeParse({
     description: str(fd, "description"),
     amount: fd.get("amount"),
@@ -734,7 +751,7 @@ export async function saveSalaryExpense(_: ActionResult | null, fd: FormData): P
 }
 
 export async function saveSalaryTemplate(_: ActionResult | null, fd: FormData): Promise<ActionResult> {
-  const { current, supabase } = await getAdminMutationClient("accounting", "create");
+  const { current, supabase } = await getAdminMutationClient("treasury", "create");
   const parsed = salaryTemplateSchema.safeParse({
     title: str(fd, "title"),
     amount: fd.get("amount"),
@@ -764,7 +781,7 @@ export async function saveSalaryTemplate(_: ActionResult | null, fd: FormData): 
 }
 
 export async function updateSalaryTemplate(_: ActionResult | null, fd: FormData): Promise<ActionResult> {
-  const { supabase } = await getAdminMutationClient("accounting", "edit");
+  const { supabase } = await getAdminMutationClient("treasury", "edit");
   const parsed = salaryTemplateUpdateSchema.safeParse({
     templateId: fd.get("templateId"),
     amount: fd.get("amount"),
@@ -803,7 +820,7 @@ export async function updateSalaryTemplate(_: ActionResult | null, fd: FormData)
 }
 
 export async function generateAccountingExpenses(_: ActionResult | null, fd: FormData): Promise<ActionResult> {
-  const { supabase } = await getAdminMutationClient("accounting", "create");
+  const { supabase } = await getAdminMutationClient("treasury", "create");
   const parsed = recurringMonthSchema.safeParse({ month: str(fd, "month") });
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
   const { data, error } = await supabase.rpc("generate_recurring_accounting_expenses", { p_month: parsed.data.month });
@@ -1011,7 +1028,7 @@ export async function saveExternalSale(_: ActionResult | null, fd: FormData): Pr
 }
 
 export async function recordAccountingExpensePayment(_: ActionResult | null, fd: FormData): Promise<ActionResult> {
-  const { supabase } = await getAdminMutationClient("accounting", "edit");
+  const { supabase } = await getAdminMutationClient("treasury", "edit");
   const parsed = expensePaymentSchema.safeParse({
     expenseId: fd.get("expenseId"),
     amountLyd: fd.get("amountLyd"),
@@ -1039,7 +1056,7 @@ export async function recordAccountingExpensePayment(_: ActionResult | null, fd:
 }
 
 export async function saveAccountingOpeningBalances(_: ActionResult | null, fd: FormData): Promise<ActionResult> {
-  const { current, supabase } = await getAdminMutationClient("accounting", "edit");
+  const { current, supabase } = await getAdminMutationClient("treasury", "edit");
   const parsed = accountingOpeningBalancesSchema.safeParse({
     asOfDate: str(fd, "asOfDate"),
     cashLyd: fd.get("cashLyd"),
@@ -1068,7 +1085,7 @@ export async function saveAccountingOpeningBalances(_: ActionResult | null, fd: 
 }
 
 export async function saveZakatAssessment(_: ActionResult | null, fd: FormData): Promise<ActionResult> {
-  const { supabase } = await getAdminMutationClient("zakat", "edit");
+  const { supabase } = await getAdminMutationClient("treasury", "edit");
   const parsed = zakatAssessmentSchema.safeParse({
     assessmentDate: str(fd, "assessmentDate"),
     haulStartDate: str(fd, "haulStartDate"),

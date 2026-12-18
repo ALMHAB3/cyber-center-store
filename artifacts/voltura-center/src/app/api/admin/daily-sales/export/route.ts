@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireProductManager } from "@/lib/auth";
-import { createClient } from "@/lib/supabase/server";
+import { getAdminDataClient } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -18,11 +17,10 @@ function isValidDate(value: string | null): value is string {
 }
 
 export async function GET(request: NextRequest) {
-  await requireProductManager();
+  const supabase = await getAdminDataClient("daily_sales", "export");
   const day = request.nextUrl.searchParams.get("day");
   if (!isValidDate(day)) return NextResponse.json({ error: "اختر تاريخاً صحيحاً" }, { status: 400 });
 
-  const supabase = await createClient();
   const { data, error } = await supabase.rpc("product_manager_daily_sales", { p_day: day });
   if (error) return NextResponse.json({ error: "تعذر تحميل إجماليات المبيعات" }, { status: 500 });
   const totals = data?.[0];

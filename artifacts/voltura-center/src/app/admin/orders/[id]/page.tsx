@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChevronRight } from "lucide-react";
-import { createClient } from "@/lib/supabase/server";
+import { getAdminDataClient, requireAdminPermission } from "@/lib/auth";
+import { hasAdminPermission } from "@/lib/admin-permissions";
 import { deliveryNote, paymentMethods } from "@/lib/site";
 import { formatDateTime, formatPrice } from "@/lib/format";
 import { formatUsd } from "@/lib/currency";
@@ -16,8 +17,9 @@ import { buttonClass } from "@/components/ui/button";
 export const metadata = { title: "تفاصيل الطلب" };
 
 export default async function AdminOrderPage({ params }: PageProps<"/admin/orders/[id]">) {
+  const current = await requireAdminPermission("orders", "view");
   const { id } = await params;
-  const supabase = await createClient();
+  const supabase = await getAdminDataClient("orders");
   const [{ data: order }, { data: orderCost }] = await Promise.all([
     supabase.from("orders").select("*, order_items(*, order_item_costs(unit_cost))").eq("id", id).maybeSingle(),
     supabase.from("order_costs").select("cost_total").eq("order_id", id).maybeSingle(),
@@ -150,7 +152,9 @@ export default async function AdminOrderPage({ params }: PageProps<"/admin/order
                     </p>
                   ) : (
                     <div className="mt-2">
-                      <OrderPaymentForm id={order.id} method={order.payment_method} />
+                      {hasAdminPermission(current.profile?.admin_permissions, "orders", "edit") && (
+                        <OrderPaymentForm id={order.id} method={order.payment_method} />
+                      )}
                     </div>
                   )}
                 </div>
@@ -187,8 +191,12 @@ export default async function AdminOrderPage({ params }: PageProps<"/admin/order
           </Panel>
           <Panel title="تحديث الطلب">
             <div className="flex flex-col gap-5 p-4">
-              <OrderStatusForm id={order.id} status={order.status} tracking={order.vanex_tracking} orderItems={orderItemsForForm} />
-              <VanexButton id={order.id} configured={vanexConfigured()} status={order.status} hasWarrantySerials={hasWarrantySerials} />
+              {hasAdminPermission(current.profile?.admin_permissions, "orders", "edit") ? (
+                <>
+                  <OrderStatusForm id={order.id} status={order.status} tracking={order.vanex_tracking} orderItems={orderItemsForForm} />
+                  <VanexButton id={order.id} configured={vanexConfigured()} status={order.status} hasWarrantySerials={hasWarrantySerials} />
+                </>
+              ) : <p className="text-sm text-muted">حسابك يتيح مشاهدة الطلب فقط.</p>}
             </div>
           </Panel>
         </div>

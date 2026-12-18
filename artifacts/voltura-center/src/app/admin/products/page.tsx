@@ -1,7 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { Plus } from "lucide-react";
-import { createClient } from "@/lib/supabase/server";
+import { getAdminDataClient, requireAdminPermission } from "@/lib/auth";
 import { formatPrice } from "@/lib/format";
 import { imageUrl } from "@/lib/images";
 import { normalizeSearch } from "@/lib/format";
@@ -11,17 +11,17 @@ import { LinkButton } from "@/components/ui/button";
 import { Pagination } from "@/components/listing/pagination";
 import { DeleteButton } from "@/components/admin/delete-button";
 import { deleteProduct } from "@/app/actions/admin";
-import { requireProductManager } from "@/lib/auth";
+import { hasAdminPermission } from "@/lib/admin-permissions";
 
 export const metadata = { title: "المنتجات" };
 const PAGE = 20;
 
 export default async function AdminProductsPage({ searchParams }: PageProps<"/admin/products">) {
-  const current = await requireProductManager();
+  const current = await requireAdminPermission("products", "view");
   const sp = await searchParams;
   const q = typeof sp.q === "string" ? sp.q : "";
   const page = Math.max(1, Number(sp.page) || 1);
-  const supabase = await createClient();
+  const supabase = await getAdminDataClient("products");
   let query = supabase
     .from("products")
     .select("id, name, slug, sku, price, sale_price, price_usd, discount_percent, stock, is_active, is_featured, category:categories(name), product_images(path, sort_order)", { count: "exact" })
@@ -38,10 +38,10 @@ export default async function AdminProductsPage({ searchParams }: PageProps<"/ad
         description={`${count ?? 0} منتج`}
         actions={
           <div className="flex flex-wrap gap-2">
-            {current.isOwner && <LinkButton href="/admin/products/export" variant="outline">تنزيل المنتجات CSV</LinkButton>}
-            <LinkButton href="/admin/products/new">
-              <Plus size={16} aria-hidden /> منتج جديد
-            </LinkButton>
+            {hasAdminPermission(current.profile?.admin_permissions, "products", "export") && <LinkButton href="/admin/products/export" variant="outline">تنزيل المنتجات CSV</LinkButton>}
+            {hasAdminPermission(current.profile?.admin_permissions, "products", "create") && (
+              <LinkButton href="/admin/products/new"><Plus size={16} aria-hidden /> منتج جديد</LinkButton>
+            )}
           </div>
         }
       />
@@ -75,11 +75,7 @@ export default async function AdminProductsPage({ searchParams }: PageProps<"/ad
                         {img && <Image src={imageUrl(img.path)!} alt="" fill sizes="44px" className="object-cover" />}
                       </span>
                       <span>
-                        {current.isOwner ? (
-                          <Link href={`/admin/products/${p.id}`} className="line-clamp-1 font-semibold hover:text-primary-strong">{p.name}</Link>
-                        ) : (
-                          <span className="line-clamp-1 font-semibold">{p.name}</span>
-                        )}
+                        <Link href={`/admin/products/${p.id}`} className="line-clamp-1 font-semibold hover:text-primary-strong">{p.name}</Link>
                         <span className="num block text-xs text-muted">{p.sku}</span>
                       </span>
                     </div>
@@ -99,12 +95,15 @@ export default async function AdminProductsPage({ searchParams }: PageProps<"/ad
                     {p.is_featured && <span className="ms-1 text-primary-strong">· مميز</span>}
                   </td>
                   <td>
-                    {current.isOwner && (
+                    {(hasAdminPermission(current.profile?.admin_permissions, "products", "edit")
+                      || hasAdminPermission(current.profile?.admin_permissions, "products", "delete")) && (
                       <div className="flex gap-1">
-                        <Link href={`/admin/products/${p.id}`} className="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-primary-strong hover:bg-surface-2">
-                          تعديل
-                        </Link>
-                        <DeleteButton onDelete={deleteProduct.bind(null, p.id)} />
+                        {hasAdminPermission(current.profile?.admin_permissions, "products", "edit") && (
+                          <Link href={`/admin/products/${p.id}`} className="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-primary-strong hover:bg-surface-2">
+                            تعديل
+                          </Link>
+                        )}
+                        {hasAdminPermission(current.profile?.admin_permissions, "products", "delete") && <DeleteButton onDelete={deleteProduct.bind(null, p.id)} />}
                       </div>
                     )}
                   </td>

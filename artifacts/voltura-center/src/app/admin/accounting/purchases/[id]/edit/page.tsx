@@ -2,20 +2,18 @@ import { notFound } from "next/navigation";
 import { EditPurchaseReceiptForm } from "@/components/admin/accounting/edit-purchase-receipt-form";
 import { AdminPageHeader, Panel } from "@/components/admin/ui";
 import { LinkButton } from "@/components/ui/button";
-import { createClient } from "@/lib/supabase/server";
+import { getAdminDataClient, requireAdminPermission } from "@/lib/auth";
 import { getUsdRate } from "@/lib/currency-server";
-import { requireAdmin } from "@/lib/auth";
 import { receiptEditLockMessage, receiptEditLockReason } from "@/lib/inventory-receipt-edit-policy";
 
 export const metadata = { title: "تعديل فاتورة الشحن" };
 
 export default async function EditPurchaseReceiptPage({ params }: PageProps<"/admin/accounting/purchases/[id]/edit">) {
-  const current = await requireAdmin();
-  if (!current.isOwner) notFound();
+  await requireAdminPermission("shipments", "edit");
   const { id } = await params;
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) notFound();
 
-  const supabase = await createClient();
+  const supabase = await getAdminDataClient("shipments", "edit");
   const [{ data: receipt }, rate] = await Promise.all([
     supabase.from("inventory_receipts").select("*").eq("id", id).maybeSingle(),
     getUsdRate(),

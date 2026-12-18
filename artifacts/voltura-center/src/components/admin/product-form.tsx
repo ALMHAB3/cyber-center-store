@@ -33,10 +33,12 @@ export function ProductForm({
   brands,
   rate,
   isOwner,
+  canEdit,
 }: {
   rate: number;
   id: number | null;
   isOwner: boolean;
+  canEdit: boolean;
   defaults: ProductFormValues;
   categories: Option[];
   brands: Option[];
@@ -75,6 +77,12 @@ export function ProductForm({
 
   return (
     <form onSubmit={onSubmit} noValidate className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[1.6fr_1fr]">
+      <fieldset disabled={!canEdit} className="contents">
+      {!canEdit && (
+        <p className="rounded-xl border border-border bg-surface-2 p-3 text-sm text-muted xl:col-span-2">
+          تملك صلاحية مشاهدة المنتج فقط، ولا يمكنك تعديل بياناته.
+        </p>
+      )}
       <div className="flex flex-col gap-6">
         <Panel title="بيانات المنتج">
           <div className="grid grid-cols-1 gap-4 p-4 sm:grid-cols-2">
@@ -303,10 +311,11 @@ export function ProductForm({
           </div>
         </Panel>
         <FormMessage>{error}</FormMessage>
-        <Button type="submit" size="lg" disabled={pending}>
+        {canEdit && <Button type="submit" size="lg" disabled={pending}>
           {pending ? "جارِ الحفظ…" : id ? "حفظ التعديلات" : "إضافة المنتج"}
-        </Button>
+        </Button>}
       </div>
+      </fieldset>
     </form>
   );
 }

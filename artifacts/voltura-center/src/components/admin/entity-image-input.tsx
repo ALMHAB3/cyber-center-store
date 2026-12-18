@@ -21,10 +21,6 @@ export function EntityImageInput({
   const hiddenInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    setPath(defaultValue ?? "");
-  }, [defaultValue]);
-
-  useEffect(() => {
     const form = hiddenInput.current?.form;
     if (!form) return;
     const reset = () => setPath(defaultValue ?? "");
