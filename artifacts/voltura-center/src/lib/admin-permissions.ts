@@ -27,6 +27,15 @@ export const DEFAULT_ADMIN_PERMISSIONS: AdminPermissions = {
   daily_sales: { view: true },
 };
 
+export function getOwnerAdminPermissions(): AdminPermissions {
+  return Object.fromEntries(
+    ADMIN_PERMISSION_MODULES.map(({ key, actions }) => [
+      key,
+      Object.fromEntries(actions.map((action) => [action, true])),
+    ]),
+  ) as AdminPermissions;
+}
+
 export function normalizeAdminPermissions(value: unknown): AdminPermissions {
   if (value === null || value === undefined) return structuredClone(DEFAULT_ADMIN_PERMISSIONS);
   if (!value || typeof value !== "object" || Array.isArray(value)) return {};

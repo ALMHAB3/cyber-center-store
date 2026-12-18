@@ -4,6 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { createClient } from "./supabase/server";
 import { createServiceRoleClient } from "./supabase/service-role";
 import {
+  getOwnerAdminPermissions,
   hasAdminPermission,
   type AdminPermissionAction,
   type AdminPermissionModule,
@@ -33,11 +34,14 @@ export const getCurrentUser = cache(async () => {
       ? { ...legacy.data, username: null, admin_permissions: null }
       : null;
   }
+  const isOwner = profile?.role === "admin" && profile.is_owner;
   return {
     user,
-    profile,
+    profile: profile && isOwner
+      ? { ...profile, admin_permissions: getOwnerAdminPermissions() }
+      : profile,
     isAdmin: profile?.role === "admin",
-    isOwner: profile?.role === "admin" && profile.is_owner,
+    isOwner,
   };
 });
 
