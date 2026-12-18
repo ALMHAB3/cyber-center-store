@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import type { Database } from "./database.types";
+import { canAccessAdminRoute } from "@/lib/admin-permissions";
 
 /** Refreshes the Supabase session cookie and guards private areas. */
 export async function updateSession(request: NextRequest) {
@@ -51,11 +52,21 @@ export async function updateSession(request: NextRequest) {
   const adminArea = pathname === "/admin" || pathname.startsWith("/admin/");
   if (adminArea && isSignedIn) {
     const userId = String(data?.claims?.sub ?? "");
-    const { data: profile } = await supabase
+    let { data: profile, error: profileError } = await supabase
       .from("profiles")
-      .select("role, is_owner")
+      .select("role, is_owner, admin_permissions")
       .eq("id", userId)
       .maybeSingle();
+
+    if (profileError?.code === "42703" || profileError?.code === "PGRST204") {
+      const legacyProfile = await supabase
+        .from("profiles")
+        .select("role, is_owner")
+        .eq("id", userId)
+        .maybeSingle();
+      profile = legacyProfile.data ? { ...legacyProfile.data, admin_permissions: null } : null;
+      profileError = legacyProfile.error;
+    }
 
     if (profile?.role !== "admin") {
       const url = request.nextUrl.clone();
@@ -64,19 +75,11 @@ export async function updateSession(request: NextRequest) {
       return NextResponse.redirect(url);
     }
 
-    if (!profile.is_owner) {
-      const restrictedAdminRoutes = new Set([
-        "/admin/products",
-        "/admin/products/new",
-        "/admin/daily-sales",
-        "/admin/reset-password",
-      ]);
-      if (pathname === "/admin" || !restrictedAdminRoutes.has(pathname)) {
-        const url = request.nextUrl.clone();
-        url.pathname = "/admin/products";
-        url.search = "";
-        return NextResponse.redirect(url);
-      }
+    if (!canAccessAdminRoute(profile.is_owner, profile.admin_permissions, pathname)) {
+      const url = request.nextUrl.clone();
+      url.pathname = "/admin/access-denied";
+      url.search = "";
+      return NextResponse.redirect(url);
     }
   }
 

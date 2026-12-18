@@ -1,82 +1,82 @@
 "use client";
 
 import { useActionState } from "react";
-import { useState } from "react";
 import {
   createUsernameProductAdmin,
-  inviteProductAdmin,
   resetUsernameProductAdminPassword,
+  updateAdminAccount,
 } from "@/app/actions/admin";
 import { Button } from "@/components/ui/button";
 import { Field, FormMessage, Input } from "@/components/ui/form";
+import { AdminPermissionsEditor } from "@/components/admin/admin-permissions-editor";
+import { DEFAULT_ADMIN_PERMISSIONS } from "@/lib/admin-permissions";
+import type { Database } from "@/lib/supabase/database.types";
 
-export function InviteProductAdminForm() {
-  const [mode, setMode] = useState<"email" | "username">("email");
-  const [emailState, emailAction, emailPending] = useActionState(inviteProductAdmin, null);
-  const [usernameState, usernameAction, usernamePending] = useActionState(createUsernameProductAdmin, null);
+type ManagerProfile = Pick<
+  Database["public"]["Tables"]["profiles"]["Row"],
+  "id" | "full_name" | "username" | "admin_permissions"
+>;
+
+export function CreateProductAdminForm() {
+  const [state, formAction, pending] = useActionState(createUsernameProductAdmin, null);
+  return (
+    <form action={formAction} className="grid gap-4">
+      <div className="grid max-w-xl gap-4 sm:grid-cols-2">
+        <Field label="اسم الشخص" htmlFor="username-admin-name">
+          <Input id="username-admin-name" name="name" required autoComplete="name" />
+        </Field>
+        <Field
+          label="اسم المستخدم"
+          htmlFor="username-admin-username"
+          hint="3–32 حرفاً إنجليزياً صغيراً أو رقماً أو شرطة أو شرطة سفلية."
+        >
+          <Input id="username-admin-username" name="username" required minLength={3} maxLength={32} autoComplete="username" dir="ltr" />
+        </Field>
+        <Field label="كلمة المرور" htmlFor="username-admin-password" hint="8 أحرف على الأقل؛ لن يُرسل بريد لهذا الحساب.">
+          <Input id="username-admin-password" name="password" type="password" required minLength={8} maxLength={128} autoComplete="new-password" dir="ltr" />
+        </Field>
+      </div>
+      <AdminPermissionsEditor value={DEFAULT_ADMIN_PERMISSIONS} idPrefix="new-manager" />
+      <Button type="submit" disabled={pending} className="w-fit">
+        {pending ? "جارٍ إنشاء الحساب…" : "إنشاء مدير باسم مستخدم"}
+      </Button>
+      {state && <FormMessage tone={state.ok ? "success" : "danger"}>{state.message}</FormMessage>}
+    </form>
+  );
+}
+
+export function AdminManagerCard({ manager }: { manager: ManagerProfile }) {
+  const [state, formAction, pending] = useActionState(updateAdminAccount, null);
 
   return (
-    <div>
-      <div role="tablist" aria-label="طريقة إضافة المدير" className="mb-4 flex flex-wrap gap-2">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={mode === "email"}
-          onClick={() => setMode("email")}
-          className={`rounded-xl px-3 py-2 text-sm font-semibold ${mode === "email" ? "bg-primary text-primary-foreground" : "bg-surface-2 text-foreground"}`}
-        >
-          بالاسم والبريد
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={mode === "username"}
-          onClick={() => setMode("username")}
-          className={`rounded-xl px-3 py-2 text-sm font-semibold ${mode === "username" ? "bg-primary text-primary-foreground" : "bg-surface-2 text-foreground"}`}
-        >
-          باسم مستخدم وكلمة مرور
-        </button>
+    <form action={formAction} className="grid gap-4 rounded-2xl border border-border bg-surface p-4">
+      <input type="hidden" name="id" value={manager.id} />
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="اسم الشخص" htmlFor={`manager-name-${manager.id}`}>
+          <Input id={`manager-name-${manager.id}`} name="name" defaultValue={manager.full_name ?? ""} required autoComplete="name" />
+        </Field>
+        <Field label="اسم المستخدم" htmlFor={`manager-username-${manager.id}`} hint="3–32 حرفاً إنجليزياً صغيراً أو رقماً أو شرطة أو شرطة سفلية.">
+          <Input
+            id={`manager-username-${manager.id}`}
+            name="username"
+            defaultValue={manager.username ?? ""}
+            required
+            minLength={3}
+            maxLength={32}
+            autoComplete="username"
+            dir="ltr"
+          />
+        </Field>
       </div>
-
-      {mode === "email" ? (
-        <form action={emailAction} className="grid max-w-xl gap-4">
-          <Field label="اسم الشخص" htmlFor="email-admin-name">
-            <Input id="email-admin-name" name="name" required autoComplete="name" />
-          </Field>
-          <Field
-            label="البريد الإلكتروني"
-            htmlFor="email-admin-email"
-            hint="سيتلقى رابط دعوة ليختار كلمة مروره بنفسه."
-          >
-            <Input id="email-admin-email" name="email" type="email" required autoComplete="email" dir="ltr" />
-          </Field>
-          <Button type="submit" disabled={emailPending}>
-            {emailPending ? "جارٍ إرسال الدعوة…" : "إرسال دعوة بالبريد"}
-          </Button>
-          {emailState && <FormMessage tone={emailState.ok ? "success" : "danger"}>{emailState.message}</FormMessage>}
-        </form>
-      ) : (
-        <form action={usernameAction} className="grid max-w-xl gap-4">
-          <Field label="اسم الشخص" htmlFor="username-admin-name">
-            <Input id="username-admin-name" name="name" required autoComplete="name" />
-          </Field>
-          <Field
-            label="اسم المستخدم"
-            htmlFor="username-admin-username"
-            hint="3–32 حرفاً إنجليزياً صغيراً أو رقماً أو شرطة أو شرطة سفلية."
-          >
-            <Input id="username-admin-username" name="username" required minLength={3} maxLength={32} autoComplete="username" dir="ltr" />
-          </Field>
-          <Field label="كلمة المرور" htmlFor="username-admin-password" hint="8 أحرف على الأقل؛ لن يُرسل بريد لهذا الحساب.">
-            <Input id="username-admin-password" name="password" type="password" required minLength={8} maxLength={128} autoComplete="new-password" dir="ltr" />
-          </Field>
-          <Button type="submit" disabled={usernamePending}>
-            {usernamePending ? "جارٍ إنشاء الحساب…" : "إنشاء مدير باسم مستخدم"}
-          </Button>
-          {usernameState && <FormMessage tone={usernameState.ok ? "success" : "danger"}>{usernameState.message}</FormMessage>}
-        </form>
-      )}
-    </div>
+      <AdminPermissionsEditor value={manager.admin_permissions} idPrefix={`manager-${manager.id}`} />
+      <div className="flex flex-wrap items-center gap-3">
+        <Button type="submit" variant="outline" disabled={pending}>
+          {pending ? "جارٍ حفظ التعديلات…" : "حفظ بيانات المدير"}
+        </Button>
+        {!manager.username && <span className="text-xs text-warning">عيّن اسم مستخدم لهذا الحساب قبل استخدام الدخول باسم المستخدم.</span>}
+      </div>
+      {state && <FormMessage tone={state.ok ? "success" : "danger"}>{state.message}</FormMessage>}
+    </form>
   );
 }
 

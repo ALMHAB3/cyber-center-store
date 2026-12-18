@@ -33,7 +33,7 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
           <ThemeToggle className="flex size-9 items-center justify-center rounded-lg hover:bg-white/10" />
         </div>
         <div className="px-3 pb-3 lg:pb-6">
-          <AdminNav isOwner={current.isOwner} />
+          <AdminNav isOwner={current.isOwner} permissions={current.profile?.admin_permissions} />
         </div>
         <p className="hidden px-4 text-xs text-ink-muted lg:block">{current.profile?.full_name ?? "مدير المتجر"}</p>
         <form action={signOut} className="px-3 pb-4 pt-3">
