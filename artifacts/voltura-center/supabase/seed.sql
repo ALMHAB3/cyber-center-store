@@ -32,7 +32,8 @@ insert into public.cities (name, region, sort_order) values
   ('ترهونة', 'west', 12),
   ('بني وليد', 'west', 13),
   ('درنة', 'east', 14),
-  ('أجدابيا', 'east', 15);
+  ('أجدابيا', 'east', 15)
+on conflict (name) do nothing;
 
 -- Home page banners (images in /public/banners). Edit or replace them from the admin dashboard.
 insert into public.banners (title, subtitle, image_path, link_url, button_label, sort_order) values
