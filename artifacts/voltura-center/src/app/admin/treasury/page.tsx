@@ -399,9 +399,13 @@ export default async function TreasuryPage() {
   const incomeError = incomeResponse.error;
   const balancesError = balancesResponse.error;
   const rate = num(report?.current_rate);
-  const totalAssetsFromAccounts = totalAccountsLyd + num(report?.inventory_cost_lyd);
-  const supplierLiabilities = num(report?.supplier_due_lyd);
-  const netAssetsFromAccounts = totalAssetsFromAccounts - supplierLiabilities;
+  const receivables = num(report?.receivables_lyd);
+  const totalCapitalAssets = totalAccountsLyd + num(report?.inventory_cost_lyd) + receivables;
+  const totalLiabilities = num(report?.supplier_due_lyd)
+    + num(report?.expense_due_lyd)
+    + num(report?.opening_supplier_payables_lyd)
+    + num(report?.other_liabilities_lyd);
+  const netCapital = totalCapitalAssets - totalLiabilities;
   const chartError = periodResponses.find((response) => response.error)?.error ?? externalIncomeForChart.error;
   const externalIncomeByMonth = new Map<string, number>();
   for (const row of externalIncomeForChart.rows) {
@@ -475,12 +479,12 @@ export default async function TreasuryPage() {
                   </div>
                 ))}
                 <div className="bg-surface p-4 sm:p-5">
-                  <div className="flex items-center gap-2 text-xs text-muted"><Scale size={15} aria-hidden /> الأصول: الحسابات والبضائع بالتكلفة</div>
-                  <DualAmount value={totalAssetsFromAccounts} rate={rate} />
+                  <div className="flex items-center gap-2 text-xs text-muted"><Scale size={15} aria-hidden /> إجمالي رأس المال المسجل</div>
+                  <DualAmount value={totalCapitalAssets} rate={rate} />
                 </div>
                 <div className="bg-surface p-4 sm:p-5">
-                  <div className="flex items-center gap-2 text-xs text-muted"><CircleDollarSign size={15} aria-hidden /> صافي الأصول بعد ديون الموردين</div>
-                  <DualAmount value={netAssetsFromAccounts} rate={rate} />
+                  <div className="flex items-center gap-2 text-xs text-muted"><CircleDollarSign size={15} aria-hidden /> صافي رأس المال بعد الالتزامات</div>
+                  <DualAmount value={netCapital} rate={rate} />
                 </div>
               </div>
             </div>
@@ -540,7 +544,7 @@ export default async function TreasuryPage() {
             </p>
           </Panel>
 
-          <Panel title="تفصيل الأصول والخزينة">
+          <Panel title="تفصيل رأس المال والأصول">
             <div className="px-4 py-1">
               {treasuryAccounts.map((account) => (
                 <LedgerLine
@@ -553,13 +557,18 @@ export default async function TreasuryPage() {
                 />
               ))}
               <LedgerLine label="قيمة البضائع بالتكلفة" value={num(report.inventory_cost_lyd)} rate={rate} icon={Package} note="هذه القيمة تدخل في إجمالي الأصول." />
-              <LedgerLine label="إجمالي الأصول" value={totalAssetsFromAccounts} rate={rate} tone="positive" />
-              <LedgerLine label="مستحقات الموردين" value={supplierLiabilities} rate={rate} tone="negative" />
-              <LedgerLine label="صافي الأصول" value={netAssetsFromAccounts} rate={rate} tone={netAssetsFromAccounts >= 0 ? "positive" : "negative"} />
+              <LedgerLine label="الذمم المدينة المسجلة" value={receivables} rate={rate} icon={CircleDollarSign} note="تدخل في إجمالي الأصول حسب الرصيد الافتتاحي المسجل." />
+              <LedgerLine label="إجمالي الأصول النقدية والبضائع والذمم" value={totalCapitalAssets} rate={rate} tone="positive" />
+              <LedgerLine label="مستحقات الموردين الحالية" value={num(report.supplier_due_lyd)} rate={rate} tone="negative" />
+              <LedgerLine label="مستحقات الموردين الافتتاحية" value={num(report.opening_supplier_payables_lyd)} rate={rate} tone="negative" />
+              <LedgerLine label="المصروفات غير المسددة" value={num(report.expense_due_lyd)} rate={rate} tone="negative" />
+              <LedgerLine label="التزامات أخرى مسجلة" value={num(report.other_liabilities_lyd)} rate={rate} tone="negative" />
+              <LedgerLine label="إجمالي الالتزامات" value={totalLiabilities} rate={rate} tone="negative" />
+              <LedgerLine label="صافي رأس المال بعد الالتزامات" value={netCapital} rate={rate} tone={netCapital >= 0 ? "positive" : "negative"} />
             </div>
             <p className="border-t border-border px-4 py-3 text-xs leading-5 text-muted">
               قيمة البضائع بسعر البيع الحالي {formatPrice(num(report.inventory_retail_lyd))} هي قيمة متوقعة قبل بيع المخزون، وليست ربحاً محققاً ولا تُضاف إلى إجمالي الأصول.
-              تعتمد أرصدة الحسابات على الحركات المسجلة فيها، ولا تُضاف إليها طلبات المتجر تلقائياً.
+              يعتمد الحساب على أرصدة الحسابات المسجلة وتكلفة المخزون والذمم والالتزامات المسجلة. لا يشمل معدات أو مركبات لم تُسجل في النظام، ولا تُضاف طلبات المتجر تلقائياً إلى النقد.
             </p>
           </Panel>
 
@@ -584,7 +593,7 @@ export default async function TreasuryPage() {
               <div className="px-4 py-1">
                 <LedgerLine label="المخزون بالتكلفة" value={num(report.inventory_cost_lyd)} rate={rate} icon={Package} note="قيمة التكلفة المسجلة" />
                 <LedgerLine label="المخزون بسعر البيع الحالي" value={num(report.inventory_retail_lyd)} rate={rate} icon={CircleDollarSign} note="قيمة البيع الحالية، وليست ربحاً محققاً" />
-                <LedgerLine label="إجمالي الأصول" value={totalAssetsFromAccounts} rate={rate} tone="positive" />
+                <LedgerLine label="إجمالي الأصول" value={totalCapitalAssets} rate={rate} tone="positive" />
               </div>
             </Panel>
           </div>
