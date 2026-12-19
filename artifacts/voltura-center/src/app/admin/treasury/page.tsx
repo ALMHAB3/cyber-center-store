@@ -10,7 +10,7 @@ import {
   Wallet,
 } from "lucide-react";
 import Link from "next/link";
-import { recordSupplierPayment, saveTreasuryCashOut, saveTreasuryExternalIncome, saveTreasuryOpeningBalances } from "@/app/actions/admin";
+import { recordSupplierPayment, saveTreasuryCashOut, saveTreasuryExternalIncome, saveTreasuryOpeningBalances, saveTreasuryReceivables } from "@/app/actions/admin";
 import { TreasuryCharts } from "@/components/admin/treasury/treasury-charts";
 import { AccountingPaymentForm } from "@/components/admin/accounting/accounting-payment-form";
 import { EntityForm } from "@/components/admin/entity-form";
@@ -518,6 +518,30 @@ export default async function TreasuryPage() {
                 </EntityForm>
               </div>
             )}
+          </Panel>
+
+          <Panel title="الذمم المدينة">
+            <div className="p-4">
+              <p className="mb-4 text-sm leading-6 text-muted">
+                أدخل إجمالي المبالغ المستحقة للمتجر وغير المحصّلة بعد. هذا رصيد إجمالي، وليس سجلاً منفصلاً لكل زبون، ولا تُضاف إليه طلبات المتجر غير المسلّمة تلقائياً.
+              </p>
+              {canEdit ? (
+                <EntityForm action={saveTreasuryReceivables} submitLabel="حفظ إجمالي الذمم">
+                  <input type="hidden" name="asOfDate" value={report.opening_date} />
+                  <TextField
+                    prefix="treasury-receivables"
+                    name="receivablesLyd"
+                    label="إجمالي الذمم المدينة · LYD"
+                    type="number"
+                    step="1"
+                    defaultValue={receivables}
+                    ltr
+                  />
+                </EntityForm>
+              ) : (
+                <p className="font-semibold">الرصيد المسجل: {formatPrice(receivables)}</p>
+              )}
+            </div>
           </Panel>
 
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">

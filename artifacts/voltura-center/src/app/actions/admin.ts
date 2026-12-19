@@ -941,6 +941,47 @@ export async function saveTreasuryOpeningBalances(_: ActionResult | null, fd: Fo
   return { ok: true, message: "تم حفظ أرصدة الحسابات الافتتاحية" };
 }
 
+export async function saveTreasuryReceivables(_: ActionResult | null, fd: FormData): Promise<ActionResult> {
+  const { current, supabase } = await getAdminMutationClient("treasury", "edit");
+  const schema = accountingOpeningBalancesSchema.pick({ asOfDate: true, receivablesLyd: true });
+  const parsed = schema.safeParse({
+    asOfDate: str(fd, "asOfDate"),
+    receivablesLyd: fd.get("receivablesLyd"),
+  });
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
+
+  const { data: openingBalance, error: lookupError } = await supabase
+    .from("accounting_opening_balances")
+    .select("id")
+    .eq("id", 1)
+    .maybeSingle();
+  if (lookupError) return dbError(lookupError);
+
+  const receivableUpdate = {
+    receivables_lyd: parsed.data.receivablesLyd,
+    updated_by: current.user.id,
+    updated_at: new Date().toISOString(),
+  };
+  const { error } = openingBalance
+    ? await supabase.from("accounting_opening_balances").update(receivableUpdate).eq("id", 1)
+    : await supabase.from("accounting_opening_balances").insert({
+        id: 1,
+        as_of_date: parsed.data.asOfDate,
+        cash_lyd: 0,
+        bank_lyd: 0,
+        receivables_lyd: parsed.data.receivablesLyd,
+        supplier_payables_lyd: 0,
+        other_liabilities_lyd: 0,
+        updated_by: current.user.id,
+      });
+  if (error) return dbError(error);
+
+  revalidatePath("/admin/treasury");
+  revalidatePath("/admin/reports");
+  revalidatePath("/admin/zakat");
+  return { ok: true, message: "تم حفظ إجمالي الذمم المدينة" };
+}
+
 export async function saveExternalSale(_: ActionResult | null, fd: FormData): Promise<ActionResult> {
   const { supabase } = await getAdminMutationClient("treasury", "create");
   let items: unknown;
