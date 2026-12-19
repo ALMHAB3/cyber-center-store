@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BarChart3, ClipboardList, Coins, FileBadge, Settings, FolderTree, Image as ImageIcon, LayoutDashboard, MapPinned, Package, Receipt, Store, Tag, Ticket, Truck, Users } from "lucide-react";
+import { BarChart3, ClipboardList, Coins, FileBadge, Settings, FolderTree, Image as ImageIcon, LayoutDashboard, MapPinned, Package, PackageOpen, Receipt, Store, Tag, Ticket, Truck, Users } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { hasAdminPermission, type AdminPermissionModule } from "@/lib/admin-permissions";
 
@@ -25,6 +25,7 @@ const links: {
   { href: "/admin/brands", label: "العلامات التجارية", icon: Tag, module: "brands" },
   { href: "/admin/banners", label: "البانرات", icon: ImageIcon, module: "banners" },
   { href: "/admin/coupons", label: "الكوبونات", icon: Ticket, module: "coupons" },
+  { href: "/admin/combos", label: "عروض الكومبو", icon: PackageOpen, module: "combos" },
   { href: "/admin/cities", label: "المدن والتوصيل", icon: MapPinned, module: "cities" },
   { href: "/admin/settings", label: "سعر الصرف", icon: Settings, module: "settings" },
   { href: "/admin/audit", label: "سجل التعديلات", icon: ClipboardList, module: "admins" },

@@ -13,8 +13,19 @@ import { useCartProducts } from "./use-cart-products";
 
 export function CartView() {
   const { setQuantity, remove, lines } = useCart();
-  const { items, loading, subtotalDisplay, saleDisplay, discountDisplay, stockIssues } = useCartProducts();
+  const {
+    items,
+    loading,
+    subtotalDisplay,
+    discountDisplay,
+    comboSavingsDisplay,
+    comboSavingsLyd,
+    comboSavingsUsd,
+    saleDisplayWithCombos,
+    stockIssues,
+  } = useCartProducts();
   const money = useMoney();
+  const appliedCombos = money.currency === "USD" ? comboSavingsUsd.applied : comboSavingsLyd.applied;
 
   if (loading && !items.length && lines.length) {
     return (
@@ -122,9 +133,19 @@ export function CartView() {
               <dd>- {money.format(discountDisplay)}</dd>
             </div>
           )}
+          {comboSavingsDisplay > 0 && (
+            <div className="flex flex-col gap-1 text-success">
+              {appliedCombos.map((combo) => (
+                <div key={combo.offerId} className="flex justify-between gap-2">
+                  <dt className="truncate">كومبو {combo.name}{combo.sets > 1 ? ` × ${combo.sets}` : ""}</dt>
+                  <dd className="shrink-0">- {money.format(combo.savings)}</dd>
+                </div>
+              ))}
+            </div>
+          )}
           <div className="flex justify-between border-t border-border pt-2 text-base font-bold">
             <dt>المجموع</dt>
-            <dd>{money.format(saleDisplay)}</dd>
+            <dd>{money.format(saleDisplayWithCombos)}</dd>
           </div>
         </dl>
         <p className="text-xs leading-5 text-muted">كود الخصم في الخطوة التالية. {deliveryNote}</p>

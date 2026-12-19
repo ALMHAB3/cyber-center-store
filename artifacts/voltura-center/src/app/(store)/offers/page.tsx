@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
 import { ProductListing } from "@/components/listing/product-listing";
+import { ComboOfferGrid } from "@/components/store/combo-offer-grid";
+import { SectionHeader } from "@/components/ui/section-header";
+import { getComboOffers } from "@/lib/queries";
 
 export const metadata: Metadata = {
   title: "العروض",
@@ -8,14 +11,23 @@ export const metadata: Metadata = {
 };
 
 export default async function OffersPage({ searchParams }: PageProps<"/offers">) {
+  const combos = await getComboOffers();
   return (
-    <ProductListing
-      basePath="/offers"
-      title="العروض والتخفيضات"
-      description="أسعار مخفّضة لفترة محدودة، والكمية محدودة."
-      crumbs={[{ label: "العروض" }]}
-      searchParams={await searchParams}
-      forceOffers
-    />
+    <>
+      {combos.length > 0 && (
+        <section className="mx-auto mt-5 max-w-7xl px-4 lg:px-6">
+          <SectionHeader eyebrow="سعر خاص عند شراء المنتجات معاً" title="عروض الكومبو" />
+          <ComboOfferGrid offers={combos} />
+        </section>
+      )}
+      <ProductListing
+        basePath="/offers"
+        title="العروض والتخفيضات"
+        description="أسعار مخفّضة لفترة محدودة، والكمية محدودة."
+        crumbs={[{ label: "العروض" }]}
+        searchParams={await searchParams}
+        forceOffers
+      />
+    </>
   );
 }

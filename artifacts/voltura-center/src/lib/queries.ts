@@ -4,6 +4,7 @@ import { createClient } from "./supabase/server";
 import { normalizeSearch } from "./format";
 import type { DeliveryRegion } from "./site";
 import type { Database } from "./supabase/database.types";
+import type { ComboOffer } from "./combo-offers";
 
 export type Category = Database["public"]["Tables"]["categories"]["Row"];
 export type Brand = Database["public"]["Tables"]["brands"]["Row"];
@@ -324,3 +325,71 @@ export async function getProductCardsByIds(ids: number[]): Promise<ProductCardDa
   const { data } = await supabase.from("products").select(CARD_SELECT).in("id", ids).eq("is_active", true);
   return ((data ?? []) as unknown as CardRow[]).map(toCard);
 }
+
+export const getComboOffers = cache(async (): Promise<ComboOffer[]> => {
+  const supabase = await createClient();
+  const { data: offers, error: offersError } = await supabase
+    .from("bundle_offers")
+    .select("id,name,description,price_lyd,price_usd,starts_at,ends_at,is_active")
+    .eq("is_active", true)
+    .order("id", { ascending: true });
+  if (offersError || !offers?.length) return [];
+
+  const offerIds = offers.map((offer) => offer.id);
+  const { data: rows, error: itemsError } = await supabase
+    .from("bundle_offer_items")
+    .select("id,bundle_id,product_id,variant_id,quantity")
+    .in("bundle_id", offerIds)
+    .order("id", { ascending: true });
+  if (itemsError || !rows?.length) return [];
+
+  const productIds = [...new Set(rows.map((row) => row.product_id))];
+  const variantIds = [...new Set(rows.flatMap((row) => row.variant_id === null ? [] : [row.variant_id]))];
+  const [products, variantsResult] = await Promise.all([
+    getProductCardsByIds(productIds),
+    variantIds.length
+      ? supabase
+          .from("product_variants")
+          .select("id,product_id,color_name,color_hex,image_path,stock")
+          .in("id", variantIds)
+          .eq("is_active", true)
+      : Promise.resolve({ data: [], error: null }),
+  ]);
+  const productMap = new Map(products.map((product) => [product.id, product]));
+  const variantMap = new Map((variantsResult.data ?? []).map((variant) => [variant.id, variant]));
+  const itemsByOffer = new Map<number, ComboOffer["items"]>();
+  const expectedItemCounts = new Map<number, number>();
+
+  for (const row of rows) {
+    expectedItemCounts.set(row.bundle_id, (expectedItemCounts.get(row.bundle_id) ?? 0) + 1);
+    const product = productMap.get(row.product_id);
+    const variant = row.variant_id === null ? null : variantMap.get(row.variant_id) ?? null;
+    if (!product || (row.variant_id !== null && (!variant || variant.product_id !== product.id))) continue;
+    const items = itemsByOffer.get(row.bundle_id) ?? [];
+    items.push({
+      id: row.id,
+      productId: row.product_id,
+      variantId: row.variant_id,
+      quantity: row.quantity,
+      product,
+      variant,
+    });
+    itemsByOffer.set(row.bundle_id, items);
+  }
+
+  return offers.flatMap((offer) => {
+    const items = itemsByOffer.get(offer.id) ?? [];
+    if (items.length < 2 || items.length !== expectedItemCounts.get(offer.id)) return [];
+    return [{
+      id: offer.id,
+      name: offer.name,
+      description: offer.description,
+      priceLyd: offer.price_lyd,
+      priceUsd: Number(offer.price_usd),
+      startsAt: offer.starts_at,
+      endsAt: offer.ends_at,
+      isActive: offer.is_active,
+      items,
+    }];
+  });
+});

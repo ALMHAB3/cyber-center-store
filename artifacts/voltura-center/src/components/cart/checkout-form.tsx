@@ -56,7 +56,17 @@ export function CheckoutForm({
 }) {
   const router = useRouter();
   const { lines, clear } = useCart();
-  const { items, loading, subtotal, saleTotal, stockIssues } = useCartProducts();
+  const {
+    items,
+    loading,
+    subtotal,
+    saleTotal,
+    subtotalUsd,
+    comboSavingsLyd,
+    comboSavingsUsd,
+    saleTotalUsdWithCombos,
+    stockIssues,
+  } = useCartProducts();
   const money = useMoney();
   const [serverError, setServerError] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -101,19 +111,21 @@ export function CheckoutForm({
   const payment = useWatch({ control, name: "paymentMethod" });
   const city = cityId === null ? undefined : cities.find((c) => c.id === cityId);
   const couponDiscount = coupon ? Math.min(coupon.discount, saleTotal) : 0;
-  const subtotalUsd = items.reduce((sum, item) => sum + item.product.price_usd * item.quantity, 0);
   const saleTotalUsd = items.reduce(
     (sum, item) => sum + usdAfterDiscount(item.product.price_usd, item.product.discount_percent) * item.quantity,
     0,
   );
+  const activeComboSavings = paymentCurrency === "USD" ? comboSavingsUsd : comboSavingsLyd;
+  const baseProductDiscount = paymentCurrency === "USD" ? subtotalUsd - saleTotalUsd : subtotal - saleTotal;
   const couponDiscountPayment = paymentCurrency === "USD" && money.rate > 0
     ? Math.round((couponDiscount / money.rate) * 100) / 100
     : couponDiscount;
   // Delivery is not charged at checkout; the stored LYD total remains the accounting basis.
-  const total = saleTotal - couponDiscount;
+  const total = saleTotal - comboSavingsLyd.savings - couponDiscount;
   const paymentSubtotal = paymentCurrency === "USD" ? subtotalUsd : subtotal;
-  const paymentProductDiscount = paymentCurrency === "USD" ? subtotalUsd - saleTotalUsd : subtotal - saleTotal;
-  const paymentTotal = paymentCurrency === "USD" ? Math.max(0, saleTotalUsd - couponDiscountPayment) : total;
+  const paymentTotal = paymentCurrency === "USD"
+    ? Math.max(0, saleTotalUsdWithCombos - couponDiscountPayment)
+    : total;
   const formatPaymentAmount = (value: number) => paymentCurrency === "USD" ? formatUsd(value) : formatPrice(value);
   const availablePaymentMethods = checkoutPaymentMethods[paymentCurrency];
   const errors = formState.errors;
@@ -429,12 +441,18 @@ export function CheckoutForm({
             <dt className="text-muted">المجموع</dt>
             <dd>{formatPaymentAmount(paymentSubtotal)}</dd>
           </div>
-          {paymentProductDiscount > 0 && (
+          {baseProductDiscount > 0 && (
             <div className="flex justify-between text-success">
               <dt>خصم المنتجات</dt>
-              <dd>- {formatPaymentAmount(paymentProductDiscount)}</dd>
+              <dd>- {formatPaymentAmount(baseProductDiscount)}</dd>
             </div>
           )}
+          {activeComboSavings.applied.map((combo) => (
+            <div key={combo.offerId} className="flex justify-between gap-2 text-success">
+              <dt className="truncate">كومبو {combo.name}{combo.sets > 1 ? ` × ${combo.sets}` : ""}</dt>
+              <dd className="shrink-0">- {formatPaymentAmount(combo.savings)}</dd>
+            </div>
+          ))}
           {couponDiscountPayment > 0 && (
             <div className="flex justify-between text-success">
               <dt>كود الخصم ({coupon?.code})</dt>

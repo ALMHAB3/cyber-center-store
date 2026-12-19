@@ -1,17 +1,18 @@
 import { Flame } from "lucide-react";
-import { getBanners, getBrands, getCategories, getNextOfferEnd, getProductCards } from "@/lib/queries";
+import { getBanners, getBrands, getCategories, getComboOffers, getNextOfferEnd, getProductCards } from "@/lib/queries";
 import { HeroSlider } from "@/components/home/hero-slider";
 import { CategoryGrid } from "@/components/home/category-grid";
 import { Features } from "@/components/home/features";
 import { BrandStrip } from "@/components/home/brand-strip";
 import { ProductGrid } from "@/components/store/product-card";
+import { ComboOfferGrid } from "@/components/store/combo-offer-grid";
 import { SectionHeader } from "@/components/ui/section-header";
 import { Countdown } from "@/components/ui/countdown";
 import { site } from "@/lib/site";
 import { jsonLd } from "@/lib/json-ld";
 
 export default async function HomePage() {
-  const [banners, categories, brands, offers, latest, bestsellers, featured, offerEnd] = await Promise.all([
+  const [banners, categories, brands, offers, latest, bestsellers, featured, offerEnd, combos] = await Promise.all([
     getBanners(),
     getCategories(),
     getBrands(),
@@ -20,6 +21,7 @@ export default async function HomePage() {
     getProductCards("bestsellers", 8),
     getProductCards("featured", 8),
     getNextOfferEnd(),
+    getComboOffers(),
   ]);
 
   const storeJsonLd = {
@@ -40,6 +42,13 @@ export default async function HomePage() {
       <h1 className="sr-only">{site.nameAr}: {site.tagline}</h1>
 
       <HeroSlider banners={banners} />
+
+      {combos.length > 0 && (
+        <section className="rounded-3xl border border-border bg-surface p-4 sm:p-6">
+          <SectionHeader eyebrow="سعر خاص عند شراء المنتجات معاً" title="عروض الكومبو" href="/offers" linkLabel="كل العروض" />
+          <ComboOfferGrid offers={combos} />
+        </section>
+      )}
 
       <section>
         <SectionHeader eyebrow="تسوّق حسب القسم" title="الأقسام" href="/products" linkLabel="كل المنتجات" />

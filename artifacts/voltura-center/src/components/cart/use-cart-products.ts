@@ -1,15 +1,18 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { getCartProducts, getCartVariants, type CartVariantData } from "@/app/actions/cart";
+import { getActiveComboOffers, getCartProducts, getCartVariants, type CartVariantData } from "@/app/actions/cart";
 import type { ProductCardData } from "@/lib/queries";
 import { useCart } from "@/components/store/cart-provider";
 import { useMoney } from "@/components/store/currency-provider";
+import { calculateComboSavings, type ComboOffer } from "@/lib/combo-offers";
+import { usdAfterDiscount } from "@/lib/currency";
 
 type Fetched = {
   key: string;
   products: Map<number, ProductCardData>;
   variants: Map<number, CartVariantData>;
+  offers: ComboOffer[];
 };
 
 /** Live product data (price, stock, image) for the lines in the cart. */
@@ -29,19 +32,21 @@ export function useCartProducts() {
     Promise.all([
       getCartProducts(ids.split(",").map(Number)),
       getCartVariants(variantKeys ? variantKeys.split(",").map(Number) : []),
-    ]).then(([products, variants]) => {
+      getActiveComboOffers(),
+    ]).then(([products, variants, offers]) => {
       if (!cancelled) {
         setFetched({
           key,
           products: new Map(products.map((r) => [r.id, r])),
           variants: new Map(variants.map((r) => [r.id, r])),
+          offers,
         });
       }
     });
     return () => {
       cancelled = true;
     };
-  }, [ids, variantKeys, ready]);
+  }, [ids, variantKeys, ready, key]);
 
   const loading = !ready || (ids !== "" && fetched?.key !== key);
   const map = fetched?.products ?? new Map<number, ProductCardData>();
@@ -82,6 +87,27 @@ export function useCartProducts() {
   // Same sums in the visitor's display currency (dollar prices come from price_usd, not from the rounded dinar price).
   const subtotalDisplay = items.reduce((s, i) => s + money.listValue(i.product.price, i.product.price_usd) * i.quantity, 0);
   const saleDisplay = items.reduce((s, i) => s + money.saleValue(i.product.sale_price, i.product.price_usd, i.product.discount_percent) * i.quantity, 0);
+  const cartLines = items.map((item) => ({
+    productId: item.product.id,
+    variantId: item.variantId,
+    quantity: item.quantity,
+    salePriceLyd: item.product.sale_price,
+    priceUsd: item.product.price_usd,
+    discountPercent: item.product.discount_percent,
+  }));
+  const offers = fetched?.key === key ? fetched.offers : [];
+  const comboSavingsLyd = calculateComboSavings(offers, cartLines, "LYD");
+  const comboSavingsUsd = calculateComboSavings(offers, cartLines, "USD");
+  const subtotalUsd = items.reduce((s, i) => s + i.product.price_usd * i.quantity, 0);
+  const saleTotalUsd = items.reduce(
+    (s, i) => s + usdAfterDiscount(i.product.price_usd, i.product.discount_percent) * i.quantity,
+    0,
+  );
+  const saleTotalWithCombos = Math.max(0, saleTotal - comboSavingsLyd.savings);
+  const saleTotalUsdWithCombos = Math.max(0, saleTotalUsd - comboSavingsUsd.savings);
+  const comboSavingsDisplay = money.currency === "USD" ? comboSavingsUsd.savings : comboSavingsLyd.savings;
+  const saleDisplayWithCombos = Math.max(0, saleDisplay - comboSavingsDisplay);
+  const discountDisplayWithCombos = subtotalDisplay - saleDisplayWithCombos;
 
   return {
     items,
@@ -93,5 +119,13 @@ export function useCartProducts() {
     subtotalDisplay,
     saleDisplay,
     discountDisplay: subtotalDisplay - saleDisplay,
+    comboSavingsLyd,
+    comboSavingsUsd,
+    saleTotalWithCombos,
+    subtotalUsd,
+    saleTotalUsdWithCombos,
+    saleDisplayWithCombos,
+    discountDisplayWithCombos,
+    comboSavingsDisplay,
   };
 }

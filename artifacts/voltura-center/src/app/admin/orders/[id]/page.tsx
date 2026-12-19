@@ -58,6 +58,8 @@ export default async function AdminOrderPage({ params }: PageProps<"/admin/order
   const hasWarrantySerials = orderItemsForForm.length > 0
     && orderItemsForForm.every((item) => item.serialNumbers.length === item.quantity);
   const costTotal = orderCost?.cost_total ?? 0;
+  const bundleDiscountLyd = order.bundle_discount_lyd ?? 0;
+  const productDiscount = Math.max(0, order.product_discount - bundleDiscountLyd);
   const profit = order.subtotal - order.product_discount - order.coupon_discount - costTotal;
   const isTerminalStatus = ["rejected", "delivered", "not_delivered"].includes(order.status);
 
@@ -116,7 +118,8 @@ export default async function AdminOrderPage({ params }: PageProps<"/admin/order
             </Table>
             <dl className="num grid grid-cols-1 gap-2 border-t border-border p-4 text-sm sm:grid-cols-2">
               <div className="flex justify-between"><dt className="text-muted">المجموع قبل الخصم</dt><dd>{formatPrice(order.subtotal)}</dd></div>
-              <div className="flex justify-between"><dt className="text-muted">خصم المنتجات</dt><dd>- {formatPrice(order.product_discount)}</dd></div>
+              <div className="flex justify-between"><dt className="text-muted">خصم المنتجات</dt><dd>- {formatPrice(productDiscount)}</dd></div>
+              {bundleDiscountLyd > 0 && <div className="flex justify-between"><dt className="text-muted">خصم الكومبو</dt><dd>- {formatPrice(bundleDiscountLyd)}</dd></div>}
               <div className="flex justify-between"><dt className="text-muted">كوبون {order.coupon_code ?? ""}</dt><dd>- {formatPrice(order.coupon_discount)}</dd></div>
               <div className="flex flex-col gap-1"><dt className="text-muted">رسوم التوصيل</dt><dd className={order.delivery_fee > 0 ? undefined : "text-xs leading-5"}>{order.delivery_fee > 0 ? formatPrice(order.delivery_fee) : deliveryNote}</dd></div>
               <div className="flex justify-between font-bold"><dt>الإجمالي المحاسبي بالدينار</dt><dd>{formatPrice(order.total)}</dd></div>

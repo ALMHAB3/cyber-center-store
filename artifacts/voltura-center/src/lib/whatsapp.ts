@@ -91,6 +91,8 @@ type OrderForMessage = {
   payment_currency: Currency;
   payment_total: number;
   delivery_fee: number;
+  bundle_discount_lyd?: number;
+  bundle_discount_usd?: number;
   coupon_discount: number;
   total: number;
   items: {
@@ -104,7 +106,9 @@ type OrderForMessage = {
 /** The message the customer sends to confirm a new order. */
 export function orderConfirmationMessage(order: OrderForMessage) {
   const usdItemsTotal = order.items.reduce((sum, item) => sum + (item.line_total_usd ?? 0), 0);
-  const usdCouponDiscount = Math.max(0, usdItemsTotal - order.payment_total);
+  const bundleDiscountLyd = order.bundle_discount_lyd ?? 0;
+  const bundleDiscountUsd = order.bundle_discount_usd ?? 0;
+  const usdCouponDiscount = Math.max(0, usdItemsTotal - bundleDiscountUsd - order.payment_total);
   const formatAmount = (value: number) => order.payment_currency === "USD" ? formatUsd(value) : formatPrice(value);
   const lines = [
     `السلام عليكم، أرجو تأكيد طلبي لدى ${site.nameAr}.`,
@@ -115,8 +119,14 @@ export function orderConfirmationMessage(order: OrderForMessage) {
     "",
     `سعر التوصيل: ${order.delivery_fee > 0 ? formatPrice(order.delivery_fee) : deliveryNote}`,
     ...(order.payment_currency === "USD"
-      ? usdCouponDiscount > 0 ? [`خصم الكوبون: - ${formatUsd(usdCouponDiscount)}`] : []
-      : order.coupon_discount > 0 ? [`خصم الكوبون: - ${formatPrice(order.coupon_discount)}`] : []),
+      ? [
+          ...(bundleDiscountUsd > 0 ? [`خصم الكومبو: - ${formatUsd(bundleDiscountUsd)}`] : []),
+          ...(usdCouponDiscount > 0 ? [`خصم الكوبون: - ${formatUsd(usdCouponDiscount)}`] : []),
+        ]
+      : [
+          ...(bundleDiscountLyd > 0 ? [`خصم الكومبو: - ${formatPrice(bundleDiscountLyd)}`] : []),
+          ...(order.coupon_discount > 0 ? [`خصم الكوبون: - ${formatPrice(order.coupon_discount)}`] : []),
+        ]),
     `المبلغ المطلوب بالدفع (${order.payment_currency}): ${formatAmount(order.payment_total)}`,
     `طريقة الدفع: ${order.payment_method === "cash" && order.payment_currency === "USD" ? "نقداً بالدولار عند الاستلام" : paymentMethods[order.payment_method].short}`,
     "",

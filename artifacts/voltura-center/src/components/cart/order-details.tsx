@@ -50,7 +50,10 @@ export function StatusSteps({ status }: { status: OrderSummary["status"] }) {
 
 export function OrderDetails({ order }: { order: OrderSummary }) {
   const usdItemsTotal = order.items.reduce((sum, item) => sum + (item.line_total_usd ?? 0), 0);
-  const usdCouponDiscount = Math.max(0, usdItemsTotal - order.payment_total);
+  const bundleDiscountUsd = order.bundle_discount_usd ?? 0;
+  const bundleDiscountLyd = order.bundle_discount_lyd ?? 0;
+  const usdCouponDiscount = Math.max(0, usdItemsTotal - bundleDiscountUsd - order.payment_total);
+  const productOnlyDiscount = Math.max(0, order.product_discount - bundleDiscountLyd);
   return (
     <div className="flex flex-col gap-5">
       {order.status === "rejected" && order.rejection_reason && (
@@ -91,6 +94,12 @@ export function OrderDetails({ order }: { order: OrderSummary }) {
               <dt className="text-muted">إجمالي المنتجات بعد عروضها</dt>
               <dd>{formatUsd(usdItemsTotal)}</dd>
             </div>
+            {bundleDiscountUsd > 0 && (
+              <div className="flex justify-between text-success">
+                <dt>خصم الكومبو</dt>
+                <dd>- {formatUsd(bundleDiscountUsd)}</dd>
+              </div>
+            )}
             {usdCouponDiscount > 0 && (
               <div className="flex justify-between text-success">
                 <dt>خصم الكوبون</dt>
@@ -104,10 +113,16 @@ export function OrderDetails({ order }: { order: OrderSummary }) {
               <dt className="text-muted">المجموع</dt>
               <dd>{formatPrice(order.subtotal)}</dd>
             </div>
-            {order.product_discount > 0 && (
+            {productOnlyDiscount > 0 && (
               <div className="flex justify-between text-success">
                 <dt>خصم المنتجات</dt>
-                <dd>- {formatPrice(order.product_discount)}</dd>
+                <dd>- {formatPrice(productOnlyDiscount)}</dd>
+              </div>
+            )}
+            {bundleDiscountLyd > 0 && (
+              <div className="flex justify-between text-success">
+                <dt>خصم الكومبو</dt>
+                <dd>- {formatPrice(bundleDiscountLyd)}</dd>
               </div>
             )}
             {order.coupon_discount > 0 && (

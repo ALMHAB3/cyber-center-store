@@ -11,6 +11,7 @@ export const ADMIN_PERMISSION_MODULES = [
   { key: "brands", label: "العلامات التجارية", actions: ["view", "create", "edit", "delete"] },
   { key: "banners", label: "البانرات", actions: ["view", "create", "edit", "delete"] },
   { key: "coupons", label: "الكوبونات", actions: ["view", "create", "edit", "delete"] },
+  { key: "combos", label: "عروض الكومبو", actions: ["view", "create", "edit", "delete"] },
   { key: "cities", label: "المدن والتوصيل", actions: ["view", "create", "edit", "delete"] },
   { key: "settings", label: "إعدادات المتجر", actions: ["view", "edit"] },
 ] as const;
@@ -96,6 +97,7 @@ export function getInitialAdminPath(isOwner: boolean, value: unknown): string | 
     brands: "/admin/brands",
     banners: "/admin/banners",
     coupons: "/admin/coupons",
+    combos: "/admin/combos",
     cities: "/admin/cities",
     settings: "/admin/settings",
   };
@@ -133,6 +135,7 @@ export function getAdminRoutePermission(pathname: string): AdminRoutePermission 
   if (pathname === "/admin/brands") return { module: "brands", action: "view" };
   if (pathname === "/admin/banners") return { module: "banners", action: "view" };
   if (pathname === "/admin/coupons") return { module: "coupons", action: "view" };
+  if (pathname === "/admin/combos" || pathname.startsWith("/admin/combos/")) return { module: "combos", action: "view" };
   if (pathname === "/admin/cities") return { module: "cities", action: "view" };
   return { module: "admins", action: "view" };
 }

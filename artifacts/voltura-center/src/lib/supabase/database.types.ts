@@ -280,6 +280,58 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"bundle_offer_items": {
+                  Row: {
+                    "bundle_id": number,"created_at": string,"id": number,"product_id": number,"quantity": number,"variant_id": number | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "bundle_id": number,"created_at"?: string,"id"?: never,"product_id": number,"quantity"?: number,"variant_id"?: number | null
+                  }
+                  Update: {
+                    "bundle_id"?: number,"created_at"?: string,"id"?: never,"product_id"?: number,"quantity"?: number,"variant_id"?: number | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "bundle_offer_items_bundle_id_fkey"
+      columns: ["bundle_id"]
+isOneToOne: false
+      referencedRelation: "bundle_offers"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "bundle_offer_items_product_id_fkey"
+      columns: ["product_id"]
+isOneToOne: false
+      referencedRelation: "products"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "bundle_offer_items_variant_id_fkey"
+      columns: ["variant_id"]
+isOneToOne: false
+      referencedRelation: "product_variants"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"bundle_offers": {
+                  Row: {
+                    "created_at": string,"created_by": string | null,"description": string | null,"ends_at": string | null,"id": number,"is_active": boolean,"name": string,"price_lyd": number,"price_usd": number,"starts_at": string | null,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by"?: string | null,"description"?: string | null,"ends_at"?: string | null,"id"?: never,"is_active"?: boolean,"name": string,"price_lyd": number,"price_usd": number,"starts_at"?: string | null,"updated_at"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string | null,"description"?: string | null,"ends_at"?: string | null,"id"?: never,"is_active"?: boolean,"name"?: string,"price_lyd"?: number,"price_usd"?: number,"starts_at"?: string | null,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "bundle_offers_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"cart_items": {
                   Row: {
                     "cart_id": string,"created_at": string,"id": number,"product_id": number,"quantity": number,"variant_id": number | null
@@ -524,14 +576,14 @@ isOneToOne: false
                   ]
                 },"orders": {
                   Row: {
-                    "address": string,"city_id": number | null,"city_name": string,"coupon_code": string | null,"coupon_discount": number,"coupon_id": number | null,"created_at": string,"customer_name": string,"delivery_fee": number,"id": string,"notes": string | null,"order_number": string,"payment_currency": "LYD" | "USD","payment_exchange_rate_lyd": number | null,"payment_method": Database["public"]['Enums']["payment_method"],"payment_received_at": string | null,"payment_total": number,"phone": string,"product_discount": number,"rejection_reason": string | null,"status": Database["public"]['Enums']["order_status"],"subtotal": number,"total": number,"tracking_number": string | null,"updated_at": string,"user_id": string | null
+                    "address": string,"bundle_discount_lyd": number,"bundle_discount_usd": number,"city_id": number | null,"city_name": string,"coupon_code": string | null,"coupon_discount": number,"coupon_id": number | null,"created_at": string,"customer_name": string,"delivery_fee": number,"id": string,"notes": string | null,"order_number": string,"payment_currency": "LYD" | "USD","payment_exchange_rate_lyd": number | null,"payment_method": Database["public"]['Enums']["payment_method"],"payment_received_at": string | null,"payment_total": number,"phone": string,"product_discount": number,"rejection_reason": string | null,"status": Database["public"]['Enums']["order_status"],"subtotal": number,"total": number,"tracking_number": string | null,"updated_at": string,"user_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "address": string,"city_id"?: number | null,"city_name": string,"coupon_code"?: string | null,"coupon_discount"?: number,"coupon_id"?: number | null,"created_at"?: string,"customer_name": string,"delivery_fee"?: number,"id"?: string,"notes"?: string | null,"order_number"?: string,"payment_currency"?: "LYD" | "USD","payment_exchange_rate_lyd"?: number | null,"payment_method": Database["public"]['Enums']["payment_method"],"payment_received_at"?: string | null,"payment_total"?: number,"phone": string,"product_discount": number,"rejection_reason"?: string | null,"status"?: Database["public"]['Enums']["order_status"],"subtotal": number,"total": number,"tracking_number"?: string | null,"updated_at"?: string,"user_id"?: string | null
+                    "address": string,"bundle_discount_lyd"?: number,"bundle_discount_usd"?: number,"city_id"?: number | null,"city_name": string,"coupon_code"?: string | null,"coupon_discount"?: number,"coupon_id"?: number | null,"created_at"?: string,"customer_name": string,"delivery_fee"?: number,"id"?: string,"notes"?: string | null,"order_number"?: string,"payment_currency"?: "LYD" | "USD","payment_exchange_rate_lyd"?: number | null,"payment_method": Database["public"]['Enums']["payment_method"],"payment_received_at"?: string | null,"payment_total"?: number,"phone": string,"product_discount": number,"rejection_reason"?: string | null,"status"?: Database["public"]['Enums']["order_status"],"subtotal": number,"total": number,"tracking_number"?: string | null,"updated_at"?: string,"user_id"?: string | null
                   }
                   Update: {
-                    "address"?: string,"city_id"?: number | null,"city_name"?: string,"coupon_code"?: string | null,"coupon_discount"?: number,"coupon_id"?: number | null,"created_at"?: string,"customer_name"?: string,"delivery_fee"?: number,"id"?: string,"notes"?: string | null,"order_number"?: string,"payment_currency"?: "LYD" | "USD","payment_exchange_rate_lyd"?: number | null,"payment_method"?: Database["public"]['Enums']["payment_method"],"payment_received_at"?: string | null,"payment_total"?: number,"phone"?: string,"product_discount"?: number,"rejection_reason"?: string | null,"status"?: Database["public"]['Enums']["order_status"],"subtotal"?: number,"total"?: number,"tracking_number"?: string | null,"updated_at"?: string,"user_id"?: string | null
+                    "address"?: string,"bundle_discount_lyd"?: number,"bundle_discount_usd"?: number,"city_id"?: number | null,"city_name"?: string,"coupon_code"?: string | null,"coupon_discount"?: number,"coupon_id"?: number | null,"created_at"?: string,"customer_name"?: string,"delivery_fee"?: number,"id"?: string,"notes"?: string | null,"order_number"?: string,"payment_currency"?: "LYD" | "USD","payment_exchange_rate_lyd"?: number | null,"payment_method"?: Database["public"]['Enums']["payment_method"],"payment_received_at"?: string | null,"payment_total"?: number,"phone"?: string,"product_discount"?: number,"rejection_reason"?: string | null,"status"?: Database["public"]['Enums']["order_status"],"subtotal"?: number,"total"?: number,"tracking_number"?: string | null,"updated_at"?: string,"user_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -770,6 +822,12 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
+            "admin_save_bundle_offer":
+ { Args: { "p_description": string | null,"p_ends_at": string | null,"p_id": number | null,"p_is_active": boolean,"p_items": Json,"p_name": string,"p_price_lyd": number,"p_price_usd": number,"p_starts_at": string | null }; Returns: number
+                            },
+            "bundle_offer_is_public":
+ { Args: { "p_bundle_id": number }; Returns: boolean
+                            },
             "admin_external_sales_report":
 { Args: { "p_from": string,"p_to": string }; Returns: Json
                            },

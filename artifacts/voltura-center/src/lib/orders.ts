@@ -13,6 +13,8 @@ export type OrderSummary = {
   address: string;
   subtotal: number;
   product_discount: number;
+  bundle_discount_lyd?: number;
+  bundle_discount_usd?: number;
   coupon_discount: number;
   delivery_fee: number;
   total: number;

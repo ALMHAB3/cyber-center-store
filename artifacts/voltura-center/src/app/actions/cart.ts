@@ -1,7 +1,8 @@
 "use server";
 
 import { createClient } from "@/lib/supabase/server";
-import { getProductCardsByIds, type ProductCardData } from "@/lib/queries";
+import { getComboOffers, getProductCardsByIds, type ProductCardData } from "@/lib/queries";
+import type { ComboOffer } from "@/lib/combo-offers";
 
 export type CartLine = { productId: number; variantId: number | null; quantity: number };
 export type CartVariantData = {
@@ -119,4 +120,8 @@ export async function getCartVariants(ids: number[]): Promise<CartVariantData[]>
     .in("id", clean)
     .eq("is_active", true);
   return (data ?? []) as CartVariantData[];
+}
+
+export async function getActiveComboOffers(): Promise<ComboOffer[]> {
+  return getComboOffers();
 }
