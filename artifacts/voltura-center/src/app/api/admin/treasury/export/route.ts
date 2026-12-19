@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminDataClient } from "@/lib/auth";
+import { recordCsvDownload } from "@/lib/admin-audit";
 import type { Database } from "@/lib/supabase/database.types";
 
 type Income = Database["public"]["Tables"]["accounting_external_income"]["Row"];
@@ -179,6 +180,7 @@ export async function GET(request: NextRequest) {
 
   rows.splice(1, rows.length - 1, ...rows.slice(1).sort((a, b) => String(a[0]).localeCompare(String(b[0]))));
   const csv = `\uFEFF${rows.map((row) => row.join(",")).join("\r\n")}`;
+  await recordCsvDownload("treasury", { from, to }, `treasury-record-${from}-${to}.csv`);
   return new NextResponse(csv, {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",

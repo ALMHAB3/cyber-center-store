@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminDataClient } from "@/lib/auth";
+import { recordCsvDownload } from "@/lib/admin-audit";
 import { orderStatuses, paymentMethods, type OrderStatus, type PaymentMethod } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
@@ -133,6 +134,7 @@ export async function GET(request: NextRequest) {
     }
   }
   const csv = `\uFEFF${rows.map((row) => row.map(csvCell).join(",")).join("\r\n")}`;
+  await recordCsvDownload("orders", { from, to }, `orders-${from}-${to}.csv`);
   return new NextResponse(csv, {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",

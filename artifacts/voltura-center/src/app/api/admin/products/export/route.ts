@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getAdminDataClient } from "@/lib/auth";
+import { recordCsvDownload } from "@/lib/admin-audit";
 
 export const dynamic = "force-dynamic";
 const pageSize = 1000;
@@ -97,6 +98,7 @@ export async function GET() {
   }
   const csv = `\uFEFF${rows.map((row) => row.map(csvCell).join(",")).join("\r\n")}`;
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Tripoli" }).format(new Date());
+  await recordCsvDownload("products", {}, `products-${today}.csv`);
   return new NextResponse(csv, {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",

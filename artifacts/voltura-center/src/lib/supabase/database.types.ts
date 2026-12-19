@@ -38,14 +38,14 @@ export type Database = {
                 },
             "accounting_audit_log": {
                   Row: {
-                    "action": string,"actor_id": string | null,"created_at": string,"entity_id": string,"entity_type": string,"id": number,"new_data": Json | null,"old_data": Json | null
+                    "action": string,"actor_id": string | null,"actor_name": string | null,"created_at": string,"entity_id": string,"entity_type": string,"id": number,"metadata": Json,"new_data": Json | null,"old_data": Json | null,"summary": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "action": string,"actor_id"?: string | null,"created_at"?: string,"entity_id": string,"entity_type": string,"id"?: never,"new_data"?: Json | null,"old_data"?: Json | null
+                    "action": string,"actor_id"?: string | null,"actor_name"?: string | null,"created_at"?: string,"entity_id": string,"entity_type": string,"id"?: never,"metadata"?: Json,"new_data"?: Json | null,"old_data"?: Json | null,"summary"?: string | null
                   }
                   Update: {
-                    "action"?: string,"actor_id"?: string | null,"created_at"?: string,"entity_id"?: string,"entity_type"?: string,"id"?: never,"new_data"?: Json | null,"old_data"?: Json | null
+                    "action"?: string,"actor_id"?: string | null,"actor_name"?: string | null,"created_at"?: string,"entity_id"?: string,"entity_type"?: string,"id"?: never,"metadata"?: Json,"new_data"?: Json | null,"old_data"?: Json | null,"summary"?: string | null
                   }
                   Relationships: []
                 },

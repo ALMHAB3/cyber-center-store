@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminDataClient } from "@/lib/auth";
+import { recordCsvDownload } from "@/lib/admin-audit";
 import type { Database } from "@/lib/supabase/database.types";
 
 type Receipt = Database["public"]["Tables"]["inventory_receipts"]["Row"];
@@ -137,6 +138,7 @@ export async function GET(request: NextRequest) {
   }
 
   const csv = `\uFEFF${rows.join("\r\n")}`;
+  await recordCsvDownload("purchases", { from, to }, `shipment-record-${from}-${to}.csv`);
   return new NextResponse(csv, {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",

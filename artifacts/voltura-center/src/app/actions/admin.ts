@@ -9,6 +9,7 @@ import {
   requireAdmin,
 } from "@/lib/auth";
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
+import { recordAdminAuditEvent } from "@/lib/admin-audit";
 import {
   buildSafeBrandLogoSvg,
   createBrandLogoVectorPath,
@@ -69,7 +70,7 @@ function refreshStore() {
 }
 
 export async function createUsernameProductAdmin(_previous: ActionResult | null, formData: FormData): Promise<ActionResult> {
-  await requireAdmin();
+  const current = await requireAdmin();
   const parsed = z.object({
     name: z.string().trim().min(2, "اكتب اسم المدير").max(100),
     username: z.string().trim().toLowerCase().regex(/^[a-z0-9][a-z0-9_-]{2,31}$/, "اسم المستخدم 3–32 حرفاً إنجليزياً أو رقماً أو شرطة"),
@@ -85,7 +86,7 @@ export async function createUsernameProductAdmin(_previous: ActionResult | null,
     return { ok: false, message: "امنح المدير صلاحية مشاهدة قسم واحد على الأقل." };
   }
 
-  const service = createServiceRoleClient();
+  const service = createServiceRoleClient(current.user.id);
   const { data: existing, error: lookupError } = await service
     .from("profiles")
     .select("id")
@@ -125,7 +126,7 @@ export async function createUsernameProductAdmin(_previous: ActionResult | null,
 }
 
 export async function updateAdminAccount(_previous: ActionResult | null, formData: FormData): Promise<ActionResult> {
-  await requireAdmin();
+  const current = await requireAdmin();
   const parsed = z.object({
     id: z.string().uuid("حساب المدير غير صالح"),
     name: z.string().trim().min(2, "اكتب اسم المدير").max(100),
@@ -138,7 +139,7 @@ export async function updateAdminAccount(_previous: ActionResult | null, formDat
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
   const permissions = parseAdminPermissionFields(formData.getAll("permission"));
 
-  const service = createServiceRoleClient();
+  const service = createServiceRoleClient(current.user.id);
   const { data: existing, error: lookupError } = await service
     .from("profiles")
     .select("id")
@@ -175,7 +176,7 @@ export async function updateAdminAccount(_previous: ActionResult | null, formDat
 }
 
 export async function resetUsernameProductAdminPassword(_previous: ActionResult | null, formData: FormData): Promise<ActionResult> {
-  await requireAdmin();
+  const current = await requireAdmin();
   const parsed = z.object({
     username: z.string().trim().toLowerCase().regex(/^[a-z0-9][a-z0-9_-]{2,31}$/, "اسم المستخدم غير صالح"),
     password: z.string().min(8, "كلمة المرور 8 أحرف على الأقل").max(128, "كلمة المرور طويلة جداً"),
@@ -185,7 +186,7 @@ export async function resetUsernameProductAdminPassword(_previous: ActionResult 
   });
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
 
-  const service = createServiceRoleClient();
+  const service = createServiceRoleClient(current.user.id);
   const { data: profile, error: lookupError } = await service
     .from("profiles")
     .select("id")
@@ -197,6 +198,13 @@ export async function resetUsernameProductAdminPassword(_previous: ActionResult 
 
   const { error } = await service.auth.admin.updateUserById(profile.id, { password: parsed.data.password });
   if (error) return { ok: false, message: "تعذّر تغيير كلمة المرور." };
+  await recordAdminAuditEvent({
+    action: "ADMIN_ACTION",
+    entityType: "admin_account",
+    entityId: profile.id,
+    summary: "إعادة تعيين كلمة مرور مدير",
+    metadata: { username: parsed.data.username },
+  });
   return { ok: true, message: "تم تغيير كلمة مرور المدير من دون إرسال بريد." };
 }
 
@@ -488,6 +496,13 @@ export async function removeTemporarySupplierInvoice(path: string, idempotencyKe
 
   const { error } = await supabase.storage.from("supplier-invoices").remove([path]);
   if (error) return { ok: false, message: "تعذر حذف الملف المرفوع." };
+  await recordAdminAuditEvent({
+    action: "ADMIN_ACTION",
+    entityType: "supplier_invoice_upload",
+    entityId: path,
+    summary: "حذف ملف فاتورة مورد مؤقت",
+    metadata: { bucket: "supplier-invoices" },
+  });
   return { ok: true, message: "تم حذف الملف المرفوع." };
 }
 

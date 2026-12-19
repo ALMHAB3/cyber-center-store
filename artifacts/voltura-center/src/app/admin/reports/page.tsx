@@ -193,7 +193,11 @@ export default async function ReportsPage({ searchParams }: PageProps<"/admin/re
 
   return (
     <div>
-      <AdminPageHeader title="تقرير المبيعات والأرباح" description="يجمع المبيعات المسلّمة من المتجر مع البيع الخارجي دون تكرار، ويعرض عدد طلبات المتجر منفصلاً." />
+      <AdminPageHeader
+        title="تقرير المبيعات والأرباح"
+        description="يجمع المبيعات المسلّمة من المتجر مع البيع الخارجي دون تكرار، ويعرض عدد طلبات المتجر منفصلاً."
+        actions={<Link href="/admin/reports/profitability" className="rounded-xl border border-border px-3 py-2 text-sm font-semibold">ربحية كل طلب وصنف</Link>}
+      />
 
       <div className="mb-6 flex flex-wrap items-end gap-2">
         {ranges.map((p) => (

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminDataClient } from "@/lib/auth";
+import { recordCsvDownload } from "@/lib/admin-audit";
 
 export const dynamic = "force-dynamic";
 
@@ -28,6 +29,7 @@ export async function GET(request: NextRequest) {
     ["التاريخ", "صافي المبيعات بالدينار", "عدد الطلبات", "القطع المباعة"],
     [day, Number(totals?.net_sales ?? 0), Number(totals?.orders_count ?? 0), Number(totals?.items_sold ?? 0)],
   ].map((row) => row.map(csvCell).join(",")).join("\r\n")}`;
+  await recordCsvDownload("daily_sales", { day }, `daily-sales-${day}.csv`);
   return new NextResponse(csv, {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",
