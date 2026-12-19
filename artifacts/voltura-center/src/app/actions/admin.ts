@@ -1233,7 +1233,7 @@ export async function saveBrand(_: ActionResult | null, fd: FormData): Promise<A
       if (!sourcePath || sourcePath !== previousSourcePath) {
         return { ok: false, message: "لا يمكن تعيين ملف SVG غير معتمد كشعار. أنشئ معاينة واعتمدها من صفحة الماركات." };
       }
-      const { data: svgFile, error: svgError } = await supabase.storage.from("media").download(d.logoPath);
+      const { data: svgFile, error: svgError } = await supabase.storage.from("brand-vectors").download(d.logoPath);
       if (svgError || !svgFile || svgFile.size > 1_000_000 || !isSafeGeneratedBrandLogoSvg(await svgFile.text())) {
         return { ok: false, message: "محتوى SVG غير آمن أو غير صالح؛ لم يتغير الشعار." };
       }
@@ -1302,7 +1302,7 @@ export async function saveBrandLogoVector(input: unknown): Promise<ActionResult>
   }
 
   const vectorPath = createBrandLogoVectorPath(sourcePath, randomUUID());
-  const { error: uploadError } = await service.storage.from("media").upload(vectorPath, svg, {
+  const { error: uploadError } = await service.storage.from("brand-vectors").upload(vectorPath, svg, {
     cacheControl: "31536000",
     contentType: "image/svg+xml",
     upsert: false,
@@ -1317,7 +1317,7 @@ export async function saveBrandLogoVector(input: unknown): Promise<ActionResult>
     .select("id")
     .maybeSingle();
   if (updateError || !updated) {
-    await service.storage.from("media").remove([vectorPath]);
+    await service.storage.from("brand-vectors").remove([vectorPath]);
     return { ok: false, message: "تغيّر الشعار قبل الحفظ؛ لم يتم اعتماد النسخة الجديدة." };
   }
 
