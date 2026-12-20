@@ -79,7 +79,7 @@ export default function WarrantyInvoiceDocument({
       const safeInvoiceNumber = (invoiceNumber || "").replace(/[^a-zA-Z0-9_-]/g, "-");
       await html2pdf()
         .set({
-          margin: [10, 10, 12, 10],
+          margin: 0,
           filename: `warranty-invoice-${safeInvoiceNumber || "invoice"}.pdf`,
           image: { type: "jpeg", quality: 0.98 },
           enableLinks: true,
@@ -123,7 +123,8 @@ export default function WarrantyInvoiceDocument({
         .warranty-paper {
           position: relative;
           isolation: isolate;
-          width: min(100%, 920px);
+          width: min(100%, 210mm);
+          min-height: 297mm;
           margin-inline: auto;
           overflow: hidden;
           border: 1px solid #d5d9dc;
@@ -311,7 +312,7 @@ export default function WarrantyInvoiceDocument({
         }
         .warranty-print-action {
           display: flex;
-          width: min(100%, 920px);
+          width: min(100%, 210mm);
           align-items: center;
           justify-content: space-between;
           gap: 12px;
@@ -351,7 +352,7 @@ export default function WarrantyInvoiceDocument({
           .warranty-total { grid-template-columns: minmax(110px, 1fr) minmax(180px, 45%); }
         }
         @media print {
-          @page { size: A4; margin: 14mm; }
+          @page { size: A4 portrait; margin: 0; }
           html, body { background: #fffefa !important; }
           body * { visibility: hidden !important; }
           .warranty-document-shell, .warranty-document-shell * { visibility: visible !important; }
@@ -364,12 +365,13 @@ export default function WarrantyInvoiceDocument({
           }
           .warranty-print-action { display: none !important; }
           .warranty-paper {
-            width: 100%;
+            width: 210mm;
+            min-height: 297mm;
             overflow: visible;
             border: 0;
             box-shadow: none;
           }
-          .warranty-content { padding: 7mm 0 0; }
+          .warranty-content { padding: 14mm; }
           .warranty-paper::before { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
           .warranty-date, .warranty-heading, .warranty-table thead, .warranty-total-label {
             print-color-adjust: exact;
