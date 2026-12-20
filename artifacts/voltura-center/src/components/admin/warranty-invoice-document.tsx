@@ -137,10 +137,10 @@ export default function WarrantyInvoiceDocument({
           top: 43%;
           left: 50%;
           content: "VOLTURA";
-          width: calc(100% - 24mm);
+          width: calc(100% - 18mm);
           color: #e6e9ec;
           font-family: Georgia, "Times New Roman", serif;
-          font-size: clamp(34px, 12vw, 120px);
+          font-size: clamp(38px, 14vw, 130px);
           font-weight: 700;
           letter-spacing: .05em;
           line-height: 1;
