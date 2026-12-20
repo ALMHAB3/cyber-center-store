@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Mail, MapPin, Phone } from "lucide-react";
 import { site } from "@/lib/site";
-import { FacebookIcon, InstagramIcon, WhatsAppIcon } from "@/components/ui/brand-icons";
+import { FacebookIcon, InstagramIcon, TikTokIcon, WhatsAppIcon } from "@/components/ui/brand-icons";
 import { ContactForm } from "@/components/store/contact-form";
 import { Breadcrumbs } from "@/components/ui/breadcrumbs";
 import { whatsappLink } from "@/lib/whatsapp";
@@ -19,6 +19,7 @@ export default function ContactPage() {
     { icon: Mail, label: "البريد الإلكتروني", value: site.email, href: `mailto:${site.email}`, ltr: true },
     { icon: MapPin, label: "العنوان", value: site.address },
     { icon: InstagramIcon, label: "إنستغرام", value: "voltura_center", href: site.social.instagram, ltr: true },
+    { icon: TikTokIcon, label: "TikTok", value: "@voltura.center", href: site.social.tiktok, ltr: true },
     { icon: FacebookIcon, label: "فيسبوك", value: "Voltura Center", href: site.social.facebook, ltr: true },
   ];
   return (

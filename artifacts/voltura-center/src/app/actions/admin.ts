@@ -30,6 +30,7 @@ import {
   expensePaymentSchema,
   inventoryReceiptEditSchema,
   inventoryReceiptSchema,
+  inventoryShipmentArrivalSchema,
   recurringMonthSchema,
   salaryExpenseSchema,
   salaryTemplateSchema,
@@ -362,7 +363,7 @@ export async function saveAccountingSupplier(_: ActionResult | null, fd: FormDat
   return { ok: true, message: `تم حفظ المورد ${d.name}` };
 }
 
-export async function receiveInventoryShipment(_: ActionResult | null, fd: FormData): Promise<ActionResult> {
+export async function createIncomingShipment(_: ActionResult | null, fd: FormData): Promise<ActionResult> {
   const { supabase } = await getAdminMutationClient("shipments", "create");
   let items: unknown;
   let invoiceAttachments: unknown;
@@ -380,7 +381,7 @@ export async function receiveInventoryShipment(_: ActionResult | null, fd: FormD
     supplierId: fd.get("supplierId"),
     invoiceRef: str(fd, "invoiceRef"),
     invoiceAttachments,
-    receivedOn: str(fd, "receivedOn"),
+    expectedArrivalOn: str(fd, "expectedArrivalOn"),
     shippingCostUsd: fd.get("shippingCostUsd") || 0,
     customsCostUsd: fd.get("customsCostUsd") || 0,
     notes: str(fd, "notes"),
@@ -405,10 +406,10 @@ export async function receiveInventoryShipment(_: ActionResult | null, fd: FormD
       return { ok: false, message: "لم نعثر على أحد ملفات الفاتورة المرفوعة؛ أعد رفعه" };
     }
   }
-  const { data, error } = await supabase.rpc("receive_inventory_shipment_usd_idempotent", {
+  const { data, error } = await supabase.rpc("create_pending_inventory_shipment_usd", {
     p_supplier_id: d.supplierId,
     p_invoice_ref: d.invoiceRef || "",
-    p_received_on: d.receivedOn,
+    p_expected_arrival_on: d.expectedArrivalOn || null,
     p_shipping_cost_usd: d.shippingCostUsd,
     p_customs_cost_usd: d.customsCostUsd,
     p_notes: d.notes || "",
@@ -464,16 +465,44 @@ export async function receiveInventoryShipment(_: ActionResult | null, fd: FormD
   }
   revalidatePath("/admin/accounting/purchases");
   revalidatePath("/admin/accounting");
+  revalidatePath("/admin/treasury");
+  revalidatePath("/admin/products");
+  revalidatePath("/admin/reports");
+  return {
+    ok: true,
+    message: result.already_processed
+      ? "فاتورة الشحنة مسجلة مسبقاً؛ لم يُضف المخزون"
+      : d.invoiceAttachments.length
+        ? "تم تسجيل فاتورة البضاعة القادمة وربط ملفات المورد؛ سيُضاف المخزون عند تأكيد الوصول"
+        : "تم تسجيل فاتورة البضاعة القادمة؛ سيُضاف المخزون عند تأكيد الوصول",
+  };
+}
+
+export async function markIncomingShipmentArrived(_: ActionResult | null, fd: FormData): Promise<ActionResult> {
+  const { supabase } = await getAdminMutationClient("shipments", "edit");
+  const parsed = inventoryShipmentArrivalSchema.safeParse({
+    receiptId: str(fd, "receiptId"),
+    receivedOn: str(fd, "receivedOn"),
+  });
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
+
+  const { data, error } = await supabase.rpc("receive_pending_inventory_shipment", {
+    p_receipt_id: parsed.data.receiptId,
+    p_received_on: parsed.data.receivedOn,
+  });
+  if (error) return dbError(error);
+  const result = data && typeof data === "object" && !Array.isArray(data) ? data as Record<string, unknown> : {};
+  revalidatePath("/admin/accounting/purchases");
+  revalidatePath("/admin/accounting");
+  revalidatePath("/admin/treasury");
   revalidatePath("/admin/products");
   revalidatePath("/admin/reports");
   refreshStore();
   return {
     ok: true,
     message: result.already_processed
-      ? "هذه الشحنة مسجلة مسبقاً؛ لم يُضف المخزون مرة أخرى"
-      : d.invoiceAttachments.length
-        ? "تم تسجيل الشحنة وربط ملفات فاتورة المورد الأصلية"
-        : "تم تسجيل الشحنة بالقطع وتوزيع الشحن والجمارك على تكلفة القطعة وتحديث المخزون",
+      ? "الشحنة مسجلة كواصلة مسبقاً؛ لم يُضف المخزون مرة أخرى"
+      : "تم تأكيد وصول الشحنة وتحديث المخزون وتكلفة الأصناف",
   };
 }
 
@@ -541,7 +570,7 @@ export async function editInventoryReceipt(_: ActionResult | null, fd: FormData)
     { count: paymentCount, error: paymentError },
   ] = await Promise.all([
     supabase.from("inventory_receipts")
-      .select("created_at,paid_before_system_lyd")
+      .select("created_at,paid_before_system_lyd,status")
       .eq("id", d.receiptId)
       .maybeSingle(),
     supabase.from("supplier_payments")
@@ -550,6 +579,9 @@ export async function editInventoryReceipt(_: ActionResult | null, fd: FormData)
   ]);
   if (receiptError || paymentError || !receipt) {
     return { ok: false, message: "تعذر التحقق من الفاتورة أو دفعاتها؛ أوقفنا التعديل احتياطياً." };
+  }
+  if (receipt.status !== "received") {
+    return { ok: false, message: "لا يمكن تعديل فاتورة شحنة في الطريق؛ أكّد وصولها أولاً." };
   }
   const editLockReason = receiptEditLockReason(
     receipt.created_at,

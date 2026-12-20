@@ -1,6 +1,7 @@
 import { saveAccountingSupplier } from "@/app/actions/admin";
 import { randomUUID } from "node:crypto";
 import { PurchaseReceiptForm } from "@/components/admin/accounting/purchase-receipt-form";
+import { ShipmentArrivalForm } from "@/components/admin/accounting/shipment-arrival-form";
 import { AdminPageHeader, Panel, StatCard, Table } from "@/components/admin/ui";
 import { Button, LinkButton } from "@/components/ui/button";
 import { EntityForm } from "@/components/admin/entity-form";
@@ -33,15 +34,18 @@ export default async function PurchasesPage({ searchParams }: PageProps<"/admin/
     { data: products, error: productError },
     { data: categories, error: categoryError },
     { data: brands, error: brandError },
+    { data: pendingReceipts, count: pendingReceiptCount, error: pendingReceiptError },
     rate,
   ] = await Promise.all([
     supabase.from("accounting_suppliers").select("id,name,phone,email,is_active").order("name"),
     supabase.from("products").select("id,name,sku,stock").eq("is_active", true).order("name").limit(2000),
     supabase.from("categories").select("id,name,parent_id").eq("is_active", true).order("sort_order").order("name"),
     supabase.from("brands").select("id,name").eq("is_active", true).order("sort_order").order("name"),
+    supabase.from("inventory_receipts").select("*", { count: "exact" }).eq("status", "in_transit").order("expected_arrival_on").order("created_at", { ascending: false }).limit(100),
     getUsdRate(),
   ]);
   let receiptQuery = supabase.from("inventory_receipts").select("*", { count: "exact" })
+    .eq("status", "received")
     .order("received_on", { ascending: false }).order("created_at", { ascending: false });
   if (query) {
     const supplierIds = (suppliers ?? [])
@@ -53,7 +57,10 @@ export default async function PurchasesPage({ searchParams }: PageProps<"/admin/
   }
   const { data: receipts, count: receiptCount, error: receiptError } = await receiptQuery
     .range((page - 1) * RECEIPTS_PAGE_SIZE, page * RECEIPTS_PAGE_SIZE - 1);
-  const receiptIds = (receipts ?? []).map((receipt) => receipt.id);
+  const receiptIds = [...new Set([
+    ...(receipts ?? []).map((receipt) => receipt.id),
+    ...(pendingReceipts ?? []).map((receipt) => receipt.id),
+  ])];
   const [itemsResponse, paymentsResponse, attachmentsResponse] = receiptIds.length
     ? await Promise.all([
       supabase.from("inventory_receipt_items").select("*").in("receipt_id", receiptIds),
@@ -84,7 +91,7 @@ export default async function PurchasesPage({ searchParams }: PageProps<"/admin/
   ]);
   const currentStockByProduct = new Map((stockResponse.data ?? []).map((product) => [product.id, Number(product.stock)]));
   const currentVariantById = new Map((variantsResponse.data ?? []).map((variant) => [variant.id, variant]));
-  const loadError = supplierError ?? productError ?? categoryError ?? brandError ?? receiptError ?? itemsResponse?.error ?? paymentsResponse?.error ?? attachmentsResponse?.error ?? stockResponse.error ?? variantsResponse.error;
+  const loadError = supplierError ?? productError ?? categoryError ?? brandError ?? pendingReceiptError ?? receiptError ?? itemsResponse?.error ?? paymentsResponse?.error ?? attachmentsResponse?.error ?? stockResponse.error ?? variantsResponse.error;
   const supplierNames = new Map((suppliers ?? []).map((supplier) => [supplier.id, supplier.name]));
   const itemsByReceipt = new Map<string, typeof items>();
   for (const item of items) {
@@ -104,7 +111,7 @@ export default async function PurchasesPage({ searchParams }: PageProps<"/admin/
     paidByReceipt.set(payment.receipt_id, summary);
     paymentsByReceipt.set(payment.receipt_id, [...(paymentsByReceipt.get(payment.receipt_id) ?? []), payment]);
   }
-  const totalDue = (receipts ?? []).reduce((sum, receipt) => sum + Math.max(
+  const totalDue = [...(receipts ?? []), ...(pendingReceipts ?? [])].reduce((sum, receipt) => sum + Math.max(
     0,
     Number(receipt.total_cost_lyd)
       - Number(receipt.paid_before_system_lyd ?? 0)
@@ -115,7 +122,7 @@ export default async function PurchasesPage({ searchParams }: PageProps<"/admin/
     <div className="flex flex-col gap-6">
       <AdminPageHeader
         title="الشحنات"
-        description="سجّل كميات البضائع بالقطع فقط، وقيمة البضاعة والشحن والجمارك بالدولار. تتحول القيم إلى الدينار بسعر الصرف المحفوظ وقت الاستلام."
+        description="تُسجّل فاتورة البضاعة قبل وصولها، وتبقى الكميات خارج المخزون حتى تأكيد الوصول. يمكن تسجيل دفعات المورد قبل الوصول وبعده."
       />
 
       {loadError && (
@@ -124,11 +131,17 @@ export default async function PurchasesPage({ searchParams }: PageProps<"/admin/
         </Panel>
       )}
 
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-4">
         <StatCard label="الموردون" value={suppliers?.length ?? 0} />
-        <StatCard label={query ? "نتائج البحث" : "الشحنات المعروضة"} value={query ? receiptCount ?? 0 : receipts?.length ?? 0} />
+        <StatCard label="الفواتير الواصلة" value={receiptCount ?? receipts?.length ?? 0} />
         <StatCard
-          label="المتبقي للموردين"
+          label="شحنات في الطريق"
+          value={pendingReceiptCount ?? pendingReceipts?.length ?? 0}
+          hint={(pendingReceiptCount ?? 0) > (pendingReceipts?.length ?? 0) ? `يعرض أول ${pendingReceipts?.length ?? 0} شحنة` : undefined}
+          tone={pendingReceiptCount ? "warning" : undefined}
+        />
+        <StatCard
+          label="المتبقي في النتائج المعروضة"
           value={formatPrice(totalDue)}
           hint={`≈ ${formatUsd(rate > 0 ? totalDue / rate : 0)} بسعر الصرف الحالي`}
           tone={totalDue > 0 ? "warning" : "success"}
@@ -142,7 +155,6 @@ export default async function PurchasesPage({ searchParams }: PageProps<"/admin/
             products={(products ?? []).map(({ id, name, sku, stock }) => ({ id, name, sku, stock }))}
             categories={(categories ?? []).map(({ id, name, parent_id }) => ({ id, name, parentId: parent_id }))}
             brands={(brands ?? []).map(({ id, name }) => ({ id, name }))}
-            today={today}
             rate={rate}
             initialIdempotencyKey={randomUUID()}
           />
@@ -173,6 +185,87 @@ export default async function PurchasesPage({ searchParams }: PageProps<"/admin/
           </div>
         </Panel>
       </div>
+
+      <Panel
+        title="الشحنات في الطريق"
+        actions={<span className="text-xs text-muted">{pendingReceipts?.length ?? 0} فاتورة لم تصل بعد</span>}
+      >
+        {pendingReceipts?.length ? (
+          <Table>
+            <thead>
+              <tr>
+                <th>الفاتورة والمورد</th>
+                <th>موعد الوصول المتوقع</th>
+                <th>الأصناف المسجلة</th>
+                <th>قيمة الفاتورة</th>
+                <th>المتبقي للمورد</th>
+                <th>تأكيد الوصول</th>
+              </tr>
+            </thead>
+            <tbody>
+              {pendingReceipts.map((receipt) => {
+                const paidSummary = paidByReceipt.get(receipt.id) ?? { lyd: 0, usd: 0, legacyLyd: 0 };
+                const paidBefore = Number(receipt.paid_before_system_lyd ?? 0);
+                const paid = paidSummary.lyd + paidBefore;
+                const due = Math.max(0, Number(receipt.total_cost_lyd) - paid);
+                const pendingLines = Array.isArray(receipt.pending_items)
+                  ? receipt.pending_items as Record<string, unknown>[]
+                  : [];
+                return (
+                  <tr key={receipt.id}>
+                    <td>
+                      <p className="font-semibold">{receipt.invoice_ref || receipt.id.slice(0, 8)}</p>
+                      <p className="text-xs text-muted">{supplierNames.get(receipt.supplier_id) ?? "مورد غير معروف"}</p>
+                      {attachmentsByReceipt.get(receipt.id)?.map((attachment) => attachment.signedUrl ? (
+                        <a key={attachment.id} href={attachment.signedUrl} target="_blank" rel="noopener noreferrer" className="mt-1 block max-w-56 truncate text-xs font-medium text-primary-strong underline">
+                          فتح الفاتورة: {attachment.file_name}
+                        </a>
+                      ) : <span key={attachment.id} className="mt-1 block text-xs text-danger">تعذر فتح مرفق {attachment.file_name}</span>)}
+                    </td>
+                    <td className="whitespace-nowrap">
+                      <span className="rounded-full bg-warning/10 px-2 py-1 text-xs font-semibold text-warning">في الطريق</span>
+                      <p className="mt-2">{receipt.expected_arrival_on ? formatDate(receipt.expected_arrival_on) : "غير محدد"}</p>
+                    </td>
+                    <td className="min-w-40">
+                      {pendingLines.map((line, index) => {
+                        const productId = Number(line.product_id);
+                        const newProduct = line.new_product && typeof line.new_product === "object"
+                          ? line.new_product as Record<string, unknown>
+                          : null;
+                        const name = typeof newProduct?.name === "string"
+                          ? newProduct.name
+                          : (products ?? []).find((product) => product.id === productId)?.name ?? "منتج موجود";
+                        return (
+                          <p key={`${receipt.id}-pending-${index}`} className="text-xs leading-5">
+                            {name} × <bdi dir="ltr" className="num">{formatNumber(Number(line.quantity) || 0)}</bdi> قطعة
+                          </p>
+                        );
+                      })}
+                      <p className="mt-1 text-xs text-warning">لا تدخل هذه الكميات في المخزون قبل الوصول.</p>
+                    </td>
+                    <td className="num font-semibold">
+                      <p>{receipt.total_cost_usd !== null ? formatUsd(Number(receipt.total_cost_usd)) : "—"}</p>
+                      <p className="mt-1 text-xs font-normal text-muted">{formatPrice(Number(receipt.total_cost_lyd))}</p>
+                    </td>
+                    <td className="num">
+                      <p className="font-semibold text-warning">{formatPrice(due)}</p>
+                      <p className="mt-1 text-xs text-muted">المسدد {formatPrice(paid)}</p>
+                      {due > 0 && hasAdminPermission(current.profile?.admin_permissions, "shipments", "edit")
+                        && hasAdminPermission(current.profile?.admin_permissions, "treasury", "view")
+                        && <LinkButton href="/admin/treasury" variant="outline" size="sm" className="mt-2">تسجيل دفعة</LinkButton>}
+                    </td>
+                    <td>
+                      {hasAdminPermission(current.profile?.admin_permissions, "shipments", "edit")
+                        ? <ShipmentArrivalForm receiptId={receipt.id} today={today} />
+                        : <span className="text-xs text-muted">تحتاج صلاحية تعديل الشحنات</span>}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </Table>
+        ) : <p className="p-4 text-sm text-muted">لا توجد شحنات قيد الوصول. تسجيل الفاتورة لا يضيف الكميات إلى المخزون.</p>}
+      </Panel>
 
       {hasAdminPermission(current.profile?.admin_permissions, "shipments", "export") && <Panel title="تصدير سجل الشحنات">
         <form action="/admin/accounting/purchases/export" method="get" className="flex flex-wrap items-end gap-3 p-4">
@@ -212,7 +305,7 @@ export default async function PurchasesPage({ searchParams }: PageProps<"/admin/
             <thead>
               <tr>
                 <th>الفاتورة / المورد</th>
-                <th>تاريخ الاستلام</th>
+                <th>تاريخ الوصول</th>
                 <th>القطع المستلمة / المتاحة</th>
                 <th>الإجمالي بالدولار والدينار</th>
                 <th>المدفوع بالدولار والدينار</th>
@@ -263,7 +356,7 @@ export default async function PurchasesPage({ searchParams }: PageProps<"/admin/
                         )
                       ))}
                     </td>
-                    <td className="whitespace-nowrap">{formatDate(receipt.received_on)}</td>
+                    <td className="whitespace-nowrap">{formatDate(receipt.arrived_on ?? receipt.received_on)}</td>
                     <td className="min-w-48">
                       {receiptItems.map((item) => (
                         <p key={item.id} className="text-xs leading-5">

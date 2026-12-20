@@ -1,5 +1,5 @@
 import { Flame } from "lucide-react";
-import { getBanners, getBrands, getCategories, getComboOffers, getNextOfferEnd, getProductCards } from "@/lib/queries";
+import { getBanners, getBrands, getCategories, getComboOffers, getComingSoonProducts, getNextOfferEnd, getProductCards } from "@/lib/queries";
 import { HeroSlider } from "@/components/home/hero-slider";
 import { CategoryGrid } from "@/components/home/category-grid";
 import { Features } from "@/components/home/features";
@@ -8,11 +8,12 @@ import { ProductGrid } from "@/components/store/product-card";
 import { ComboOfferGrid } from "@/components/store/combo-offer-grid";
 import { SectionHeader } from "@/components/ui/section-header";
 import { Countdown } from "@/components/ui/countdown";
+import { ComingSoonProducts } from "@/components/home/coming-soon-products";
 import { site } from "@/lib/site";
 import { jsonLd } from "@/lib/json-ld";
 
 export default async function HomePage() {
-  const [banners, categories, brands, offers, latest, bestsellers, featured, offerEnd, combos] = await Promise.all([
+  const [banners, categories, brands, offers, latest, bestsellers, featured, offerEnd, combos, comingSoon] = await Promise.all([
     getBanners(),
     getCategories(),
     getBrands(),
@@ -22,6 +23,7 @@ export default async function HomePage() {
     getProductCards("featured", 8),
     getNextOfferEnd(),
     getComboOffers(),
+    getComingSoonProducts(),
   ]);
 
   const storeJsonLd = {
@@ -33,7 +35,7 @@ export default async function HomePage() {
     telephone: site.phoneIntl,
     email: site.email,
     address: { "@type": "PostalAddress", addressLocality: "مصراتة", addressCountry: "LY" },
-    sameAs: [site.social.instagram, site.social.facebook],
+    sameAs: [site.social.instagram, site.social.facebook, site.social.tiktok],
   };
 
   return (
@@ -107,6 +109,16 @@ export default async function HomePage() {
         <section>
           <SectionHeader title="العلامات التجارية" />
           <BrandStrip brands={brands} />
+        </section>
+      )}
+
+      {comingSoon.length > 0 && (
+        <section>
+          <SectionHeader
+            eyebrow="منتجات ستتوفر قريباً"
+            title="قادم قريباً"
+          />
+          <ComingSoonProducts products={comingSoon} />
         </section>
       )}
     </div>

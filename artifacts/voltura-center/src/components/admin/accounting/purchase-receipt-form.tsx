@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useTransition, type FormEvent } from "react";
 import Image from "next/image";
 import { FileText, Loader2, X } from "lucide-react";
-import { getShipmentProductVariants, receiveInventoryShipment, removeTemporarySupplierInvoice } from "@/app/actions/admin";
+import { createIncomingShipment, getShipmentProductVariants, removeTemporarySupplierInvoice } from "@/app/actions/admin";
 import { createClient } from "@/lib/supabase/client";
 import {
   emptyShipmentProductDraft,
@@ -58,7 +58,6 @@ export function PurchaseReceiptForm({
   products,
   categories,
   brands,
-  today,
   rate,
   initialIdempotencyKey,
 }: {
@@ -66,7 +65,6 @@ export function PurchaseReceiptForm({
   products: ProductOption[];
   categories: ShipmentProductOption[];
   brands: ShipmentProductOption[];
-  today: string;
   rate: number;
   initialIdempotencyKey: string;
 }) {
@@ -189,7 +187,7 @@ export function PurchaseReceiptForm({
     event.preventDefault();
     const formData = new FormData(event.currentTarget);
     startTransition(async () => {
-      const result = await receiveInventoryShipment(state, formData);
+      const result = await createIncomingShipment(state, formData);
       setState(result);
       if (!result.ok) return;
       setInvoiceAttachments([]);
@@ -283,8 +281,8 @@ export function PurchaseReceiptForm({
             required
           />
         </Field>
-        <Field label="تاريخ الاستلام" htmlFor="receipt-date">
-          <Input id="receipt-date" name="receivedOn" type="date" required defaultValue={today} dir="ltr" />
+        <Field label="موعد الوصول المتوقع (اختياري)" htmlFor="receipt-date">
+          <Input id="receipt-date" name="expectedArrivalOn" type="date" defaultValue="" dir="ltr" />
         </Field>
         <Field label="رقم فاتورة المورد" htmlFor="receipt-invoice">
           <Input id="receipt-invoice" name="invoiceRef" maxLength={120} />
@@ -521,7 +519,7 @@ export function PurchaseReceiptForm({
       <div className="rounded-xl bg-surface-2 p-4 text-sm">
         <p className="font-semibold">إجمالي الشحنة: <span className="num">{formatUsd(totalUsd)}</span></p>
         <p className="mt-1 text-xs text-muted">
-          تكلفة الفاتورة بالدولار تحفظ كما أدخلتها دون تقريب. التحويل إلى الدينار هنا تقديري فقط: {(totalUsd * rate).toLocaleString("ar-LY")} د.ل بسعر الصرف الحالي (1$ = {rate} د.ل).
+          هذه فاتورة بضاعة قادمة؛ لن يتغير المخزون حتى تأكيد الوصول. التحويل إلى الدينار تقديري: {(totalUsd * rate).toLocaleString("ar-LY")} د.ل، ويُثبت المبلغ النهائي بسعر الصرف وقت الوصول.
         </p>
       </div>
 
@@ -529,7 +527,7 @@ export function PurchaseReceiptForm({
       <input type="hidden" name="invoiceAttachmentsJson" value={JSON.stringify(invoiceAttachments)} readOnly />
       {state && <FormMessage tone={state.ok ? "success" : "danger"}>{state.message}</FormMessage>}
       <Button type="submit" disabled={pending || uploadingInvoices || !suppliers.length || (!products.length && !categories.length)} className="self-start">
-        {pending ? "جارِ تسجيل الشحنة…" : uploadingInvoices ? "جارِ رفع الملفات…" : "تسجيل الشحنة بالدولار وتحديث المخزون"}
+        {pending ? "جارِ تسجيل الفاتورة…" : uploadingInvoices ? "جارِ رفع الملفات…" : "تسجيل فاتورة البضاعة القادمة"}
       </Button>
       {!suppliers.length && <p className="text-sm text-warning">أضف مورداً أولاً لتسجيل الشحنات.</p>}
       {!categories.length && <p className="text-sm text-warning">لا توجد فئات نشطة؛ أضف فئة قبل إنشاء منتجات جديدة.</p>}

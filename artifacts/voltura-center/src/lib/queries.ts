@@ -1,6 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { createClient } from "./supabase/server";
+import { createServiceRoleClient } from "./supabase/service-role";
 import { normalizeSearch } from "./format";
 import type { DeliveryRegion } from "./site";
 import type { Database } from "./supabase/database.types";
@@ -94,6 +95,28 @@ export async function getProductCards(
   if (kind === "bestsellers") query = query.gt("sold_count", 0).order("sold_count", { ascending: false }).order("created_at", { ascending: false });
   const { data } = await query.limit(limit);
   return ((data ?? []) as unknown as CardRow[]).map(toCard);
+}
+
+export async function getComingSoonProducts(limit = 1000) {
+  const supabase = createServiceRoleClient();
+  const { data } = await supabase
+    .from("products")
+    .select("id,name,brand:brands(name),product_images(path,sort_order)")
+    .eq("is_active", false)
+    .order("created_at", { ascending: false })
+    .limit(limit);
+  return ((data ?? []) as unknown as {
+    id: number;
+    name: string;
+    brand: { name: string } | null;
+    product_images: { path: string; sort_order: number }[];
+  }[]).map((product) => ({
+    id: product.id,
+    name: product.name,
+    brandName: product.brand?.name ?? null,
+    image: [...(product.product_images ?? [])]
+      .sort((a, b) => a.sort_order - b.sort_order)[0]?.path ?? null,
+  }));
 }
 
 /** The earliest offer end date among discounted products, for the home page countdown. */

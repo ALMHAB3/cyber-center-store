@@ -102,6 +102,9 @@ type TreasuryReceipt = {
   invoice_ref: string | null;
   supplier_id: number;
   received_on: string;
+  expected_arrival_on: string | null;
+  arrived_on: string | null;
+  status: "in_transit" | "received";
   goods_cost_usd: number | null;
   shipping_cost_usd: number | null;
   customs_cost_usd: number | null;
@@ -251,7 +254,7 @@ export default async function TreasuryPage() {
     supabase.from("accounting_external_income").select("*").order("received_on", { ascending: false }).order("created_at", { ascending: false }).limit(40),
     Promise.all(ranges.map((range) => supabase.rpc("admin_accounting_report", { p_from: range.from, p_to: range.to }))),
     loadExternalIncomeForChart(supabase, ranges[0].from, today),
-    supabase.from("inventory_receipts").select("id,invoice_ref,supplier_id,received_on,goods_cost_usd,shipping_cost_usd,customs_cost_usd,total_cost_lyd,total_cost_usd,exchange_rate,paid_before_system_lyd,paid_before_system_note").order("received_on", { ascending: false }).limit(100),
+    supabase.from("inventory_receipts").select("id,invoice_ref,supplier_id,received_on,expected_arrival_on,arrived_on,status,goods_cost_usd,shipping_cost_usd,customs_cost_usd,total_cost_lyd,total_cost_usd,exchange_rate,paid_before_system_lyd,paid_before_system_note").order("received_on", { ascending: false }).limit(100),
     supabase.from("accounting_expense_payments").select("id,expense_id,amount_lyd,paid_on,payment_method,bank_name,notes").order("paid_on", { ascending: false }).order("id", { ascending: false }).limit(40),
     supabase.rpc("admin_external_sales_report", { p_from: ranges[0].from, p_to: today }),
     supabase.from("manual_sales").select("id,customer_name,customer_phone,customer_city,payment_method").gte("sale_date", ranges[0].from).lte("sale_date", today).order("sale_date", { ascending: false }).limit(40),
@@ -676,7 +679,7 @@ export default async function TreasuryPage() {
               <p className="p-4 text-sm text-danger" role="alert">تعذر تحميل فواتير الموردين: {recordsError.message}</p>
             ) : unpaidReceipts.length ? (
               <Table>
-                <thead><tr><th>الفاتورة والمورد</th><th>تاريخ الاستلام</th><th>قيمة الفاتورة</th><th>المتبقي</th><th>إيصال الصرف</th></tr></thead>
+                <thead><tr><th>الفاتورة والمورد</th><th>حالة / موعد الشحنة</th><th>قيمة الفاتورة</th><th>المتبقي</th><th>إيصال الصرف</th></tr></thead>
                 <tbody>
                   {unpaidReceipts.map((receipt) => {
                     const paidBefore = Number(receipt.paid_before_system_lyd ?? 0);
@@ -705,7 +708,19 @@ export default async function TreasuryPage() {
                           <p className="text-xs text-muted">{supplierNames.get(receipt.supplier_id) ?? "مورد غير معروف"}</p>
                           {paidBefore > 0 && <p className="mt-1 text-xs text-success">مسدد قبل النظام: {formatPrice(paidBefore)}{receipt.paid_before_system_note ? ` · ${receipt.paid_before_system_note}` : ""}</p>}
                         </td>
-                        <td>{formatDate(receipt.received_on)}</td>
+                        <td>
+                          {receipt.status === "in_transit" ? (
+                            <>
+                              <span className="rounded-full bg-warning/10 px-2 py-1 text-xs font-semibold text-warning">في الطريق</span>
+                              <p className="mt-2 text-xs">{receipt.expected_arrival_on ? formatDate(receipt.expected_arrival_on) : "موعد الوصول غير محدد"}</p>
+                            </>
+                          ) : (
+                            <>
+                              <span className="rounded-full bg-success/10 px-2 py-1 text-xs font-semibold text-success">وصلت</span>
+                              <p className="mt-2 text-xs">{formatDate(receipt.arrived_on ?? receipt.received_on)}</p>
+                            </>
+                          )}
+                        </td>
                         <td className="num">
                           {receipt.total_cost_usd !== null ? originalUsd(Number(receipt.total_cost_usd)) : formatPrice(Number(receipt.total_cost_lyd))}
                           <span className="block text-xs text-muted">{formatPrice(Number(receipt.total_cost_lyd))}</span>

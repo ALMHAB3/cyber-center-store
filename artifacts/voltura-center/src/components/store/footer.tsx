@@ -2,7 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Mail, MapPin, Phone } from "lucide-react";
 import { site, paymentMethods } from "@/lib/site";
-import { FacebookIcon, InstagramIcon, WhatsAppIcon } from "@/components/ui/brand-icons";
+import { FacebookIcon, InstagramIcon, TikTokIcon, WhatsAppIcon } from "@/components/ui/brand-icons";
 import { whatsappLink } from "@/lib/whatsapp";
 
 const help = [
@@ -23,6 +23,7 @@ export async function Footer() {
           <div className="flex gap-2">
             {[
               { href: site.social.instagram, label: "إنستغرام", icon: InstagramIcon },
+              { href: site.social.tiktok, label: "TikTok", icon: TikTokIcon },
               { href: site.social.facebook, label: "فيسبوك", icon: FacebookIcon },
               { href: whatsappLink(), label: "واتساب", icon: WhatsAppIcon },
             ].map(({ href, label, icon: Icon }) => (

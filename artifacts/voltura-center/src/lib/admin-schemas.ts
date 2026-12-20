@@ -109,7 +109,7 @@ export const inventoryReceiptSchema = z.object({
   idempotencyKey: z.string().uuid("معرّف طلب الشحنة غير صحيح"),
   invoiceRef: z.string().trim().max(120).optional().or(z.literal("")),
   invoiceAttachments: z.array(supplierInvoiceAttachmentSchema).max(10, "الحد الأقصى 10 ملفات للفاتورة"),
-  receivedOn: accountingDate,
+  expectedArrivalOn: accountingDate.optional().or(z.literal("")),
   shippingCostUsd: z.coerce.number().min(0).max(1_000_000_000_000).refine((v) => Math.round(v * 100) === v * 100, "سنتان كحد أقصى بعد الفاصلة"),
   customsCostUsd: z.coerce.number().min(0).max(1_000_000_000_000).refine((v) => Math.round(v * 100) === v * 100, "سنتان كحد أقصى بعد الفاصلة"),
   notes: z.string().trim().max(1000).optional().or(z.literal("")),
@@ -140,6 +140,11 @@ export const inventoryReceiptSchema = z.object({
 }, {
   message: "إجمالي الشحنة أكبر من الحد المسموح",
   path: ["items"],
+});
+
+export const inventoryShipmentArrivalSchema = z.object({
+  receiptId: z.string().uuid("رقم فاتورة الشحنة غير صحيح"),
+  receivedOn: accountingDate,
 });
 
 export const inventoryReceiptEditSchema = z.object({

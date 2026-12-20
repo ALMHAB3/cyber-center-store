@@ -75,8 +75,22 @@ export async function GET(request: NextRequest) {
     for (const supplier of data ?? []) suppliers.set(supplier.id, supplier.name);
   }
 
-  const productIds = [...new Set(items.map((item) => item.product_id))];
-  const variantIds = [...new Set(items.flatMap((item) => item.variant_id === null ? [] : [item.variant_id]))];
+  const pendingLinesByReceipt = new Map<string, Record<string, unknown>[]>();
+  for (const receipt of receipts) {
+    const lines = Array.isArray(receipt.pending_items)
+      ? receipt.pending_items as Record<string, unknown>[]
+      : [];
+    if (lines.length) pendingLinesByReceipt.set(receipt.id, lines);
+  }
+  const pendingLines = [...pendingLinesByReceipt.values()].flat();
+  const pendingProductIds = pendingLines
+    .map((line) => Number(line.product_id))
+    .filter((id) => Number.isInteger(id) && id > 0);
+  const productIds = [...new Set([...items.map((item) => item.product_id), ...pendingProductIds])];
+  const variantIds = [...new Set([
+    ...items.flatMap((item) => item.variant_id === null ? [] : [item.variant_id]),
+    ...pendingLines.map((line) => Number(line.variant_id)).filter((id) => Number.isInteger(id) && id > 0),
+  ])];
   const products = new Map<number, { name: string; sku: string | null; stock: number }>();
   const variants = new Map<number, { color_name: string; sku: string | null; stock: number }>();
   for (const productBatch of chunks(productIds, 500)) {
@@ -92,7 +106,8 @@ export async function GET(request: NextRequest) {
 
   const receiptById = new Map(receipts.map((receipt) => [receipt.id, receipt]));
   const header = [
-    "تاريخ الاستلام",
+    "الحالة",
+    "تاريخ الوصول / الموعد المتوقع",
     "المورد",
     "رقم الفاتورة",
     "رقم الشحنة",
@@ -101,10 +116,10 @@ export async function GET(request: NextRequest) {
     "اللون",
     "الكمية المستلمة",
     "الوحدة",
-    "التكلفة الواصلة للقطعة بالدولار",
-    "إجمالي التكلفة الواصلة بالدولار",
-    "التكلفة الواصلة للقطعة بالدينار",
-    "إجمالي التكلفة الواصلة بالدينار",
+    "تكلفة الوحدة بالدولار (واصلة أو فاتورة)",
+    "إجمالي الصنف بالدولار (واصل أو فاتورة)",
+    "تكلفة الوحدة بالدينار بعد الوصول",
+    "إجمالي الصنف بالدينار بعد الوصول",
     "المسدد قبل إدخال الشحنة بالدينار",
     "المخزون الحالي",
   ];
@@ -119,7 +134,8 @@ export async function GET(request: NextRequest) {
     const quantity = Number(item.quantity);
     const currentStock = item.variant_id === null ? product?.stock : variant?.stock;
     rows.push([
-      receipt.received_on,
+      "وصلت",
+      receipt.arrived_on ?? receipt.received_on,
       suppliers.get(receipt.supplier_id) ?? "",
       receipt.invoice_ref ?? "",
       receipt.id,
@@ -135,6 +151,38 @@ export async function GET(request: NextRequest) {
       Number(receipt.paid_before_system_lyd ?? 0),
       currentStock ?? "",
     ].map(csvCell).join(","));
+  }
+
+  for (const receipt of receipts.filter((item) => item.status === "in_transit")) {
+    for (const line of pendingLinesByReceipt.get(receipt.id) ?? []) {
+      const productId = Number(line.product_id);
+      const variantId = Number(line.variant_id);
+      const newProduct = line.new_product && typeof line.new_product === "object"
+        ? line.new_product as Record<string, unknown>
+        : null;
+      const product = products.get(productId);
+      const variant = Number.isInteger(variantId) ? variants.get(variantId) : undefined;
+      const quantity = Number(line.quantity);
+      const unitCostUsd = Number(line.unit_cost_usd);
+      rows.push([
+        "في الطريق",
+        receipt.expected_arrival_on ?? "",
+        suppliers.get(receipt.supplier_id) ?? "",
+        receipt.invoice_ref ?? "",
+        receipt.id,
+        typeof newProduct?.name === "string" ? newProduct.name : product?.name ?? "",
+        typeof newProduct?.sku === "string" ? newProduct.sku : variant?.sku ?? product?.sku ?? "",
+        variant?.color_name ?? "",
+        quantity,
+        "قطعة",
+        Number.isFinite(unitCostUsd) ? unitCostUsd.toFixed(2) : "",
+        Number.isFinite(unitCostUsd * quantity) ? (unitCostUsd * quantity).toFixed(2) : "",
+        "",
+        "",
+        Number(receipt.paid_before_system_lyd ?? 0),
+        "لم يدخل المخزون بعد",
+      ].map(csvCell).join(","));
+    }
   }
 
   const csv = `\uFEFF${rows.join("\r\n")}`;

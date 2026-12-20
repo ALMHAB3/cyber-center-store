@@ -14,6 +14,7 @@ export const site = {
   social: {
     instagram: "https://www.instagram.com/voltura_center",
     facebook: "https://www.facebook.com/share/1A88CMeP3q/",
+    tiktok: "https://www.tiktok.com/@voltura.center",
   },
 } as const;
 
