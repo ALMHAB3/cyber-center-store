@@ -140,7 +140,7 @@ export default function WarrantyInvoiceDocument({
           width: calc(100% - 24mm);
           color: #e6e9ec;
           font-family: Georgia, "Times New Roman", serif;
-          font-size: clamp(34px, 10vw, 104px);
+          font-size: clamp(34px, 12vw, 120px);
           font-weight: 700;
           letter-spacing: .05em;
           line-height: 1;
