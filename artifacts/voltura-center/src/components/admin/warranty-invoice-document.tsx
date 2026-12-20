@@ -1,15 +1,17 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Download, Loader2, Printer } from "lucide-react";
 
 export type WarrantyInvoiceItem = {
-  productName: string;
+  productName: string | null;
   variantName: string | null;
   sku: string | null;
-  serialNumber: string;
-  warrantyMonths: number;
+  serialNumber: string | null;
+  warrantyMonths: number | null;
   warrantyExpiresOn: string | null;
+  unitPriceLyd: number | null;
+  unitPriceUsd: number | null;
 };
 
 export type WarrantyInvoiceDocumentProps = {
@@ -19,14 +21,18 @@ export type WarrantyInvoiceDocumentProps = {
   customerCity: string;
   saleDate: string;
   items: WarrantyInvoiceItem[];
+  currency: "LYD" | "USD";
+  totalLyd: number | null;
+  totalUsd: number | null;
+  exchangeRateLyd: number | null;
 };
 
-function formatDate(value: string | null) {
-  if (!value) return "—";
+const unavailable = "غير متاح";
 
+function formatDate(value: string | null | undefined) {
+  if (!value) return "—";
   const parsed = new Date(value);
   if (Number.isNaN(parsed.getTime())) return value;
-
   return new Intl.DateTimeFormat("ar", {
     year: "numeric",
     month: "long",
@@ -35,9 +41,18 @@ function formatDate(value: string | null) {
   }).format(parsed);
 }
 
-function formatWarranty(months: number) {
-  const safeMonths = Number.isFinite(months) ? months : 0;
-  return `${new Intl.NumberFormat("ar").format(safeMonths)} شهر`;
+function formatAmount(value: number | null | undefined, currency: "LYD" | "USD") {
+  if (typeof value !== "number" || !Number.isFinite(value)) return `${unavailable} ${currency}`;
+  const amount = new Intl.NumberFormat("ar-LY", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(value);
+  return `${amount} ${currency}`;
+}
+
+function formatWarranty(months: number | null | undefined) {
+  if (typeof months !== "number" || !Number.isFinite(months)) return "—";
+  return `${new Intl.NumberFormat("ar").format(months)} شهر`;
 }
 
 export default function WarrantyInvoiceDocument({
@@ -47,8 +62,12 @@ export default function WarrantyInvoiceDocument({
   customerCity,
   saleDate,
   items,
+  currency,
+  totalLyd,
+  totalUsd,
+  exchangeRateLyd,
 }: WarrantyInvoiceDocumentProps) {
-  const itemCount = useMemo(() => new Intl.NumberFormat("ar").format(items.length), [items.length]);
+  const safeItems = Array.isArray(items) ? items : [];
   const documentRef = useRef<HTMLDivElement>(null);
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
   const [pdfError, setPdfError] = useState("");
@@ -59,7 +78,7 @@ export default function WarrantyInvoiceDocument({
     setIsGeneratingPdf(true);
     try {
       const { default: html2pdf } = await import("html2pdf.js");
-      const safeInvoiceNumber = invoiceNumber.replace(/[^a-zA-Z0-9_-]/g, "-");
+      const safeInvoiceNumber = (invoiceNumber || "").replace(/[^a-zA-Z0-9_-]/g, "-");
       await html2pdf()
         .set({
           margin: [10, 10, 12, 10],
@@ -69,7 +88,7 @@ export default function WarrantyInvoiceDocument({
           html2canvas: {
             scale: 2,
             useCORS: true,
-            backgroundColor: "#ffffff",
+            backgroundColor: "#fffefa",
             windowWidth: documentRef.current.scrollWidth,
             scrollY: 0,
           },
@@ -85,108 +104,94 @@ export default function WarrantyInvoiceDocument({
   }
 
   return (
-    <div ref={documentRef} className={`warranty-document-shell${isGeneratingPdf ? " pdf-exporting" : ""}`} aria-busy={isGeneratingPdf}>
+    <div
+      ref={documentRef}
+      className={`warranty-document-shell${isGeneratingPdf ? " pdf-exporting" : ""}`}
+      aria-busy={isGeneratingPdf}
+    >
       <style>{`
         .warranty-document-shell {
-          --warranty-ink: #0c1f2e;
-          --warranty-muted: #557080;
-          --warranty-border: #d6e3e7;
-          --warranty-wash: #f3f7f8;
-          --warranty-accent: #0a7e8f;
-          color: var(--warranty-ink);
-          font-family: var(--font-body), "Segoe UI", Tahoma, sans-serif;
+          --paper: #fffefa;
+          --ink: #25384c;
+          --muted: #637080;
+          --rule: #8693a0;
+          --tint: #e9edf2;
+          --soft: #f4f5f5;
+          color: var(--ink);
+          font-family: var(--font-body), "Tahoma", "Arial", sans-serif;
+          -webkit-font-smoothing: antialiased;
         }
         .warranty-document-shell * { box-sizing: border-box; }
         .warranty-paper {
+          position: relative;
+          isolation: isolate;
           width: min(100%, 920px);
           margin-inline: auto;
           overflow: hidden;
-          border: 1px solid var(--warranty-border);
-          border-radius: 18px;
-          background: #fff;
-          box-shadow: 0 12px 36px rgb(12 31 46 / 0.08);
+          border: 1px solid #d5d9dc;
+          background: var(--paper);
+          box-shadow: 0 14px 38px rgb(38 53 69 / 0.09);
         }
-        .warranty-top-rule {
-          height: 6px;
-          background: linear-gradient(90deg, #0c1f2e 0%, #0f3c41 65%, #87f1fe 100%);
+        .warranty-paper::before {
+          position: absolute;
+          z-index: -1;
+          top: 43%;
+          left: 50%;
+          content: "VOLTURA";
+          color: #e6e9ec;
+          font-family: Georgia, "Times New Roman", serif;
+          font-size: clamp(76px, 15vw, 166px);
+          font-weight: 700;
+          letter-spacing: .08em;
+          line-height: 1;
+          opacity: .58;
+          transform: translate(-50%, -50%) rotate(-24deg);
+          white-space: nowrap;
+          pointer-events: none;
         }
-        .warranty-content { padding: clamp(20px, 4vw, 42px); }
-        .warranty-header {
-          display: flex;
-          align-items: flex-start;
-          justify-content: space-between;
-          gap: 24px;
-          padding-bottom: 26px;
-          border-bottom: 1px solid var(--warranty-border);
-        }
-        .warranty-brand {
-          display: flex;
-          align-items: center;
-          gap: 12px;
-          min-width: 0;
-        }
-        .warranty-mark {
-          display: grid;
-          width: 42px;
-          height: 42px;
-          flex: 0 0 auto;
-          place-items: center;
-          border-radius: 12px;
-          background: var(--warranty-ink);
-          color: #87f1fe;
-        }
-        .warranty-brand-name {
+        .warranty-content { position: relative; padding: clamp(22px, 4vw, 44px); }
+        .warranty-business {
           margin: 0;
-          font-size: 17px;
-          font-weight: 800;
-          letter-spacing: -0.035em;
+          color: #203c59;
+          font-family: Georgia, "Times New Roman", serif;
+          font-size: clamp(22px, 3vw, 30px);
+          font-weight: 700;
+          letter-spacing: .01em;
+          line-height: 1.25;
+          text-align: center;
         }
         .warranty-brand-caption {
-          margin: 3px 0 0;
-          color: var(--warranty-muted);
+          margin: 4px 0 15px;
+          color: var(--muted);
           font-size: 11px;
-          letter-spacing: 0.02em;
+          text-align: center;
         }
-        .warranty-heading { text-align: end; }
-        .warranty-heading h1 {
-          margin: 0;
-          font-family: var(--font-heading), var(--font-body), "Segoe UI", Tahoma, sans-serif;
-          font-size: clamp(22px, 3vw, 30px);
-          font-weight: 800;
-          letter-spacing: -0.04em;
-          line-height: 1.2;
-        }
-        .warranty-heading p {
-          margin: 7px 0 0;
-          color: var(--warranty-muted);
-          font-size: 12px;
-        }
-        .warranty-summary {
+        .warranty-top-rule { height: 2px; background: #29435f; }
+        .warranty-invoice-meta {
           display: grid;
-          grid-template-columns: repeat(3, minmax(0, 1fr));
-          gap: 12px;
-          margin-top: 22px;
+          grid-template-columns: minmax(150px, 220px) 1fr;
+          align-items: start;
+          gap: 16px;
+          margin-top: 24px;
         }
-        .warranty-summary-cell {
-          min-width: 0;
-          padding: 13px 15px;
-          border: 1px solid var(--warranty-border);
-          border-radius: 12px;
-          background: var(--warranty-wash);
+        .warranty-date {
+          padding: 7px 10px 8px;
+          background: var(--tint);
+          text-align: center;
         }
         .warranty-label {
           display: block;
-          margin-bottom: 6px;
-          color: var(--warranty-muted);
+          margin-bottom: 4px;
+          color: #536477;
           font-size: 11px;
-          font-weight: 600;
+          font-weight: 700;
         }
         .warranty-value {
           display: block;
           overflow-wrap: anywhere;
-          font-size: 14px;
-          font-weight: 700;
-          line-height: 1.5;
+          font-size: 13px;
+          font-weight: 600;
+          line-height: 1.6;
         }
         .warranty-value-ltr {
           direction: ltr;
@@ -194,55 +199,77 @@ export default function WarrantyInvoiceDocument({
           unicode-bidi: isolate;
           font-variant-numeric: tabular-nums;
         }
+        .warranty-heading {
+          margin: 23px 0 13px;
+          padding: 6px 12px;
+          background: var(--tint);
+          color: #283e57;
+          font-size: 14px;
+          font-weight: 700;
+          text-align: center;
+        }
+        .warranty-customer {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 7px 24px;
+          margin: 0 0 24px;
+        }
+        .warranty-customer-line {
+          display: flex;
+          align-items: baseline;
+          gap: 7px;
+          min-width: 0;
+          padding: 2px 0;
+        }
+        .warranty-customer-line .warranty-label { flex: 0 0 auto; margin: 0; }
+        .warranty-customer-line .warranty-value { min-width: 0; }
         .warranty-section-title {
           display: flex;
           align-items: baseline;
           justify-content: space-between;
           gap: 12px;
-          margin: 30px 0 12px;
+          margin: 0 0 8px;
         }
-        .warranty-section-title h2 {
-          margin: 0;
-          font-size: 16px;
-          font-weight: 800;
-        }
-        .warranty-section-title span {
-          color: var(--warranty-muted);
-          font-size: 11px;
-        }
-        .warranty-table-wrap {
-          overflow: hidden;
-          border: 1px solid var(--warranty-border);
-          border-radius: 12px;
-        }
+        .warranty-section-title h2 { margin: 0; font-size: 14px; font-weight: 700; }
+        .warranty-section-title span { color: var(--muted); font-size: 10px; }
+        .warranty-table-wrap { overflow-x: auto; }
         .warranty-table {
           width: 100%;
+          border: 1px solid #586675;
           border-collapse: collapse;
+          background: transparent;
           text-align: start;
-          font-size: 12px;
+          font-size: 11px;
         }
-        .warranty-table thead { background: #e9f1f3; }
+        .warranty-table th, .warranty-table td {
+          border: 1px solid #697582;
+          padding: 9px 8px;
+          vertical-align: top;
+          line-height: 1.55;
+        }
+        .warranty-table thead { background: #e5e9ef; }
         .warranty-table th {
-          padding: 11px 12px;
-          color: #365462;
+          color: #34475c;
           font-size: 10px;
           font-weight: 700;
           white-space: nowrap;
         }
-        .warranty-table td {
-          padding: 13px 12px;
-          vertical-align: top;
-          line-height: 1.55;
-        }
-        .warranty-table tbody tr + tr td { border-top: 1px solid var(--warranty-border); }
-        .warranty-product { min-width: 140px; font-weight: 700; }
+        .warranty-table tbody tr { break-inside: avoid; }
+        .warranty-product { min-width: 180px; font-weight: 700; }
         .warranty-subtext {
           display: block;
-          margin-top: 3px;
-          color: var(--warranty-muted);
-          font-size: 10px;
+          margin-top: 2px;
+          color: var(--muted);
+          font-size: 9px;
           font-weight: 400;
         }
+        .warranty-product-meta {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 2px 10px;
+          margin-top: 4px;
+        }
+        .warranty-product-meta .warranty-subtext { margin-top: 0; }
         .warranty-serial {
           direction: ltr;
           display: inline-block;
@@ -251,33 +278,70 @@ export default function WarrantyInvoiceDocument({
           text-align: left;
           unicode-bidi: isolate;
           font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-          font-size: 11px;
+          font-size: 10px;
+          font-weight: 600;
+        }
+        .warranty-money { display: block; direction: ltr; text-align: right; unicode-bidi: isolate; white-space: nowrap; }
+        .warranty-money + .warranty-money { margin-top: 3px; }
+        .warranty-quantity { min-width: 44px; text-align: center; font-variant-numeric: tabular-nums; }
+        .warranty-total {
+          display: grid;
+          grid-template-columns: minmax(140px, 1fr) minmax(220px, 40%);
+          margin-inline-start: auto;
+          border: 1px solid #586675;
+          border-top: 0;
+        }
+        .warranty-total-label {
+          padding: 8px 10px;
+          background: var(--tint);
+          font-size: 12px;
           font-weight: 700;
-          letter-spacing: 0.015em;
+        }
+        .warranty-total-values { padding: 7px 10px; text-align: end; }
+        .warranty-total-value { display: block; font-size: 12px; font-weight: 700; line-height: 1.6; }
+        .warranty-total-value + .warranty-total-value { border-top: 1px solid #d1d6da; }
+        .warranty-total-value small { margin-inline-start: 6px; color: var(--muted); font-size: 9px; font-weight: 500; }
+        .warranty-rate {
+          margin: 7px 0 0;
+          color: var(--muted);
+          font-size: 10px;
+          text-align: end;
         }
         .warranty-endnote {
-          display: flex;
-          align-items: flex-start;
-          gap: 10px;
-          margin-top: 20px;
-          padding: 14px 15px;
-          border-inline-start: 3px solid var(--warranty-accent);
-          border-radius: 8px;
-          background: #f3f7f8;
-          color: #365462;
-          font-size: 11px;
+          margin-top: 17px;
+          padding: 9px 11px;
+          border-inline-start: 2px solid #61758a;
+          background: #f3f4f4;
+          color: #45566a;
+          font-size: 10px;
           line-height: 1.8;
         }
         .warranty-endnote p { margin: 0; }
+        .warranty-signatures {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 40px;
+          margin-top: 54px;
+          padding-inline: 8px;
+        }
+        .warranty-signature {
+          min-height: 62px;
+          padding-top: 30px;
+          border-top: 1px solid #87919a;
+          color: #425165;
+          font-size: 11px;
+          font-weight: 600;
+          text-align: center;
+        }
         .warranty-footer {
           display: flex;
           justify-content: space-between;
-          gap: 16px;
-          margin-top: 28px;
-          padding-top: 15px;
-          border-top: 1px solid var(--warranty-border);
-          color: var(--warranty-muted);
-          font-size: 10px;
+          gap: 12px;
+          margin-top: 22px;
+          padding-top: 8px;
+          border-top: 1px solid #cbd0d4;
+          color: var(--muted);
+          font-size: 9px;
         }
         .warranty-print-action {
           display: flex;
@@ -288,56 +352,42 @@ export default function WarrantyInvoiceDocument({
           margin: 0 auto 12px;
         }
         .warranty-print-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-        .warranty-secondary-button {
+        .warranty-secondary-button, .warranty-print-button {
           display: inline-flex;
-          align-items: center;
-          gap: 8px;
           min-height: 40px;
+          align-items: center;
+          justify-content: center;
+          gap: 8px;
           padding: 0 14px;
-          border: 1px solid var(--warranty-border);
-          border-radius: 10px;
-          background: #fff;
-          color: var(--warranty-ink);
+          border: 1px solid #c7ced4;
+          background: #fffefa;
+          color: #293d52;
           cursor: pointer;
           font: inherit;
           font-size: 12px;
           font-weight: 700;
         }
-        .warranty-secondary-button:disabled, .warranty-print-button:disabled { cursor: wait; opacity: 0.65; }
-        .warranty-pdf-error { margin: 0; color: #b42332; font-size: 12px; }
-        .warranty-print-button {
-          display: inline-flex;
-          align-items: center;
-          gap: 8px;
-          min-height: 40px;
-          padding: 0 15px;
-          border: 0;
-          border-radius: 10px;
-          background: var(--warranty-ink);
-          color: #eaf6f8;
-          cursor: pointer;
-          font: inherit;
-          font-size: 12px;
-          font-weight: 700;
-          transition: transform 160ms ease, opacity 160ms ease;
+        .warranty-print-button { border-color: #29435f; background: #29435f; color: #fffefa; }
+        .warranty-secondary-button:disabled, .warranty-print-button:disabled { cursor: wait; opacity: .65; }
+        .warranty-print-button:hover, .warranty-secondary-button:hover { transform: translateY(-1px); }
+        .warranty-print-button:focus-visible, .warranty-secondary-button:focus-visible {
+          outline: 2px solid #58718c;
+          outline-offset: 3px;
         }
-        .warranty-print-button:hover { transform: translateY(-1px); }
-        .warranty-print-button:focus-visible { outline: 2px solid var(--warranty-accent); outline-offset: 3px; }
+        .warranty-pdf-error { margin: 0; color: #a3292d; font-size: 12px; }
         .warranty-document-shell.pdf-exporting .warranty-print-action { display: none !important; }
         @media (max-width: 640px) {
           .warranty-print-action { align-items: stretch; flex-direction: column; }
-          .warranty-paper { border-radius: 14px; }
-          .warranty-header { gap: 14px; }
-          .warranty-mark { width: 36px; height: 36px; border-radius: 10px; }
-          .warranty-brand-name { font-size: 14px; }
-          .warranty-brand-caption { font-size: 9px; }
-          .warranty-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-          .warranty-table-wrap { overflow-x: auto; }
+          .warranty-content { padding: 20px 16px; }
+          .warranty-invoice-meta { grid-template-columns: minmax(110px, 38%) 1fr; gap: 10px; }
+          .warranty-customer { grid-template-columns: 1fr; gap: 5px; }
           .warranty-table { min-width: 680px; }
+          .warranty-total { grid-template-columns: minmax(110px, 1fr) minmax(180px, 45%); }
+          .warranty-signatures { gap: 20px; }
         }
         @media print {
           @page { size: A4; margin: 14mm; }
-          html, body { background: #fff !important; }
+          html, body { background: #fffefa !important; }
           body * { visibility: hidden !important; }
           .warranty-document-shell, .warranty-document-shell * { visibility: visible !important; }
           .warranty-document-shell {
@@ -345,27 +395,24 @@ export default function WarrantyInvoiceDocument({
             inset: 0;
             z-index: 99999;
             width: 100%;
-            background: #fff;
+            background: #fffefa;
           }
-          .warranty-document-shell { color: #0c1f2e !important; }
           .warranty-print-action { display: none !important; }
           .warranty-paper {
             width: 100%;
             overflow: visible;
             border: 0;
-            border-radius: 0;
             box-shadow: none;
           }
-          .warranty-content { padding: 8mm 0 0; }
-          .warranty-top-rule { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
-          .warranty-summary-cell, .warranty-table thead, .warranty-endnote {
+          .warranty-content { padding: 7mm 0 0; }
+          .warranty-paper::before { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+          .warranty-date, .warranty-heading, .warranty-table thead, .warranty-total-label, .warranty-endnote {
             print-color-adjust: exact;
             -webkit-print-color-adjust: exact;
           }
           .warranty-table-wrap { overflow: visible; }
           .warranty-table { min-width: 0; }
-          .warranty-table tr { break-inside: avoid; }
-          .warranty-header, .warranty-summary, .warranty-section-title { break-inside: avoid; }
+          .warranty-signatures, .warranty-invoice-meta, .warranty-customer, .warranty-total { break-inside: avoid; }
         }
       `}</style>
 
@@ -383,88 +430,87 @@ export default function WarrantyInvoiceDocument({
       </div>
 
       <article className="warranty-paper" dir="rtl" aria-label="فاتورة ضمان">
-        <div className="warranty-top-rule" aria-hidden="true" />
         <div className="warranty-content">
-          <header className="warranty-header">
-            <div className="warranty-brand">
-              <span className="warranty-mark" aria-hidden="true">
-                <svg width="23" height="23" viewBox="0 0 24 24" fill="none">
-                  <path d="M13.1 2.8 5.7 13h5l-.8 8.2L18.3 11h-5.1l-.1-8.2Z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
-                </svg>
-              </span>
-              <div>
-                <p className="warranty-brand-name">Voltura Center</p>
-                <p className="warranty-brand-caption">مستند خدمة إلكتروني</p>
+          <header>
+            <h1 className="warranty-business">Voltura Center</h1>
+            <p className="warranty-brand-caption">للأجهزة والمعدات الإلكترونية</p>
+            <div className="warranty-top-rule" />
+            <div className="warranty-invoice-meta">
+              <div className="warranty-date">
+                <span className="warranty-label">تاريخ الفاتورة</span>
+                <span className="warranty-value warranty-value-ltr" dir="ltr">{formatDate(saleDate)}</span>
+              </div>
+              <div className="warranty-invoice-number">
+                <span className="warranty-label">رقم الفاتورة</span>
+                <span className="warranty-value warranty-value-ltr" dir="ltr">{invoiceNumber || "—"}</span>
+                <span className="warranty-label" style={{ marginTop: 7 }}>العملة المعتمدة</span>
+                <span className="warranty-value warranty-value-ltr" dir="ltr">{currency || "—"}</span>
               </div>
             </div>
-            <div className="warranty-heading">
-              <h1>فاتورة الضمان</h1>
-              <p>بيانات البيع والمنتجات والأرقام التسلسلية</p>
-            </div>
+            <div className="warranty-heading">فاتورة ضمان</div>
           </header>
 
-          <section className="warranty-summary" aria-label="بيانات الفاتورة والعميل">
-            <div className="warranty-summary-cell">
-              <span className="warranty-label">رقم الفاتورة</span>
-              <span className="warranty-value warranty-value-ltr" dir="ltr">{invoiceNumber || "—"}</span>
-            </div>
-            <div className="warranty-summary-cell">
-              <span className="warranty-label">تاريخ البيع</span>
-              <span className="warranty-value">{formatDate(saleDate)}</span>
-            </div>
-            <div className="warranty-summary-cell">
-              <span className="warranty-label">اسم العميل</span>
+          <section className="warranty-customer" aria-label="بيانات العميل">
+            <div className="warranty-customer-line">
+              <span className="warranty-label">اسم الزبون:</span>
               <span className="warranty-value">{customerName || "—"}</span>
             </div>
-            <div className="warranty-summary-cell">
-              <span className="warranty-label">رقم الهاتف</span>
+            <div className="warranty-customer-line">
+              <span className="warranty-label">رقم الهاتف:</span>
               <span className="warranty-value warranty-value-ltr" dir="ltr">{customerPhone || "—"}</span>
             </div>
-            <div className="warranty-summary-cell">
-              <span className="warranty-label">المدينة</span>
+            <div className="warranty-customer-line">
+              <span className="warranty-label">المدينة:</span>
               <span className="warranty-value">{customerCity || "—"}</span>
-            </div>
-            <div className="warranty-summary-cell">
-              <span className="warranty-label">عدد المنتجات</span>
-              <span className="warranty-value">{itemCount}</span>
             </div>
           </section>
 
           <section aria-labelledby="warranty-products-heading">
             <div className="warranty-section-title">
               <h2 id="warranty-products-heading">تفاصيل المنتجات والضمان</h2>
-              <span>يرجى مطابقة الرقم التسلسلي على المنتج</span>
+              <span>يرجى مطابقة الرقم التسلسلي مع المنتج</span>
             </div>
             <div className="warranty-table-wrap">
               <table className="warranty-table">
                 <thead>
                   <tr>
-                    <th scope="col">المنتج</th>
-                    <th scope="col">الرقم التسلسلي</th>
-                    <th scope="col">مدة الضمان</th>
-                    <th scope="col">انتهاء الضمان</th>
+                    <th scope="col">ر.م</th>
+                    <th scope="col">البيان</th>
+                    <th scope="col">السعر (الوحدة)</th>
+                    <th scope="col">الكمية</th>
+                    <th scope="col">الإجمالي</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {items.map((item, index) => (
-                    <tr key={`${item.serialNumber}-${index}`}>
+                  {safeItems.map((item, index) => (
+                    <tr key={`${item.serialNumber || item.sku || item.productName || "item"}-${index}`}>
+                      <td>{new Intl.NumberFormat("ar").format(index + 1)}</td>
                       <td className="warranty-product">
-                        {item.productName || "—"}
+                        {item.productName || "منتج غير محدد"}
                         {item.variantName && <span className="warranty-subtext">{item.variantName}</span>}
-                        {item.sku && (
-                          <span className="warranty-subtext" dir="rtl">
-                            رمز المنتج: <bdi dir="ltr">{item.sku}</bdi>
+                        <span className="warranty-product-meta">
+                          <span className="warranty-subtext">
+                            الرقم التسلسلي: <bdi className="warranty-serial" dir="ltr">{item.serialNumber || "—"}</bdi>
                           </span>
-                        )}
+                          <span className="warranty-subtext">الضمان: {formatWarranty(item.warrantyMonths)}</span>
+                          <span className="warranty-subtext">ينتهي: {formatDate(item.warrantyExpiresOn)}</span>
+                          {item.sku && <span className="warranty-subtext">رمز المنتج: <bdi dir="ltr">{item.sku}</bdi></span>}
+                        </span>
                       </td>
-                      <td><span className="warranty-serial" dir="ltr">{item.serialNumber || "—"}</span></td>
-                      <td>{formatWarranty(item.warrantyMonths)}</td>
-                      <td>{formatDate(item.warrantyExpiresOn)}</td>
+                      <td>
+                        <span className="warranty-money">{formatAmount(item.unitPriceLyd, "LYD")}</span>
+                        <span className="warranty-money">{formatAmount(item.unitPriceUsd, "USD")}</span>
+                      </td>
+                      <td className="warranty-quantity">١</td>
+                      <td>
+                        <span className="warranty-money">{formatAmount(item.unitPriceLyd, "LYD")}</span>
+                        <span className="warranty-money">{formatAmount(item.unitPriceUsd, "USD")}</span>
+                      </td>
                     </tr>
                   ))}
-                  {!items.length && (
+                  {!safeItems.length && (
                     <tr>
-                      <td colSpan={4} style={{ padding: "24px", textAlign: "center", color: "var(--warranty-muted)" }}>
+                      <td colSpan={5} style={{ padding: "20px", textAlign: "center", color: "#637080" }}>
                         لا توجد منتجات مسجلة في هذه الفاتورة.
                       </td>
                     </tr>
@@ -472,19 +518,36 @@ export default function WarrantyInvoiceDocument({
                 </tbody>
               </table>
             </div>
+            <div className="warranty-total">
+              <div className="warranty-total-label">الإجمالي</div>
+              <div className="warranty-total-values">
+                <span className="warranty-total-value">
+                  {formatAmount(totalLyd, "LYD")} <small>الدينار الليبي</small>
+                </span>
+                <span className="warranty-total-value">
+                  {formatAmount(totalUsd, "USD")} <small>الدولار الأمريكي</small>
+                </span>
+              </div>
+            </div>
+            {typeof exchangeRateLyd === "number" && Number.isFinite(exchangeRateLyd) && exchangeRateLyd > 0 && (
+              <p className="warranty-rate">
+                سعر الصرف المسجل: 1 USD = {formatAmount(exchangeRateLyd, "LYD")}
+              </p>
+            )}
           </section>
 
           <div className="warranty-endnote">
-            <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" style={{ flex: "0 0 auto", marginTop: 2 }}>
-              <path d="M12 3 5 6v5c0 4.5 2.9 7.8 7 10 4.1-2.2 7-5.5 7-10V6l-7-3Z" stroke="var(--warranty-accent)" strokeWidth="1.7" strokeLinejoin="round" />
-              <path d="m9 12 2 2 4-4" stroke="var(--warranty-accent)" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-            <p>احتفظ بهذه الفاتورة للرجوع إلى بيانات المنتجات والأرقام التسلسلية الموضحة فيها.</p>
+            <p>يرجى الاحتفاظ بهذه الفاتورة لإثبات الضمان، وإبرازها عند طلب الصيانة. القيم التاريخية غير المتاحة موضحة كما هي دون تقدير.</p>
           </div>
+
+          <section className="warranty-signatures" aria-label="التوقيع والختم">
+            <div className="warranty-signature">التوقيع والختم</div>
+            <div className="warranty-signature">توقيع الزبون</div>
+          </section>
 
           <footer className="warranty-footer">
             <span>Voltura Center</span>
-            <span>فاتورة ضمان · {invoiceNumber || "—"}</span>
+            <span>فاتورة ضمان · <bdi dir="ltr">{invoiceNumber || "—"}</bdi></span>
           </footer>
         </div>
       </article>
