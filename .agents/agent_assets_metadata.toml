@@ -1,0 +1,16 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "YEWxOPHVSaLbs6j5IzHyU"
+uri = "file://generated-artifacts/warranty-invoice-preview.jpg"
+type = "image"
+title = "معاينة فاتورة الضمان"
+description = "صورة تصميم فاتورة الضمان كما ستظهر، باستخدام بيانات تجريبية غير حقيقية."
+logical_id = "20d2e3d4-afdc-4366-9381-4fa48f0879d5"
+content_hash = "sha256:bdccd18e75b65ac4a8a5529249fa055d394f890cb5e0f98f431b24c8aae3e827"
+size = 75770
+mtime_ms = 1797776636786
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:410474d4-605f-4f53-9db2-4c970aa61618/20d2e3d4-afdc-4366-9381-4fa48f0879d5/7294198f-b9aa-427e-ac0d-e8bc1e46e110"
+storage_version_token = "1797776652404935"
+content_type = "image/jpeg"
