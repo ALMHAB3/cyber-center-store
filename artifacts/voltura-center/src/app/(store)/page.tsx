@@ -117,6 +117,7 @@ export default async function HomePage() {
           <SectionHeader
             eyebrow="منتجات ستتوفر قريباً"
             title="قادم قريباً"
+            href="/coming-soon"
           />
           <ComingSoonProducts products={comingSoon} />
         </section>

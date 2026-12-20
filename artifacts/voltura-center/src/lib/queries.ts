@@ -97,7 +97,7 @@ export async function getProductCards(
   return ((data ?? []) as unknown as CardRow[]).map(toCard);
 }
 
-export async function getComingSoonProducts(limit = 1000) {
+export async function getComingSoonProducts(limit = 6) {
   const supabase = createServiceRoleClient();
   const { data } = await supabase
     .from("products")
