@@ -24,7 +24,6 @@ export type WarrantyInvoiceDocumentProps = {
   currency: "LYD" | "USD";
   totalLyd: number | null;
   totalUsd: number | null;
-  exchangeRateLyd: number | null;
 };
 
 const unavailable = "غير متاح";
@@ -65,7 +64,6 @@ export default function WarrantyInvoiceDocument({
   currency,
   totalLyd,
   totalUsd,
-  exchangeRateLyd,
 }: WarrantyInvoiceDocumentProps) {
   const safeItems = Array.isArray(items) ? items : [];
   const documentRef = useRef<HTMLDivElement>(null);
@@ -145,7 +143,7 @@ export default function WarrantyInvoiceDocument({
           letter-spacing: .08em;
           line-height: 1;
           opacity: .58;
-          transform: translate(-50%, -50%) rotate(-24deg);
+          transform: translate(-50%, -50%);
           white-space: nowrap;
           pointer-events: none;
         }
@@ -301,38 +299,6 @@ export default function WarrantyInvoiceDocument({
         .warranty-total-value { display: block; font-size: 12px; font-weight: 700; line-height: 1.6; }
         .warranty-total-value + .warranty-total-value { border-top: 1px solid #d1d6da; }
         .warranty-total-value small { margin-inline-start: 6px; color: var(--muted); font-size: 9px; font-weight: 500; }
-        .warranty-rate {
-          margin: 7px 0 0;
-          color: var(--muted);
-          font-size: 10px;
-          text-align: end;
-        }
-        .warranty-endnote {
-          margin-top: 17px;
-          padding: 9px 11px;
-          border-inline-start: 2px solid #61758a;
-          background: #f3f4f4;
-          color: #45566a;
-          font-size: 10px;
-          line-height: 1.8;
-        }
-        .warranty-endnote p { margin: 0; }
-        .warranty-signatures {
-          display: grid;
-          grid-template-columns: 1fr 1fr;
-          gap: 40px;
-          margin-top: 54px;
-          padding-inline: 8px;
-        }
-        .warranty-signature {
-          min-height: 62px;
-          padding-top: 30px;
-          border-top: 1px solid #87919a;
-          color: #425165;
-          font-size: 11px;
-          font-weight: 600;
-          text-align: center;
-        }
         .warranty-footer {
           display: flex;
           justify-content: space-between;
@@ -383,7 +349,6 @@ export default function WarrantyInvoiceDocument({
           .warranty-customer { grid-template-columns: 1fr; gap: 5px; }
           .warranty-table { min-width: 680px; }
           .warranty-total { grid-template-columns: minmax(110px, 1fr) minmax(180px, 45%); }
-          .warranty-signatures { gap: 20px; }
         }
         @media print {
           @page { size: A4; margin: 14mm; }
@@ -406,13 +371,13 @@ export default function WarrantyInvoiceDocument({
           }
           .warranty-content { padding: 7mm 0 0; }
           .warranty-paper::before { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
-          .warranty-date, .warranty-heading, .warranty-table thead, .warranty-total-label, .warranty-endnote {
+          .warranty-date, .warranty-heading, .warranty-table thead, .warranty-total-label {
             print-color-adjust: exact;
             -webkit-print-color-adjust: exact;
           }
           .warranty-table-wrap { overflow: visible; }
           .warranty-table { min-width: 0; }
-          .warranty-signatures, .warranty-invoice-meta, .warranty-customer, .warranty-total { break-inside: avoid; }
+          .warranty-invoice-meta, .warranty-customer, .warranty-total { break-inside: avoid; }
         }
       `}</style>
 
@@ -494,7 +459,6 @@ export default function WarrantyInvoiceDocument({
                           </span>
                           <span className="warranty-subtext">الضمان: {formatWarranty(item.warrantyMonths)}</span>
                           <span className="warranty-subtext">ينتهي: {formatDate(item.warrantyExpiresOn)}</span>
-                          {item.sku && <span className="warranty-subtext">رمز المنتج: <bdi dir="ltr">{item.sku}</bdi></span>}
                         </span>
                       </td>
                       <td>
@@ -529,20 +493,6 @@ export default function WarrantyInvoiceDocument({
                 </span>
               </div>
             </div>
-            {typeof exchangeRateLyd === "number" && Number.isFinite(exchangeRateLyd) && exchangeRateLyd > 0 && (
-              <p className="warranty-rate">
-                سعر الصرف المسجل: 1 USD = {formatAmount(exchangeRateLyd, "LYD")}
-              </p>
-            )}
-          </section>
-
-          <div className="warranty-endnote">
-            <p>يرجى الاحتفاظ بهذه الفاتورة لإثبات الضمان، وإبرازها عند طلب الصيانة. القيم التاريخية غير المتاحة موضحة كما هي دون تقدير.</p>
-          </div>
-
-          <section className="warranty-signatures" aria-label="التوقيع والختم">
-            <div className="warranty-signature">التوقيع والختم</div>
-            <div className="warranty-signature">توقيع الزبون</div>
           </section>
 
           <footer className="warranty-footer">

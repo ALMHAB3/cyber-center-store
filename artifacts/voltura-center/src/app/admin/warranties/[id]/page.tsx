@@ -170,7 +170,6 @@ export default async function WarrantyInvoicePage({ params }: PageProps<"/admin/
         currency={asCurrency(invoice.currency)}
         totalLyd={totalLyd}
         totalUsd={totalUsd}
-        exchangeRateLyd={exchangeRateLyd}
       />
     </div>
   );
