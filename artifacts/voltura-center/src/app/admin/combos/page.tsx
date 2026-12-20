@@ -2,6 +2,7 @@ import { AdminPageHeader } from "@/components/admin/ui";
 import { ComboOfferManager, type ComboAdminOffer, type ComboAdminProduct } from "@/components/admin/combo-offer-manager";
 import { hasAdminPermission } from "@/lib/admin-permissions";
 import { getAdminDataClient, requireAdminPermission } from "@/lib/auth";
+import { getUsdRate } from "@/lib/currency-server";
 
 export const metadata = { title: "عروض الكومبو" };
 
@@ -37,11 +38,12 @@ type OfferItemRow = {
 export default async function CombosPage() {
   const current = await requireAdminPermission("combos", "view");
   const supabase = await getAdminDataClient("combos");
-  const [productsResult, offersResult, itemsResult] = await Promise.all([
+  const [productsResult, costsResult, offersResult, itemsResult, rate] = await Promise.all([
     supabase
       .from("products")
       .select("id,name,price,sale_price,price_usd,discount_percent,unassigned_stock,is_active,product_variants(id,color_name,stock,is_active)")
       .order("name"),
+    supabase.from("product_costs").select("product_id,cost_usd"),
     supabase
       .from("bundle_offers")
       .select("id,name,description,price_lyd,price_usd,is_active")
@@ -50,12 +52,14 @@ export default async function CombosPage() {
       .from("bundle_offer_items")
       .select("id,bundle_id,product_id,variant_id,quantity")
       .order("id"),
+    getUsdRate(),
   ]);
-  if (productsResult.error || offersResult.error || itemsResult.error) {
+  if (productsResult.error || costsResult.error || offersResult.error || itemsResult.error) {
     throw new Error("تعذّر تحميل بيانات عروض الكومبو.");
   }
 
   const rows = (productsResult.data ?? []) as unknown as ProductRow[];
+  const costsByProduct = new Map((costsResult.data ?? []).map((cost) => [cost.product_id, Number(cost.cost_usd)]));
   const products: ComboAdminProduct[] = rows
     .filter((product) => product.is_active)
     .map((product) => ({
@@ -65,6 +69,7 @@ export default async function CombosPage() {
       sale_price: product.sale_price,
       price_usd: Number(product.price_usd),
       discount_percent: product.discount_percent,
+      cost_usd: costsByProduct.get(product.id) ?? null,
       unassigned_stock: product.unassigned_stock,
       variants: product.product_variants
         .filter((variant) => variant.is_active)
@@ -97,11 +102,12 @@ export default async function CombosPage() {
     <div className="flex flex-col gap-6">
       <AdminPageHeader
         title="عروض الكومبو"
-        description="اجمع منتجات معاً وحدد سعر عرض بالدينار والدولار. يطبّق الخصم تلقائياً عند اكتمال مكونات العرض في السلة."
+        description="اجمع المنتجات وحدد سعر الكومبو بالدولار. يعرض النظام مجموع القطع والتوفير والربح، ويحسب سعر الدينار بسعر الصرف الحالي."
       />
       <ComboOfferManager
         products={products}
         offers={offers}
+        rate={rate}
         permissions={{
           create: hasAdminPermission(current.profile?.admin_permissions, "combos", "create"),
           edit: hasAdminPermission(current.profile?.admin_permissions, "combos", "edit"),

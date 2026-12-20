@@ -6,6 +6,7 @@ import { Plus, Save, Tag, Trash2 } from "lucide-react";
 import { deactivateComboOffer, saveComboOffer, type ComboActionState } from "@/app/actions/combos";
 import { Button } from "@/components/ui/button";
 import { FormMessage } from "@/components/ui/form";
+import { formatUsd, lydFromUsd, usdAfterDiscount } from "@/lib/currency";
 
 export type ComboAdminProduct = {
   id: number;
@@ -14,6 +15,7 @@ export type ComboAdminProduct = {
   sale_price: number;
   price_usd: number;
   discount_percent: number;
+  cost_usd: number | null;
   unassigned_stock: number;
   variants: { id: number; color_name: string; stock: number }[];
 };
@@ -34,10 +36,12 @@ const inputClass = "h-11 w-full rounded-xl border border-border bg-background px
 function ComboEditor({
   products,
   offer,
+  rate,
   onSaved,
 }: {
   products: ComboAdminProduct[];
   offer: ComboAdminOffer | null;
+  rate: number;
   onSaved: () => void;
 }) {
   const [state, formAction, pending] = useActionState<ComboActionState, FormData>(
@@ -47,7 +51,22 @@ function ComboEditor({
   const [items, setItems] = useState<DraftItem[]>(() =>
     (offer?.items ?? []).map((item, index) => ({ ...item, rowId: index + 1 })),
   );
+  const [priceUsd, setPriceUsd] = useState(String(offer?.price_usd ?? ""));
   const nextRowId = Math.max(0, ...items.map((item) => item.rowId)) + 1;
+  const selectedProducts = items.map((item) => ({
+    item,
+    product: products.find((candidate) => candidate.id === item.productId),
+  }));
+  const totalPieces = items.reduce((total, item) => total + item.quantity, 0);
+  const totalRegularUsd = selectedProducts.reduce((total, { item, product }) =>
+    total + (product ? usdAfterDiscount(product.price_usd, product.discount_percent) * item.quantity : 0), 0);
+  const totalCostUsd = selectedProducts.reduce((total, { item, product }) =>
+    total + (product?.cost_usd != null ? product.cost_usd * item.quantity : 0), 0);
+  const allCostsKnown = selectedProducts.every(({ product }) => product?.cost_usd != null);
+  const parsedPriceUsd = Number(priceUsd);
+  const hasValidPrice = Number.isFinite(parsedPriceUsd) && parsedPriceUsd > 0;
+  const savingUsd = hasValidPrice ? totalRegularUsd - parsedPriceUsd : 0;
+  const profitUsd = hasValidPrice ? parsedPriceUsd - totalCostUsd : 0;
 
   useEffect(() => {
     if (state.ok) onSaved();
@@ -155,16 +174,50 @@ function ComboEditor({
         </button>
       </fieldset>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <label className="grid gap-1.5 text-sm font-semibold">
-          سعر الكومبو بالدينار
-          <input name="priceLyd" type="number" min={1} step={1} required defaultValue={offer?.price_lyd ?? ""} className={inputClass} />
-        </label>
+      <input type="hidden" name="priceUsd" value={priceUsd} />
+      <div className="grid gap-3 rounded-2xl border border-border bg-surface-2/60 p-4 sm:grid-cols-2">
+        <div className="rounded-xl bg-surface p-3">
+          <p className="text-xs font-semibold text-muted">إجمالي القطع</p>
+          <p className="num mt-1 text-lg font-extrabold">{totalPieces} قطعة</p>
+        </div>
+        <div className="rounded-xl bg-surface p-3">
+          <p className="text-xs font-semibold text-muted">مجموع أسعار المنتجات بالدولار</p>
+          <p className="num mt-1 text-lg font-extrabold">{formatUsd(totalRegularUsd)}</p>
+        </div>
+
         <label className="grid gap-1.5 text-sm font-semibold">
           سعر الكومبو بالدولار
-          <input name="priceUsd" type="number" min={0.01} step={0.01} required defaultValue={offer?.price_usd ?? ""} className={inputClass} />
+          <input
+            type="number"
+            min={0.01}
+            step={0.01}
+            required
+            value={priceUsd}
+            onChange={(event) => setPriceUsd(event.target.value)}
+            className={inputClass}
+          />
         </label>
+        <div className="rounded-xl bg-surface p-3">
+          <p className="text-xs font-semibold text-muted">سعر الكومبو بالدينار بسعر الصرف الحالي</p>
+          <p className="num mt-1 text-lg font-extrabold">
+            {hasValidPrice && rate > 0 ? `${lydFromUsd(parsedPriceUsd, rate).toLocaleString("ar-LY")} د.ل` : "—"}
+          </p>
+        </div>
+        <div className="rounded-xl bg-surface p-3">
+          <p className="text-xs font-semibold text-muted">التوفير مقارنة بأسعار المنتجات</p>
+          <p className={`num mt-1 text-lg font-extrabold ${savingUsd > 0 ? "text-success" : savingUsd < 0 ? "text-danger" : ""}`}>
+            {hasValidPrice ? formatUsd(savingUsd) : "—"}
+          </p>
+        </div>
+        <div className="rounded-xl bg-surface p-3">
+          <p className="text-xs font-semibold text-muted">الربح بعد خصم تكلفة الشراء</p>
+          <p className={`num mt-1 text-lg font-extrabold ${profitUsd < 0 ? "text-danger" : "text-success"}`}>
+            {!hasValidPrice ? "—" : allCostsKnown ? formatUsd(profitUsd) : "غير محسوب"}
+          </p>
+          {!allCostsKnown && <p className="mt-1 text-xs text-muted">أدخل تكلفة الشراء لبعض المنتجات لاحتساب الربح.</p>}
+        </div>
       </div>
+      {rate <= 0 && <FormMessage tone="danger">سعر الصرف غير مضبوط؛ لا يمكن حساب سعر الكومبو بالدينار.</FormMessage>}
 
       <label className="flex items-center gap-2 text-sm font-semibold">
         <input name="isActive" type="checkbox" defaultChecked={offer?.is_active ?? true} className="size-4 accent-primary" />
@@ -172,7 +225,7 @@ function ComboEditor({
       </label>
 
       {state.message && <FormMessage tone={state.ok ? "success" : "danger"}>{state.message}</FormMessage>}
-      <Button type="submit" disabled={pending || products.length < 2} className="justify-self-start">
+      <Button type="submit" disabled={pending || products.length < 2 || rate <= 0} className="justify-self-start">
         <Save size={16} aria-hidden />
         {pending ? "جارٍ الحفظ…" : offer ? "حفظ التعديلات" : "إنشاء عرض الكومبو"}
       </Button>
@@ -184,10 +237,12 @@ function ComboEditor({
 export function ComboOfferManager({
   products,
   offers,
+  rate,
   permissions,
 }: {
   products: ComboAdminProduct[];
   offers: ComboAdminOffer[];
+  rate: number;
   permissions: { create: boolean; edit: boolean; deactivate: boolean };
 }) {
   const router = useRouter();
@@ -237,9 +292,29 @@ export function ComboOfferManager({
                   <p className="mt-1 line-clamp-2 text-xs text-muted">
                     {offer.items.map((item) => `${item.quantity} × ${item.productName}${item.variantName ? ` (${item.variantName})` : ""}`).join("، ")}
                   </p>
-                  <p className="num mt-1 text-sm font-semibold">
-                    {offer.price_lyd} د.ل <span className="mx-1 text-muted">·</span> {offer.price_usd.toFixed(2)} $
-                  </p>
+                  {(() => {
+                    const totals = offer.items.reduce((result, item) => {
+                      const product = products.find((candidate) => candidate.id === item.productId);
+                      if (!product) return { ...result, costsKnown: false };
+                      return {
+                        sale: result.sale + usdAfterDiscount(product.price_usd, product.discount_percent) * item.quantity,
+                        cost: result.cost + (product.cost_usd ?? 0) * item.quantity,
+                        costsKnown: result.costsKnown && product.cost_usd != null,
+                      };
+                    }, { sale: 0, cost: 0, costsKnown: true });
+                    return (
+                      <>
+                        <p className="num mt-1 text-sm font-semibold">
+                          {offer.price_lyd.toLocaleString("ar-LY")} د.ل <span className="mx-1 text-muted">·</span> {formatUsd(offer.price_usd)}
+                        </p>
+                        <p className="mt-1 text-xs text-muted">
+                          المجموع {formatUsd(totals.sale)}
+                          {" · "}التوفير {formatUsd(totals.sale - offer.price_usd)}
+                          {" · "}الربح {totals.costsKnown ? formatUsd(offer.price_usd - totals.cost) : "غير محسوب"}
+                        </p>
+                      </>
+                    );
+                  })()}
                 </div>
                 {permissions.edit && (
                   <Button type="button" variant="outline" size="sm" onClick={() => { setEditing(offer); setShowEditor(true); }}>
@@ -263,7 +338,7 @@ export function ComboOfferManager({
             <h2 className="font-bold">{editing ? "تعديل عرض الكومبو" : "إنشاء عرض كومبو"}</h2>
             <button type="button" onClick={() => setShowEditor(false)} className="text-sm text-muted hover:text-foreground">إغلاق</button>
           </div>
-          <ComboEditor key={editorKey} products={products} offer={editing} onSaved={refresh} />
+          <ComboEditor key={editorKey} products={products} offer={editing} rate={rate} onSaved={refresh} />
         </section>
       )}
     </div>

@@ -1,8 +1,11 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { Trash2 } from "lucide-react";
 import {
   createUsernameProductAdmin,
+  deleteUsernameProductAdmin,
   resetUsernameProductAdminPassword,
   updateAdminAccount,
 } from "@/app/actions/admin";
@@ -11,6 +14,7 @@ import { Field, FormMessage, Input } from "@/components/ui/form";
 import { AdminPermissionsEditor } from "@/components/admin/admin-permissions-editor";
 import { DEFAULT_ADMIN_PERMISSIONS } from "@/lib/admin-permissions";
 import type { Database } from "@/lib/supabase/database.types";
+import { toast } from "@/components/ui/toaster";
 
 type ManagerProfile = Pick<
   Database["public"]["Tables"]["profiles"]["Row"],
@@ -47,6 +51,22 @@ export function CreateProductAdminForm() {
 
 export function AdminManagerCard({ manager }: { manager: ManagerProfile }) {
   const [state, formAction, pending] = useActionState(updateAdminAccount, null);
+  const [deletePending, startDelete] = useTransition();
+  const router = useRouter();
+
+  function deleteManager() {
+    const accountName = manager.username || manager.full_name || "هذا المدير";
+    const confirmed = window.confirm(
+      `سيتم حذف حساب «${accountName}» نهائياً ومنعه من الدخول. قد تُحذف بيانات الحساب المرتبطة به، بينما تبقى السجلات المالية مع فصلها عن المدير. لا يمكن التراجع عن الحذف. هل تريد المتابعة؟`,
+    );
+    if (!confirmed) return;
+
+    startDelete(async () => {
+      const result = await deleteUsernameProductAdmin(manager.id);
+      toast(result.message, result.ok ? "success" : "danger");
+      if (result.ok) router.refresh();
+    });
+  }
 
   return (
     <form action={formAction} className="grid gap-4 rounded-2xl border border-border bg-surface p-4">
@@ -70,8 +90,12 @@ export function AdminManagerCard({ manager }: { manager: ManagerProfile }) {
       </div>
       <AdminPermissionsEditor value={manager.admin_permissions} idPrefix={`manager-${manager.id}`} />
       <div className="flex flex-wrap items-center gap-3">
-        <Button type="submit" variant="outline" disabled={pending}>
+        <Button type="submit" variant="outline" disabled={pending || deletePending}>
           {pending ? "جارٍ حفظ التعديلات…" : "حفظ بيانات المدير"}
+        </Button>
+        <Button type="button" variant="ghost" disabled={pending || deletePending} onClick={deleteManager} className="text-danger hover:bg-danger/10">
+          <Trash2 size={16} aria-hidden />
+          {deletePending ? "جارٍ حذف الحساب…" : "حذف المدير"}
         </Button>
         {!manager.username && <span className="text-xs text-warning">عيّن اسم مستخدم لهذا الحساب قبل استخدام الدخول باسم المستخدم.</span>}
       </div>

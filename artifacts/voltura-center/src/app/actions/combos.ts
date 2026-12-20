@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getAdminMutationClient } from "@/lib/auth";
 import { recordAdminAuditEvent } from "@/lib/admin-audit";
+import { lydFromUsd } from "@/lib/currency";
 
 export type ComboActionState = { ok: boolean; message: string; id?: number };
 
@@ -17,7 +18,6 @@ const offerSchema = z.object({
   id: z.number().int().positive().nullable(),
   name: z.string().trim().min(2, "اكتب اسم العرض").max(100),
   description: z.string().trim().max(500).nullable(),
-  priceLyd: z.number().int().positive("أدخل سعر الكومبو بالدينار"),
   priceUsd: z.number().positive("أدخل سعر الكومبو بالدولار"),
   isActive: z.boolean(),
   items: z.array(itemSchema).min(2, "أضف منتجين على الأقل").max(10, "الحد الأعلى 10 منتجات"),
@@ -55,7 +55,6 @@ export async function saveComboOffer(
     id: parseOptionalNumber(formData.get("id")),
     name: String(formData.get("name") ?? ""),
     description: String(formData.get("description") ?? "").trim() || null,
-    priceLyd: parseOptionalNumber(formData.get("priceLyd")),
     priceUsd: parseOptionalNumber(formData.get("priceUsd")),
     isActive: formData.get("isActive") === "on",
     items: rawItems,
@@ -64,11 +63,20 @@ export async function saveComboOffer(
 
   const offer = parsed.data;
   const { supabase } = await getAdminMutationClient("combos", offer.id ? "edit" : "create");
+  const { data: settings, error: settingsError } = await supabase
+    .from("store_settings")
+    .select("usd_to_lyd")
+    .eq("id", 1)
+    .maybeSingle();
+  const exchangeRate = Number(settings?.usd_to_lyd);
+  if (settingsError || !Number.isFinite(exchangeRate) || exchangeRate <= 0) {
+    return { ok: false, message: "تعذّر قراءة سعر الصرف الحالي." };
+  }
   const { data, error } = await supabase.rpc("admin_save_bundle_offer", {
     p_id: offer.id,
     p_name: offer.name,
     p_description: offer.description,
-    p_price_lyd: offer.priceLyd,
+    p_price_lyd: lydFromUsd(offer.priceUsd, exchangeRate),
     p_price_usd: offer.priceUsd,
     p_starts_at: null,
     p_ends_at: null,
@@ -81,7 +89,7 @@ export async function saveComboOffer(
   });
   if (error || data === null) {
     return { ok: false, message: error?.message.includes("سعر الكومبو")
-      ? "يجب أن يكون سعر الكومبو أقل من مجموع أسعار المنتجات بالعملتين."
+      ? "يجب أن يكون سعر الكومبو أقل من مجموع أسعار المنتجات بالدولار."
       : "تعذّر حفظ العرض. تحقق من المنتجات والأسعار والمخزون." };
   }
 

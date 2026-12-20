@@ -45,12 +45,12 @@ export default async function HomePage() {
 
       <HeroSlider banners={banners} />
 
-      {combos.length > 0 && (
-        <section className="rounded-3xl border border-border bg-surface p-4 sm:p-6">
-          <SectionHeader eyebrow="سعر خاص عند شراء المنتجات معاً" title="عروض الكومبو" href="/offers" linkLabel="كل العروض" />
-          <ComboOfferGrid offers={combos} />
-        </section>
-      )}
+      <section className="rounded-3xl border border-border bg-surface p-4 sm:p-6">
+        <SectionHeader eyebrow="سعر خاص عند شراء المنتجات معاً" title="عروض الكومبو" href="/offers" linkLabel="كل العروض" />
+        {combos.length > 0
+          ? <ComboOfferGrid offers={combos} />
+          : <p className="rounded-2xl border border-dashed border-border px-4 py-8 text-center text-sm text-muted">لا توجد عروض كومبو متاحة حالياً.</p>}
+      </section>
 
       <section>
         <SectionHeader eyebrow="تسوّق حسب القسم" title="الأقسام" href="/products" linkLabel="كل المنتجات" />

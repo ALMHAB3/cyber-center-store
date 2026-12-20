@@ -48,7 +48,7 @@ function ComboOfferCard({ offer }: { offer: ComboOffer }) {
           </div>
           {savings > 0 && (
             <span className="shrink-0 rounded-full bg-success/10 px-2.5 py-1 text-xs font-bold text-success">
-              وفّر {money.format(savings)}
+              توفيرك {money.format(savings)}
             </span>
           )}
         </div>
@@ -78,15 +78,23 @@ function ComboOfferCard({ offer }: { offer: ComboOffer }) {
         </ul>
       </div>
 
-      <div className="mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-border bg-surface-2/60 p-4">
-        <div className="num flex flex-col">
-          {regularPrice > comboPrice && <span className="text-xs text-muted line-through">{money.format(regularPrice)}</span>}
-          <span className="text-lg font-extrabold text-sale">{money.format(comboPrice)}</span>
+      <div className="mt-auto border-t border-border bg-surface-2/60 p-4">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div className="num flex flex-col">
+            {regularPrice > comboPrice && <span className="text-xs text-muted line-through">{money.format(regularPrice)}</span>}
+            <span className="text-lg font-extrabold text-sale">{money.format(comboPrice)}</span>
+          </div>
+          <Button type="button" size="sm" onClick={addCombo} disabled={!canAdd} aria-live="polite">
+            {added ? <Check size={16} aria-hidden /> : <ShoppingCart size={16} aria-hidden />}
+            {added ? "أضيف إلى السلة" : canAdd ? "أضف الكومبو" : "الكمية غير متوفرة"}
+          </Button>
         </div>
-        <Button type="button" size="sm" onClick={addCombo} disabled={!canAdd} aria-live="polite">
-          {added ? <Check size={16} aria-hidden /> : <ShoppingCart size={16} aria-hidden />}
-          {added ? "أضيف إلى السلة" : canAdd ? "أضف الكومبو" : "الكمية غير متوفرة"}
-        </Button>
+        {savings > 0 && (
+          <div className="mt-3 flex items-center justify-between gap-3 rounded-xl bg-success/10 px-3 py-2 text-sm text-success">
+            <span className="font-semibold">وفّرت عند شراء الكومبو</span>
+            <span className="num font-extrabold">{money.format(savings)}</span>
+          </div>
+        )}
       </div>
     </article>
   );

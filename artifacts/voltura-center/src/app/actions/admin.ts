@@ -176,6 +176,43 @@ export async function updateAdminAccount(_previous: ActionResult | null, formDat
   return { ok: true, message: "تم تحديث بيانات المدير وصلاحياته." };
 }
 
+export async function deleteUsernameProductAdmin(id: string): Promise<ActionResult> {
+  const current = await requireAdmin();
+  const parsedId = z.string().uuid("حساب المدير غير صالح").safeParse(id);
+  if (!parsedId.success) return { ok: false, message: parsedId.error.issues[0].message };
+  if (parsedId.data === current.user.id) {
+    return { ok: false, message: "لا يمكنك حذف حسابك الحالي من هذه الصفحة." };
+  }
+
+  const service = createServiceRoleClient(current.user.id);
+  const { data: manager, error: lookupError } = await service
+    .from("profiles")
+    .select("id,full_name,username")
+    .eq("id", parsedId.data)
+    .eq("role", "admin")
+    .eq("is_owner", false)
+    .maybeSingle();
+  if (lookupError || !manager) return { ok: false, message: "لم يتم العثور على حساب مدير إضافي قابل للحذف." };
+
+  const { error: deleteError } = await service.auth.admin.deleteUser(manager.id);
+  if (deleteError) return { ok: false, message: "تعذّر حذف حساب المدير." };
+
+  revalidatePath("/admin/admins");
+  revalidatePath("/", "layout");
+  try {
+    await recordAdminAuditEvent({
+      action: "ADMIN_ACTION",
+      entityType: "admin_account",
+      entityId: manager.id,
+      summary: "حذف حساب مدير",
+      metadata: { username: manager.username, full_name: manager.full_name },
+    });
+    return { ok: true, message: "تم حذف حساب المدير نهائياً." };
+  } catch {
+    return { ok: true, message: "تم حذف الحساب، لكن تعذّر تسجيل العملية في سجل التدقيق." };
+  }
+}
+
 export async function resetUsernameProductAdminPassword(_previous: ActionResult | null, formData: FormData): Promise<ActionResult> {
   const current = await requireAdmin();
   const parsed = z.object({
