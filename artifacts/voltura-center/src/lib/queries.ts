@@ -100,6 +100,19 @@ export async function getProductCards(
   return ((data ?? []) as unknown as CardRow[]).map(toCard);
 }
 
+export const getQuantityOfferProducts = cache(async (limit = 6): Promise<ProductCardData[]> => {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("products")
+    .select(CARD_SELECT)
+    .eq("is_active", true)
+    .not("quantity_offer_min_quantity", "is", null)
+    .gt("stock", 0)
+    .order("quantity_offer_min_quantity", { ascending: true })
+    .limit(limit);
+  return ((data ?? []) as unknown as CardRow[]).map(toCard);
+});
+
 export async function getComingSoonProducts(limit = 6) {
   const supabase = createServiceRoleClient();
   const { data } = await supabase

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { ProductListing } from "@/components/listing/product-listing";
 import { ComboOfferGrid } from "@/components/store/combo-offer-grid";
 import { SectionHeader } from "@/components/ui/section-header";
-import { getComboOffers } from "@/lib/queries";
+import { getComboOffers, getQuantityOfferProducts } from "@/lib/queries";
 
 export const metadata: Metadata = {
   title: "العروض",
@@ -11,13 +11,13 @@ export const metadata: Metadata = {
 };
 
 export default async function OffersPage({ searchParams }: PageProps<"/offers">) {
-  const combos = await getComboOffers();
+  const [combos, quantityOffers] = await Promise.all([getComboOffers(), getQuantityOfferProducts(6)]);
   return (
     <>
-      {combos.length > 0 && (
+      {(combos.length > 0 || quantityOffers.length > 0) && (
         <section className="mx-auto mt-5 max-w-7xl px-4 lg:px-6">
-          <SectionHeader eyebrow="سعر خاص عند شراء المنتجات معاً" title="عروض الكومبو" />
-          <ComboOfferGrid offers={combos} />
+          <SectionHeader eyebrow="كومبو وخصومات عند شراء كمية" title="عروض الكومبو والكمية" />
+          <ComboOfferGrid offers={combos} quantityOffers={quantityOffers} />
         </section>
       )}
       <ProductListing

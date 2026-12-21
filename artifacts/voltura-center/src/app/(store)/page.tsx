@@ -1,5 +1,5 @@
 import { Flame } from "lucide-react";
-import { getBanners, getBrands, getCategories, getComboOffers, getComingSoonProducts, getNextOfferEnd, getProductCards } from "@/lib/queries";
+import { getBanners, getBrands, getCategories, getComboOffers, getComingSoonProducts, getNextOfferEnd, getProductCards, getQuantityOfferProducts } from "@/lib/queries";
 import { HeroSlider } from "@/components/home/hero-slider";
 import { CategoryGrid } from "@/components/home/category-grid";
 import { Features } from "@/components/home/features";
@@ -13,7 +13,7 @@ import { site } from "@/lib/site";
 import { jsonLd } from "@/lib/json-ld";
 
 export default async function HomePage() {
-  const [banners, categories, brands, offers, latest, bestsellers, featured, offerEnd, combos, comingSoon] = await Promise.all([
+  const [banners, categories, brands, offers, latest, bestsellers, featured, offerEnd, combos, quantityOffers, comingSoon] = await Promise.all([
     getBanners(),
     getCategories(),
     getBrands(),
@@ -23,6 +23,7 @@ export default async function HomePage() {
     getProductCards("featured", 8),
     getNextOfferEnd(),
     getComboOffers(),
+    getQuantityOfferProducts(6),
     getComingSoonProducts(),
   ]);
 
@@ -46,10 +47,10 @@ export default async function HomePage() {
       <HeroSlider banners={banners} />
 
       <section className="rounded-3xl border border-border bg-surface p-4 sm:p-6">
-        <SectionHeader eyebrow="سعر خاص عند شراء المنتجات معاً" title="عروض الكومبو" href="/offers" linkLabel="كل العروض" />
-        {combos.length > 0
-          ? <ComboOfferGrid offers={combos} />
-          : <p className="rounded-2xl border border-dashed border-border px-4 py-8 text-center text-sm text-muted">لا توجد عروض كومبو متاحة حالياً.</p>}
+        <SectionHeader eyebrow="كومبو وخصومات عند شراء كمية" title="عروض الكومبو والكمية" href="/offers" linkLabel="كل العروض" />
+        {combos.length > 0 || quantityOffers.length > 0
+          ? <ComboOfferGrid offers={combos} quantityOffers={quantityOffers} />
+          : <p className="rounded-2xl border border-dashed border-border px-4 py-8 text-center text-sm text-muted">لا توجد عروض كومبو أو عروض كمية متاحة حالياً.</p>}
       </section>
 
       <section>
