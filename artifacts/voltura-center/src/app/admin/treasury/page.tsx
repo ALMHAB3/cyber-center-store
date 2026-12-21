@@ -76,6 +76,8 @@ type TreasuryAccount = {
   outgoing: number;
   balance: number;
   balance_lyd: number;
+  has_transactions?: boolean;
+  latest_movement_on?: string | null;
 };
 
 type TreasuryEntry = {
@@ -253,7 +255,7 @@ export default async function TreasuryPage() {
   const supabase = await getAdminDataClient("treasury");
   const today = todayInTripoli();
   const ranges = lastSixMonthRanges(today);
-  const [reportResponse, balancesResponse, incomeResponse, periodResponses, externalIncomeForChart, receiptsResponse, expensePaymentsResponse, externalSalesResponse, externalSaleCustomersResponse, orderPaymentsResponse] = await Promise.all([
+  const [reportResponse, balancesResponse, incomeResponse, periodResponses, externalIncomeForChart, receiptsResponse, expensePaymentsResponse, externalSalesResponse, externalSaleCustomersResponse, orderPaymentsResponse, latestTreasuryMovementResponse] = await Promise.all([
     supabase.rpc("admin_treasury_report"),
     supabase.rpc("admin_treasury_account_balances"),
     supabase.from("accounting_external_income").select("*").order("received_on", { ascending: false }).order("created_at", { ascending: false }).limit(40),
@@ -264,13 +266,26 @@ export default async function TreasuryPage() {
     supabase.rpc("admin_external_sales_report", { p_from: ranges[0].from, p_to: today }),
     supabase.from("manual_sales").select("id,customer_name,customer_phone,customer_city,payment_method").gte("sale_date", ranges[0].from).lte("sale_date", today).order("sale_date", { ascending: false }).limit(40),
     supabase.from("orders").select("id,order_number,total,payment_method,payment_received_at").not("payment_received_at", "is", null).order("payment_received_at", { ascending: false }).limit(40),
+    supabase.from("treasury_transactions").select("effective_on").order("effective_on", { ascending: false }).limit(1).maybeSingle(),
   ]);
   const rawReport = reportResponse.data as unknown;
   const report = (Array.isArray(rawReport) ? rawReport[0] : rawReport) as TreasuryReport | null;
   const balancesRaw = balancesResponse.data as unknown;
   const treasuryAccounts = (Array.isArray(balancesRaw) ? balancesRaw : []) as TreasuryAccount[];
   const totalAccountsLyd = treasuryAccounts.reduce((sum, account) => sum + num(account.balance_lyd), 0);
-  const openingBalancesLocked = treasuryAccounts.some((account) => num(account.income) > 0 || num(account.outgoing) > 0);
+  const latestTreasuryMovementOn = [
+    latestTreasuryMovementResponse.data?.effective_on ?? null,
+    ...treasuryAccounts.map((account) => account.latest_movement_on ?? null),
+  ]
+    .filter((date): date is string => Boolean(date))
+    .sort()
+    .at(-1) ?? null;
+  const openingBalancesHaveHistory = Boolean(latestTreasuryMovementOn)
+    || treasuryAccounts.some((account) => account.has_transactions
+      ?? (num(account.income) > 0 || num(account.outgoing) > 0));
+  const nextOpeningDate = latestTreasuryMovementOn
+    ? new Date(new Date(`${latestTreasuryMovementOn}T00:00:00Z`).getTime() + 86400000).toISOString().slice(0, 10)
+    : today;
   const reportError = reportResponse.error;
   const income = (incomeResponse.data ?? []) as ExternalIncome[];
   const externalSalesReport = externalSalesResponse.data as unknown as {
@@ -310,7 +325,7 @@ export default async function TreasuryPage() {
     summarizeSupplierPayments(receipt, supplierPaymentsByReceipt.get(receipt.id) ?? []).totalDue > 0);
   const supplierNames = new Map((suppliersResponse.data ?? []).map((supplier) => [supplier.id, supplier.name]));
   const expenses = new Map((expensesResponse.data ?? []).map((expense) => [expense.id, expense]));
-  const recordsError = receiptsResponse.error ?? expensePaymentsResponse.error ?? supplierPaymentsResponse.error ?? suppliersResponse.error ?? expensesResponse.error ?? externalSalesResponse.error ?? externalSaleCustomersResponse.error ?? orderPaymentsResponse.error;
+  const recordsError = receiptsResponse.error ?? expensePaymentsResponse.error ?? supplierPaymentsResponse.error ?? suppliersResponse.error ?? expensesResponse.error ?? externalSalesResponse.error ?? externalSaleCustomersResponse.error ?? orderPaymentsResponse.error ?? latestTreasuryMovementResponse.error;
   const receiptById = new Map(receipts.map((receipt) => [receipt.id, receipt]));
   const externalSaleCustomers = new Map((externalSaleCustomersResponse.data ?? []).map((sale) => [sale.id, sale]));
   const treasuryEntries = [
@@ -488,6 +503,7 @@ export default async function TreasuryPage() {
                     <div className="flex items-center gap-2 text-xs text-muted"><Landmark size={15} aria-hidden /> {account.name}</div>
                     <p className="num mt-2 font-bold">{account.currency === "USD" ? originalUsd(account.balance) : formatPrice(account.balance)}</p>
                     {account.currency === "USD" && <p className="num mt-1 text-xs text-muted">{formatPrice(account.balance_lyd)}</p>}
+                    <p className="mt-2 text-[11px] text-muted">بداية الرصيد: {formatDate(account.opening_on)}</p>
                   </div>
                 ))}
                 <div className="bg-surface p-4 sm:p-5">
@@ -509,19 +525,30 @@ export default async function TreasuryPage() {
           )}
 
           <Panel title="الأرصدة الافتتاحية للحسابات">
-            {openingBalancesLocked ? (
+            {openingBalancesHaveHistory && !current.isOwner ? (
               <p className="p-4 text-sm leading-6 text-muted">
-                سُجّلت حركات في الخزينة؛ لذلك أصبحت الأرصدة الافتتاحية مقفلة حتى لا يتغير سجل الحسابات بأثر رجعي.
+                توجد حركات مالية سابقة؛ لذلك لا يستطيع المدير تغيير الأرصدة الافتتاحية. يستطيع المالك إعادة تسجيلها مع تاريخ جديد، مع إبقاء الحركات القديمة في سجلها.
               </p>
-            ) : !canEdit ? (
+            ) : !canEdit && !current.isOwner ? (
               <p className="p-4 text-sm leading-6 text-muted">حسابك يتيح مشاهدة الأرصدة دون تعديلها.</p>
             ) : (
               <div className="p-4">
-                <p className="mb-4 text-xs leading-5 text-muted">
-                  أدخل المبالغ المتوفرة عند بدء النظام. بعد تسجيل أول حركة، لا يمكن تعديل هذه القيم.
+                <p className="mb-2 text-xs leading-5 text-muted">
+                  رصيد الحساب = الرصيد الافتتاحي + الحركات بتاريخ بداية الرصيد أو بعده. الحركات الأقدم تبقى في السجل، لكنها لا تدخل في الرصيد بعد إعادة التسجيل.
                 </p>
-                <EntityForm action={saveTreasuryOpeningBalances} submitLabel="حفظ الأرصدة الافتتاحية">
-                  <TextField prefix="treasury-opening" name="openingOn" label="تاريخ بداية الأرصدة" type="date" defaultValue={today} />
+                {openingBalancesHaveHistory && (
+                  <p className="mb-4 rounded-lg border border-warning/30 bg-warning/10 p-3 text-xs leading-5 text-muted">
+                    إعادة التسجيل ستصفّر القيم القديمة ثم تحفظ الأرقام التي تدخلها في عملية واحدة، مع تسجيل الخطوتين في سجل التدقيق. آخر حركة مسجلة: {formatDate(latestTreasuryMovementOn ?? today)}. أقرب تاريخ بداية مسموح: {formatDate(nextOpeningDate)}. ستبقى جميع الحركات والفواتير والمخزون كما هي.
+                  </p>
+                )}
+                <EntityForm
+                  action={saveTreasuryOpeningBalances}
+                  submitLabel={openingBalancesHaveHistory ? "تصفير وإعادة تسجيل الأرصدة" : "حفظ الأرصدة الافتتاحية"}
+                  confirmMessage={openingBalancesHaveHistory
+                    ? "سيصفّر النظام الأرصدة الافتتاحية القديمة ثم يسجل القيم الجديدة وتاريخها داخل معاملة واحدة. ستبقى الحركات والفواتير والمخزون دون حذف، وستبقى الحركات السابقة لتاريخ البداية في السجل دون احتسابها ضمن الرصيد الجديد. هل تريد المتابعة؟"
+                    : undefined}
+                >
+                  <TextField prefix="treasury-opening" name="openingOn" label="تاريخ بداية الأرصدة" type="date" defaultValue={openingBalancesHaveHistory ? nextOpeningDate : today} />
                   <TextField prefix="treasury-opening" name="northAfricaBank" label="مصرف شمال أفريقيا · LYD" type="number" step="1" defaultValue={treasuryAccounts.find((account) => account.id === "north_africa_bank")?.opening_balance ?? 0} ltr />
                   <TextField prefix="treasury-opening" name="nationalCommercialBank" label="المصرف التجاري الوطني · LYD" type="number" step="1" defaultValue={treasuryAccounts.find((account) => account.id === "national_commercial_bank")?.opening_balance ?? 0} ltr />
                   <TextField prefix="treasury-opening" name="cashLyd" label="النقد بالدينار · LYD" type="number" step="1" defaultValue={treasuryAccounts.find((account) => account.id === "cash_lyd")?.opening_balance ?? 0} ltr />

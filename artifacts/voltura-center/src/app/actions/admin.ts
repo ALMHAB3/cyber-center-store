@@ -1083,7 +1083,7 @@ export async function saveTreasuryOpeningBalances(_: ActionResult | null, fd: Fo
   revalidatePath("/admin/treasury");
   revalidatePath("/admin/accounting");
   revalidatePath("/admin/reports");
-  return { ok: true, message: "تم حفظ أرصدة الحسابات الافتتاحية" };
+  return { ok: true, message: "تم حفظ الأرصدة الافتتاحية وتاريخ سريانها مع الاحتفاظ بالحركات السابقة." };
 }
 
 export async function saveTreasuryReceivables(_: ActionResult | null, fd: FormData): Promise<ActionResult> {

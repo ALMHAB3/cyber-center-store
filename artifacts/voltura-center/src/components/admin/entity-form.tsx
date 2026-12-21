@@ -11,11 +11,13 @@ export function EntityForm({
   children,
   submitLabel = "حفظ",
   resetOnSuccess = false,
+  confirmMessage,
 }: {
   action: (state: ActionResult | null, fd: FormData) => Promise<ActionResult>;
   children: ReactNode;
   submitLabel?: string;
   resetOnSuccess?: boolean;
+  confirmMessage?: string;
 }) {
   const [state, formAction, pending] = useActionState(action, null);
   const ref = useRef<HTMLFormElement>(null);
@@ -23,7 +25,14 @@ export function EntityForm({
     if (state?.ok && resetOnSuccess) ref.current?.reset();
   }, [state, resetOnSuccess]);
   return (
-    <form ref={ref} action={formAction} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+    <form
+      ref={ref}
+      action={formAction}
+      onSubmit={(event) => {
+        if (confirmMessage && !window.confirm(confirmMessage)) event.preventDefault();
+      }}
+      className="grid grid-cols-1 gap-4 sm:grid-cols-2"
+    >
       {children}
       {state && (
         <div className="sm:col-span-2">

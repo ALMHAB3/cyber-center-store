@@ -12,3 +12,4 @@
 - [Shipment cost correction](shipment-cost-correction.md) — allow one financial correction per received shipment, but never after its stock has moved out.
 - [Supplier payment categories](supplier-payment-categories.md) — separate goods from freight and keep legacy totals unclassified until verified.
 - [Supabase owner-only RPC guards](supabase-owner-guards.md) — verify production owner helpers exist; otherwise validate the owner profile explicitly.
+- [Treasury opening balance reset](treasury-opening-balance-reset.md) — rebase opening balances by date, preserve all movements, and avoid counting old transactions twice.
