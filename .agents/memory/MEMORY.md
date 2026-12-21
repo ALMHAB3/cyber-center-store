@@ -10,3 +10,4 @@
 - [Temporary PostgreSQL tests](temporary-postgres-tests.md) — isolate local clusters with a temp socket and explicit `PGHOST`/`PGPORT` to avoid the shared database.
 - [Warranty PDF rendering](warranty-pdf-rendering.md) — render the RTL invoice as a PDF image to preserve Arabic shaping; its text is not selectable.
 - [Shipment cost correction](shipment-cost-correction.md) — allow one financial correction per received shipment, but never after its stock has moved out.
+- [Supplier payment categories](supplier-payment-categories.md) — separate goods from freight and keep legacy totals unclassified until verified.

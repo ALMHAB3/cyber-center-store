@@ -27,9 +27,96 @@ volatile
 security definer
 set search_path = ''
 as $$
+declare
+  v_receipt public.inventory_receipts%rowtype;
+  v_paid bigint;
+  v_due bigint;
+  v_amount_lyd bigint;
+  v_amount_usd numeric(20, 2);
+  v_rate numeric(10, 4);
+  v_account public.treasury_accounts;
+  v_payment_id bigint;
+  v_balance numeric(20, 2);
 begin
   if not public.is_admin() then raise exception 'غير مصرح'; end if;
-  raise exception 'حدّث الصفحة وحدد هل الدفعة للبضاعة أم للشحن والتخليص';
+  if p_amount is null or p_amount <= 0 or p_amount > 1000000000000
+     or p_currency is null or p_currency not in ('USD', 'LYD')
+     or p_paid_on is null or char_length(coalesce(p_notes, '')) > 500 then
+    raise exception 'تحقق من بيانات دفعة المورد';
+  end if;
+  if (p_currency = 'USD' and round(p_amount, 2) <> p_amount)
+     or (p_currency = 'LYD' and p_amount <> trunc(p_amount)) then
+    raise exception 'تحقق من دقة المبلغ حسب العملة';
+  end if;
+
+  select * into v_account
+  from public.treasury_accounts
+  where id = p_account_id
+  for update;
+  if not found or v_account.currency <> p_currency then raise exception 'اختر حساباً بعملة الدفعة'; end if;
+  if p_paid_on < v_account.opening_on then raise exception 'تاريخ الدفعة يسبق بداية الحساب'; end if;
+
+  select v_account.opening_balance
+       + coalesce(sum(transaction.amount_original) filter (where transaction.direction = 'in'), 0)
+       - coalesce(sum(transaction.amount_original) filter (where transaction.direction = 'out'), 0)
+    into v_balance
+  from public.treasury_transactions transaction
+  where transaction.account_id = p_account_id;
+  v_balance := coalesce(v_balance, v_account.opening_balance);
+  if v_balance < p_amount then raise exception 'الرصيد المتاح في هذا الحساب لا يكفي'; end if;
+
+  select * into v_receipt
+  from public.inventory_receipts
+  where id = p_receipt_id
+  for update;
+  if not found then raise exception 'الشحنة غير موجودة'; end if;
+  if v_receipt.status <> 'received' then
+    raise exception 'حدّث الصفحة لتحديد دفعة البضاعة؛ لا نسجل دفعة غير مصنفة قبل الوصول';
+  end if;
+
+  select usd_to_lyd into v_rate from public.store_settings where id = 1;
+  if coalesce(v_rate, 0) <= 0 then raise exception 'سعر الصرف غير مضبوط'; end if;
+  select coalesce(sum(amount_lyd), 0) into v_paid
+  from public.supplier_payments
+  where receipt_id = p_receipt_id;
+  v_due := coalesce(v_receipt.total_cost_lyd, 0)
+    - coalesce(v_receipt.paid_before_system_lyd, 0)
+    - v_paid;
+  if v_due <= 0 then raise exception 'الشحنة مسددة بالكامل'; end if;
+
+  if p_currency = 'USD' then
+    v_amount_usd := p_amount::numeric(20, 2);
+    v_amount_lyd := round(p_amount * v_rate)::bigint;
+    if v_amount_lyd > v_due then raise exception 'المبلغ بالدولار يتجاوز الرصيد المتبقي بعد التحويل'; end if;
+  else
+    v_amount_usd := null;
+    v_amount_lyd := p_amount::bigint;
+    if v_amount_lyd > v_due then raise exception 'المبلغ بالدينار يتجاوز الرصيد المتبقي'; end if;
+  end if;
+  if v_amount_lyd <= 0 then raise exception 'المبلغ أصغر من الحد الذي يمكن تسجيله بالدينار'; end if;
+
+  insert into public.supplier_payments (
+    receipt_id, amount_lyd, amount_usd, exchange_rate, paid_on,
+    payment_method, bank_name, notes, created_by, treasury_account_id, payment_type
+  ) values (
+    p_receipt_id, v_amount_lyd, v_amount_usd, v_rate, p_paid_on,
+    case when p_account_id in ('cash_lyd', 'cash_usd')
+      then 'cash'::public.payment_method
+      else 'bank_transfer'::public.payment_method end,
+    case when p_account_id in ('cash_lyd', 'cash_usd') then null else v_account.name end,
+    nullif(trim(p_notes), ''), auth.uid(), p_account_id, 'unclassified'
+  ) returning id into v_payment_id;
+
+  insert into public.treasury_transactions (
+    account_id, effective_on, direction, amount_original, amount_lyd,
+    source_type, source_ref, notes, created_by
+  ) values (
+    p_account_id, p_paid_on, 'out', p_amount, v_amount_lyd,
+    'supplier_payment', v_payment_id::text,
+    coalesce(v_receipt.invoice_ref, 'فاتورة مورد') || ' · المورد ' || v_receipt.supplier_id::text,
+    auth.uid()
+  );
+  return v_payment_id;
 end;
 $$;
 
