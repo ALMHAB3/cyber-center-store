@@ -136,19 +136,20 @@ export default async function EditPurchaseReceiptPage({ params }: PageProps<"/ad
         receivedOn={receipt.received_on}
         shippingCostUsd={Number(receipt.shipping_cost_usd ?? 0)}
         customsCostUsd={Number(receipt.customs_cost_usd ?? 0)}
+        invoiceCurrency={receipt.supplier_invoice_currency === "CNY" ? "CNY" : "USD"}
+        invoiceExchangeRate={Number(receipt.supplier_invoice_fx_rate_cny_per_usd ?? 1)}
         notes={receipt.notes ?? ""}
         items={items.map((item) => {
           const product = productsById.get(item.product_id);
-          const costUsd = item.unit_cost_usd === null
-            ? (currentRate > 0 ? Number(item.unit_cost_lyd) / currentRate : 0)
-            : Number(item.unit_cost_usd);
           return {
             productId: String(item.product_id),
             productName: product?.name ?? item.product_name,
             variantId: item.variant_id === null ? "" : String(item.variant_id),
             variantLabel: item.variant_id === null ? "" : variantNames.get(item.variant_id) ?? "لون محفوظ",
             quantity: String(item.quantity),
-            unitCostUsd: String(Number(costUsd.toFixed(2))),
+            unitCostInvoice: String(Number(
+              item.supplier_unit_cost_original ?? item.unit_cost_usd ?? 0,
+            ).toFixed(2)),
           };
         })}
         attachments={signedAttachments}

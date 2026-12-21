@@ -12,6 +12,8 @@ import {
   type ShipmentProductOption,
 } from "@/components/admin/accounting/shipment-product-fields";
 import { formatUsd } from "@/lib/currency";
+import { formatPrice } from "@/lib/format";
+import { formatSupplierInvoiceAmount, invoiceUnitToUsd, type SupplierInvoiceCurrency } from "@/lib/supplier-invoice-currency";
 import { imageUrl } from "@/lib/images";
 import { Button } from "@/components/ui/button";
 import { Field, FormMessage, Input, Select } from "@/components/ui/form";
@@ -26,7 +28,7 @@ type ReceiptLine = {
   variantId: string;
   newProduct: ShipmentProductDraft;
   quantity: string;
-  unitCostUsd: string;
+  unitCostInvoice: string;
 };
 type InvoiceAttachmentDraft = {
   path: string;
@@ -50,7 +52,7 @@ const emptyLine = (mode: ReceiptLine["mode"], categoryId = ""): ReceiptLine => (
   variantId: "",
   newProduct: emptyShipmentProductDraft(categoryId),
   quantity: "1",
-  unitCostUsd: "",
+  unitCostInvoice: "",
 });
 
 export function PurchaseReceiptForm({
@@ -76,6 +78,8 @@ export function PurchaseReceiptForm({
   const [lines, setLines] = useState<ReceiptLine[]>([
     emptyLine(initialMode, categories[0] ? String(categories[0].id) : ""),
   ]);
+  const [invoiceCurrency, setInvoiceCurrency] = useState<SupplierInvoiceCurrency>("USD");
+  const [invoiceExchangeRate, setInvoiceExchangeRate] = useState("");
   const [variantsByProduct, setVariantsByProduct] = useState<Record<string, VariantOption[]>>({});
   const [loadingVariantProducts, setLoadingVariantProducts] = useState<string[]>([]);
   const [variantLoadErrors, setVariantLoadErrors] = useState<Record<string, boolean>>({});
@@ -113,7 +117,7 @@ export function PurchaseReceiptForm({
     }
   }
 
-  function updateLine(index: number, key: "productId" | "variantId" | "quantity" | "unitCostUsd", value: string) {
+  function updateLine(index: number, key: "productId" | "variantId" | "quantity" | "unitCostInvoice", value: string) {
     setLines((current) => current.map((line, i) => (i === index ? { ...line, [key]: value } : line)));
   }
 
@@ -138,8 +142,26 @@ export function PurchaseReceiptForm({
 
   function setLineMode(index: number, mode: ReceiptLine["mode"]) {
     setLines((current) => current.map((line, i) => i === index
-      ? { ...emptyLine(mode, categories[0] ? String(categories[0].id) : ""), quantity: line.quantity, unitCostUsd: line.unitCostUsd }
+      ? { ...emptyLine(mode, categories[0] ? String(categories[0].id) : ""), quantity: line.quantity, unitCostInvoice: line.unitCostInvoice }
       : line));
+  }
+
+  function changeInvoiceCurrency(nextCurrency: SupplierInvoiceCurrency) {
+    if (nextCurrency === invoiceCurrency) return;
+    if (invoiceCurrency === "CNY" && Number(invoiceExchangeRate) > 0) {
+      setLines((current) => current.map((line) => {
+        const amount = Number(line.unitCostInvoice);
+        return Number.isFinite(amount)
+          ? { ...line, unitCostInvoice: invoiceUnitToUsd(amount, "CNY", Number(invoiceExchangeRate)).toFixed(2) }
+          : line;
+      }));
+    } else if (nextCurrency === "CNY") {
+      setLines((current) => current.map((line) => ({ ...line, unitCostInvoice: "" })));
+      setInvoiceExchangeRate("");
+    } else {
+      setLines((current) => current.map((line) => ({ ...line, unitCostInvoice: "" })));
+    }
+    setInvoiceCurrency(nextCurrency);
   }
 
   const itemsJson = JSON.stringify(lines.map((line) => ({
@@ -163,13 +185,17 @@ export function PurchaseReceiptForm({
       images: line.newProduct.images.map((path) => ({ path })),
     } : null,
     quantity: line.quantity.trim() ? Number(line.quantity) : null,
-    unitCostUsd: line.unitCostUsd.trim() ? Number(line.unitCostUsd) : null,
+    unitCostInvoice: line.unitCostInvoice.trim() ? Number(line.unitCostInvoice) : null,
   })));
   const itemsTotalUsd = lines.reduce((total, line) => {
     const quantity = Number(line.quantity) || 0;
-    const cost = Number(line.unitCostUsd) || 0;
-    return total + quantity * cost;
+    const cost = Number(line.unitCostInvoice) || 0;
+    return total + quantity * invoiceUnitToUsd(cost, invoiceCurrency, Number(invoiceExchangeRate));
   }, 0);
+  const invoiceTotalOriginal = lines.reduce(
+    (total, line) => total + (Number(line.quantity) || 0) * (Number(line.unitCostInvoice) || 0),
+    0,
+  );
   const totalUsd = itemsTotalUsd + (Number(shippingCostUsd) || 0) + (Number(customsCostUsd) || 0);
 
   useEffect(() => {
@@ -287,6 +313,36 @@ export function PurchaseReceiptForm({
         <Field label="رقم فاتورة المورد" htmlFor="receipt-invoice">
           <Input id="receipt-invoice" name="invoiceRef" maxLength={120} />
         </Field>
+        <Field label="عملة فاتورة البضائع" htmlFor="receipt-invoice-currency">
+          <Select
+            id="receipt-invoice-currency"
+            name="invoiceCurrency"
+            value={invoiceCurrency}
+            onChange={(event) => changeInvoiceCurrency(event.target.value as SupplierInvoiceCurrency)}
+          >
+            <option value="USD">دولار أمريكي</option>
+            <option value="CNY">يوان صيني</option>
+          </Select>
+          <p className="mt-1 text-xs text-muted">عند التحويل من الدولار إلى اليوان أدخل سعر الصرف ثم أعد إدخال تكلفة القطعة.</p>
+        </Field>
+        {invoiceCurrency === "CNY" ? (
+          <Field label="كم يواناً يساوي 1 دولار؟" htmlFor="receipt-invoice-rate">
+            <Input
+              id="receipt-invoice-rate"
+              name="invoiceExchangeRate"
+              type="number"
+              min="0.000001"
+              max="1000000"
+              step="0.000001"
+              value={invoiceExchangeRate}
+              onChange={(event) => setInvoiceExchangeRate(event.target.value)}
+              dir="ltr"
+              required
+            />
+          </Field>
+        ) : (
+          <input type="hidden" name="invoiceExchangeRate" value="1" />
+        )}
         <Field label="فاتورة المورد الأصلية" htmlFor="receipt-invoice-files">
           <Input
             ref={invoiceInputRef}
@@ -485,15 +541,18 @@ export function PurchaseReceiptForm({
                     dir="ltr"
                   />
                 </Field>
-                <Field label="تكلفة القطعة بالدولار" htmlFor={`receipt-cost-${index}`}>
+                <Field
+                  label={`تكلفة القطعة بال${invoiceCurrency === "CNY" ? "يوان" : "دولار"}`}
+                  htmlFor={`receipt-cost-${index}`}
+                >
                   <Input
                     id={`receipt-cost-${index}`}
                     type="number"
                     min="0"
                     max="1000000"
                     step="0.01"
-                    value={line.unitCostUsd}
-                    onChange={(event) => updateLine(index, "unitCostUsd", event.target.value)}
+                    value={line.unitCostInvoice}
+                    onChange={(event) => updateLine(index, "unitCostInvoice", event.target.value)}
                     required
                     dir="ltr"
                   />
@@ -517,9 +576,15 @@ export function PurchaseReceiptForm({
       </div>
 
       <div className="rounded-xl bg-surface-2 p-4 text-sm">
-        <p className="font-semibold">إجمالي الشحنة: <span className="num">{formatUsd(totalUsd)}</span></p>
+        <p>إجمالي فاتورة البضائع: <bdi dir="ltr" className="num font-semibold">{formatSupplierInvoiceAmount(invoiceTotalOriginal, invoiceCurrency)}</bdi></p>
+        {invoiceCurrency === "CNY" && (
+          <p className="mt-1 text-xs text-muted">
+            سعر التحويل: 1 دولار = {Number(invoiceExchangeRate || 0).toLocaleString("ar-LY")} يوان · قيمة البضائع المسجلة {formatUsd(itemsTotalUsd)}
+          </p>
+        )}
+        <p className="mt-1 font-semibold">إجمالي الشحنة بالدولار: <span className="num">{formatUsd(totalUsd)}</span></p>
         <p className="mt-1 text-xs text-muted">
-          هذه فاتورة بضاعة قادمة؛ لن يتغير المخزون حتى تأكيد الوصول. التحويل إلى الدينار تقديري: {(totalUsd * rate).toLocaleString("ar-LY")} د.ل، ويُثبت المبلغ النهائي بسعر الصرف وقت الوصول.
+          يحوّل النظام تكلفة كل قطعة إلى أقرب سنت. الشحن والجمارك بالدولار، ودفعات المورد تبقى بالدولار أو الدينار. هذه فاتورة قادمة؛ لن يتغير المخزون حتى تأكيد الوصول. تقديرها {formatPrice(totalUsd * rate)} د.ل.
         </p>
       </div>
 

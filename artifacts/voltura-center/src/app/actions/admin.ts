@@ -418,6 +418,8 @@ export async function createIncomingShipment(_: ActionResult | null, fd: FormDat
   }
   const parsed = inventoryReceiptSchema.safeParse({
     supplierId: fd.get("supplierId"),
+    invoiceCurrency: str(fd, "invoiceCurrency"),
+    invoiceExchangeRate: fd.get("invoiceExchangeRate"),
     invoiceRef: str(fd, "invoiceRef"),
     invoiceAttachments,
     expectedArrivalOn: str(fd, "expectedArrivalOn"),
@@ -445,7 +447,11 @@ export async function createIncomingShipment(_: ActionResult | null, fd: FormDat
       return { ok: false, message: "لم نعثر على أحد ملفات الفاتورة المرفوعة؛ أعد رفعه" };
     }
   }
-  const { data, error } = await supabase.rpc("create_pending_inventory_shipment_usd", {
+  const invoiceTotalOriginal = d.items.reduce(
+    (sum, item) => sum + item.quantity * item.unitCostInvoice,
+    0,
+  );
+  const { data, error } = await supabase.rpc("create_pending_inventory_shipment_with_invoice_currency", {
     p_supplier_id: d.supplierId,
     p_invoice_ref: d.invoiceRef || "",
     p_expected_arrival_on: d.expectedArrivalOn || null,
@@ -453,6 +459,9 @@ export async function createIncomingShipment(_: ActionResult | null, fd: FormDat
     p_customs_cost_usd: d.customsCostUsd,
     p_notes: d.notes || "",
     p_idempotency_key: d.idempotencyKey,
+    p_invoice_currency: d.invoiceCurrency,
+    p_invoice_exchange_rate: d.invoiceCurrency === "CNY" ? d.invoiceExchangeRate : 1,
+    p_invoice_total_original: Math.round(invoiceTotalOriginal * 100) / 100,
     p_items: d.items.map((item) => ({
       product_id: item.productId,
       variant_id: item.variantId,
@@ -480,7 +489,7 @@ export async function createIncomingShipment(_: ActionResult | null, fd: FormDat
         })),
       } : null,
       quantity: item.quantity,
-      unit_cost_usd: item.unitCostUsd,
+      unit_cost_invoice: item.unitCostInvoice,
     })),
   });
   if (error) return dbError(error);
@@ -525,7 +534,7 @@ export async function markIncomingShipmentArrived(_: ActionResult | null, fd: Fo
   });
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
 
-  const { data, error } = await supabase.rpc("receive_pending_inventory_shipment", {
+  const { data, error } = await supabase.rpc("receive_pending_inventory_shipment_with_invoice_currency", {
     p_receipt_id: parsed.data.receiptId,
     p_received_on: parsed.data.receivedOn,
   });
@@ -593,6 +602,8 @@ export async function editInventoryReceipt(_: ActionResult | null, fd: FormData)
   const parsed = inventoryReceiptEditSchema.safeParse({
     receiptId: str(fd, "receiptId"),
     supplierId: fd.get("supplierId"),
+    invoiceCurrency: str(fd, "invoiceCurrency"),
+    invoiceExchangeRate: fd.get("invoiceExchangeRate"),
     invoiceRef: str(fd, "invoiceRef"),
     invoiceAttachments,
     receivedOn: str(fd, "receivedOn"),
@@ -653,7 +664,11 @@ export async function editInventoryReceipt(_: ActionResult | null, fd: FormData)
       return { ok: false, message: "الحد الأقصى 10 ملفات للفاتورة" };
     }
   }
-  const { error } = await supabase.rpc("edit_inventory_receipt", {
+  const invoiceTotalOriginal = d.items.reduce(
+    (sum, item) => sum + item.quantity * item.unitCostInvoice,
+    0,
+  );
+  const { error } = await supabase.rpc("edit_inventory_receipt_with_invoice_currency", {
     p_receipt_id: d.receiptId,
     p_supplier_id: d.supplierId,
     p_invoice_ref: d.invoiceRef || "",
@@ -661,11 +676,14 @@ export async function editInventoryReceipt(_: ActionResult | null, fd: FormData)
     p_shipping_cost_usd: d.shippingCostUsd,
     p_customs_cost_usd: d.customsCostUsd,
     p_notes: d.notes || "",
+    p_invoice_currency: d.invoiceCurrency,
+    p_invoice_exchange_rate: d.invoiceCurrency === "CNY" ? d.invoiceExchangeRate : 1,
+    p_invoice_total_original: Math.round(invoiceTotalOriginal * 100) / 100,
     p_items: d.items.map((item) => ({
       product_id: item.productId,
       variant_id: item.variantId,
       quantity: item.quantity,
-      unit_cost_usd: item.unitCostUsd,
+      unit_cost_invoice: item.unitCostInvoice,
     })),
   });
   if (error) return dbError(error);

@@ -152,6 +152,8 @@ export const supplierInvoiceAttachmentSchema = z.object({
 export const inventoryReceiptSchema = z.object({
   supplierId: z.coerce.number().int().positive("اختر المورد"),
   idempotencyKey: z.string().uuid("معرّف طلب الشحنة غير صحيح"),
+  invoiceCurrency: z.enum(["USD", "CNY"]),
+  invoiceExchangeRate: z.coerce.number().positive("أدخل سعر صرف اليوان مقابل الدولار").max(1_000_000),
   invoiceRef: z.string().trim().max(120).optional().or(z.literal("")),
   invoiceAttachments: z.array(supplierInvoiceAttachmentSchema).max(10, "الحد الأقصى 10 ملفات للفاتورة"),
   expectedArrivalOn: accountingDate.optional().or(z.literal("")),
@@ -163,7 +165,8 @@ export const inventoryReceiptSchema = z.object({
     variantId: z.number().int().positive().nullable().default(null),
     newProduct: shipmentNewProductSchema.nullable(),
     quantity: z.number().int().positive().max(1_000_000),
-    unitCostUsd: z.number().min(0).max(1_000_000).refine((v) => Math.round(v * 100) === v * 100, "سنتان كحد أقصى بعد الفاصلة"),
+    unitCostInvoice: z.number().min(0).max(1_000_000)
+      .refine((v) => Math.round(v * 100) === v * 100, "سنتان كحد أقصى بعد الفاصلة"),
   }).refine((item) => (item.productId !== null) !== (item.newProduct !== null), {
     message: "اختر منتجاً موجوداً أو أدخل بيانات منتج جديد",
   }).refine((item) => item.productId !== null || item.variantId === null, {
@@ -180,10 +183,20 @@ export const inventoryReceiptSchema = z.object({
   message: "لا تكرر اللون نفسه أو المخزون العام للمنتج في الشحنة",
   path: ["items"],
 }).refine((d) => {
-  const totalUsd = d.shippingCostUsd + d.customsCostUsd + d.items.reduce((sum, item) => sum + item.quantity * item.unitCostUsd, 0);
+  const unitUsd = (amount: number) => d.invoiceCurrency === "CNY"
+    ? Math.round((amount / d.invoiceExchangeRate) * 100) / 100
+    : amount;
+  const totalUsd = d.shippingCostUsd + d.customsCostUsd
+    + d.items.reduce((sum, item) => sum + item.quantity * unitUsd(item.unitCostInvoice), 0);
   return Number.isFinite(totalUsd) && totalUsd <= 1_000_000_000_000;
 }, {
   message: "إجمالي الشحنة أكبر من الحد المسموح",
+  path: ["items"],
+}).refine((d) => {
+  const invoiceTotalOriginal = d.items.reduce((sum, item) => sum + item.quantity * item.unitCostInvoice, 0);
+  return Number.isFinite(invoiceTotalOriginal) && invoiceTotalOriginal <= 1_000_000_000_000;
+}, {
+  message: "إجمالي فاتورة المورد أكبر من الحد المسموح",
   path: ["items"],
 });
 
@@ -195,6 +208,8 @@ export const inventoryShipmentArrivalSchema = z.object({
 export const inventoryReceiptEditSchema = z.object({
   receiptId: z.string().uuid("رقم الفاتورة غير صحيح"),
   supplierId: z.coerce.number().int().positive("اختر المورد"),
+  invoiceCurrency: z.enum(["USD", "CNY"]),
+  invoiceExchangeRate: z.coerce.number().positive("أدخل سعر صرف اليوان مقابل الدولار").max(1_000_000),
   invoiceRef: z.string().trim().max(120).optional().or(z.literal("")),
   invoiceAttachments: z.array(supplierInvoiceAttachmentSchema).max(10, "الحد الأقصى 10 ملفات للفاتورة"),
   receivedOn: accountingDate,
@@ -210,7 +225,7 @@ export const inventoryReceiptEditSchema = z.object({
       z.number().int().positive().nullable(),
     ),
     quantity: z.coerce.number().int().positive().max(1_000_000),
-    unitCostUsd: z.coerce.number().min(0).max(1_000_000)
+    unitCostInvoice: z.coerce.number().min(0).max(1_000_000)
       .refine((v) => Math.round(v * 100) === v * 100, "سنتان كحد أقصى بعد الفاصلة"),
   })).min(1, "أضف صنفاً واحداً على الأقل").max(100),
 }).refine((value) => {
@@ -218,6 +233,12 @@ export const inventoryReceiptEditSchema = z.object({
   return new Set(keys).size === keys.length;
 }, {
   message: "لا تكرر المنتج أو اللون نفسه في الفاتورة",
+  path: ["items"],
+}).refine((value) => {
+  const invoiceTotalOriginal = value.items.reduce((sum, item) => sum + item.quantity * item.unitCostInvoice, 0);
+  return Number.isFinite(invoiceTotalOriginal) && invoiceTotalOriginal <= 1_000_000_000_000;
+}, {
+  message: "إجمالي فاتورة المورد أكبر من الحد المسموح",
   path: ["items"],
 });
 

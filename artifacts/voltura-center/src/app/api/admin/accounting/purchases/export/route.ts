@@ -122,6 +122,10 @@ export async function GET(request: NextRequest) {
     "إجمالي الصنف بالدينار بعد الوصول",
     "المسدد قبل إدخال الشحنة بالدينار",
     "المخزون الحالي",
+    "عملة فاتورة المورد",
+    "إجمالي فاتورة البضائع بالعملة الأصلية",
+    "سعر الصرف (يوان لكل دولار)",
+    "تكلفة الوحدة بعملة الفاتورة",
   ];
   const rows = [header.map(csvCell).join(",")];
   for (const item of items) {
@@ -150,6 +154,10 @@ export async function GET(request: NextRequest) {
       landedLyd.toFixed(0),
       Number(receipt.paid_before_system_lyd ?? 0),
       currentStock ?? "",
+       receipt.supplier_invoice_currency,
+       Number(receipt.supplier_invoice_total_original ?? 0).toFixed(2),
+       receipt.supplier_invoice_currency === "CNY" ? Number(receipt.supplier_invoice_fx_rate_cny_per_usd).toString() : "",
+       Number(item.supplier_unit_cost_original ?? item.unit_cost_usd ?? 0).toFixed(2),
     ].map(csvCell).join(","));
   }
 
@@ -164,6 +172,7 @@ export async function GET(request: NextRequest) {
       const variant = Number.isInteger(variantId) ? variants.get(variantId) : undefined;
       const quantity = Number(line.quantity);
       const unitCostUsd = Number(line.unit_cost_usd);
+      const unitCostOriginal = Number(line.unit_cost_invoice ?? line.unit_cost_usd);
       rows.push([
         "في الطريق",
         receipt.expected_arrival_on ?? "",
@@ -181,6 +190,10 @@ export async function GET(request: NextRequest) {
         "",
         Number(receipt.paid_before_system_lyd ?? 0),
         "لم يدخل المخزون بعد",
+        receipt.supplier_invoice_currency,
+        Number(receipt.supplier_invoice_total_original ?? 0).toFixed(2),
+        receipt.supplier_invoice_currency === "CNY" ? Number(receipt.supplier_invoice_fx_rate_cny_per_usd).toString() : "",
+        Number.isFinite(unitCostOriginal) ? unitCostOriginal.toFixed(2) : "",
       ].map(csvCell).join(","));
     }
   }

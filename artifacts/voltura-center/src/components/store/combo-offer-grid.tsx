@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { Check, ShoppingCart } from "lucide-react";
+import { Check, ShoppingCart, X } from "lucide-react";
 import type { ComboOffer } from "@/lib/combo-offers";
 import type { ProductCardData } from "@/lib/queries";
 import { imageUrl } from "@/lib/images";
@@ -16,6 +16,10 @@ function ComboOfferCard({ offer }: { offer: ComboOffer }) {
   const { add, lines } = useCart();
   const money = useMoney();
   const [added, setAdded] = useState(false);
+  const [showColorPicker, setShowColorPicker] = useState(false);
+  const [selectedColors, setSelectedColors] = useState<Record<number, string>>(() =>
+    Object.fromEntries(offer.items.map((item) => [item.id, item.product.variants.length ? "" : "general"])),
+  );
   const regularPrice = offer.items.reduce(
     (sum, item) =>
       sum + money.saleValue(item.product.sale_price, item.product.price_usd, item.product.discount_percent) * item.quantity,
@@ -23,21 +27,48 @@ function ComboOfferCard({ offer }: { offer: ComboOffer }) {
   );
   const comboPrice = money.currency === "USD" ? offer.priceUsd : offer.priceLyd;
   const savings = Math.max(0, regularPrice - comboPrice);
+  const hasVariantProducts = offer.items.some((item) => item.product.variants.length > 0);
+  const canChooseCombo = offer.items.every((item) => {
+    const existing = lines
+      .filter((line) => line.productId === item.productId)
+      .reduce((sum, line) => sum + line.quantity, 0);
+    return existing + item.quantity <= 99 && existing + item.quantity <= item.product.stock;
+  });
   const canAdd = offer.items.every((item) => {
+    const choice = selectedColors[item.id] ?? (item.product.variants.length ? "" : "general");
+    if (!choice) return false;
+    const variantId = choice === "general" ? null : Number(choice);
+    const variant = variantId === null
+      ? null
+      : item.product.variants.find((candidate) => candidate.id === variantId);
+    const available = variant?.stock ?? (variantId === null ? item.product.unassigned_stock : 0);
     const existing = lines.find((line) =>
-      line.productId === item.productId && (line.variantId ?? null) === item.variantId,
+      line.productId === item.productId && (line.variantId ?? null) === variantId,
     )?.quantity ?? 0;
-    const available = item.variant?.stock ?? item.product.unassigned_stock;
     return existing + item.quantity <= 99 && existing + item.quantity <= available;
   });
 
   function addCombo() {
     if (!canAdd) return;
     for (const item of offer.items) {
-      add(item.productId, item.quantity, { variantId: item.variantId, silent: true });
+      const choice = selectedColors[item.id] ?? (item.product.variants.length ? "" : "general");
+      add(item.productId, item.quantity, {
+        variantId: choice === "general" ? null : Number(choice),
+        silent: true,
+      });
     }
+    setShowColorPicker(false);
     setAdded(true);
     window.setTimeout(() => setAdded(false), 2200);
+  }
+
+  function beginAddCombo() {
+    if (!canChooseCombo) return;
+    if (hasVariantProducts) {
+      setShowColorPicker(true);
+      return;
+    }
+    addCombo();
   }
 
   return (
@@ -57,7 +88,7 @@ function ComboOfferCard({ offer }: { offer: ComboOffer }) {
 
         <ul className="flex flex-col divide-y divide-border">
           {offer.items.map((item) => {
-            const image = item.variant?.image_path ?? item.product.image;
+            const image = item.product.image;
             return (
               <li key={item.id} className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
                 <Link
@@ -71,7 +102,9 @@ function ComboOfferCard({ offer }: { offer: ComboOffer }) {
                   <Link href={`/product/${item.product.slug}`} className="line-clamp-1 text-sm font-semibold hover:text-primary-strong">
                     {item.product.name}
                   </Link>
-                  {item.variant && <p className="text-xs text-muted">{item.variant.color_name}</p>}
+                  {item.product.variants.length > 0 && (
+                    <p className="text-xs text-muted">اختر اللون بعد فتح الكومبو</p>
+                  )}
                 </div>
                 <span className="num shrink-0 text-sm font-bold">× {item.quantity}</span>
               </li>
@@ -86,9 +119,9 @@ function ComboOfferCard({ offer }: { offer: ComboOffer }) {
             {regularPrice > comboPrice && <span className="text-xs text-muted line-through">{money.format(regularPrice)}</span>}
             <span className="text-lg font-extrabold text-sale">{money.format(comboPrice)}</span>
           </div>
-          <Button type="button" size="sm" onClick={addCombo} disabled={!canAdd} aria-live="polite">
+          <Button type="button" size="sm" onClick={beginAddCombo} disabled={!canChooseCombo} aria-live="polite">
             {added ? <Check size={16} aria-hidden /> : <ShoppingCart size={16} aria-hidden />}
-            {added ? "أضيف إلى السلة" : canAdd ? "أضف الكومبو" : "الكمية غير متوفرة"}
+            {added ? "أضيف إلى السلة" : canChooseCombo ? hasVariantProducts ? "اختر اللون وأضف الكومبو" : "أضف الكومبو" : "الكمية غير متوفرة"}
           </Button>
         </div>
         {savings > 0 && (
@@ -98,6 +131,83 @@ function ComboOfferCard({ offer }: { offer: ComboOffer }) {
           </div>
         )}
       </div>
+
+      {showColorPicker && (
+        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-ink-3/75 p-4" role="dialog" aria-modal="true" aria-labelledby={`combo-color-title-${offer.id}`}>
+          <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-border bg-surface p-5 shadow-2xl">
+            <div className="mb-4 flex items-start justify-between gap-3">
+              <div>
+                <h2 id={`combo-color-title-${offer.id}`} className="text-lg font-bold">اختر ألوان منتجات الكومبو</h2>
+                <p className="mt-1 text-sm text-muted">{offer.name}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowColorPicker(false)}
+                className="flex size-9 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-surface-2 hover:text-foreground"
+                aria-label="إغلاق اختيار الألوان"
+              >
+                <X size={18} aria-hidden />
+              </button>
+            </div>
+
+            <ul className="grid gap-3">
+              {offer.items.map((item) => {
+                const choice = selectedColors[item.id] ?? (item.product.variants.length ? "" : "general");
+                const selectedVariantId = choice && choice !== "general" ? Number(choice) : null;
+                const selectedVariant = item.product.variants.find((variant) => variant.id === selectedVariantId);
+                const selectedStock = selectedVariant?.stock ?? (choice === "general" ? item.product.unassigned_stock : 0);
+                const existing = lines.find((line) =>
+                  line.productId === item.productId && (line.variantId ?? null) === selectedVariantId,
+                )?.quantity ?? 0;
+                const hasEnoughStock = Boolean(choice) && existing + item.quantity <= selectedStock;
+                return (
+                  <li key={item.id} className="rounded-xl border border-border bg-surface-2/50 p-3">
+                    <div className="mb-2 flex items-center justify-between gap-3">
+                      <p className="font-semibold">{item.product.name}</p>
+                      <span className="num text-sm text-muted">الكمية: {item.quantity}</span>
+                    </div>
+                    {item.product.variants.length > 0 ? (
+                      <label className="grid gap-1.5 text-sm font-semibold">
+                        اللون
+                        <select
+                          value={choice}
+                          onChange={(event) => setSelectedColors((current) => ({ ...current, [item.id]: event.target.value }))}
+                          className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm outline-none focus:border-primary"
+                        >
+                          <option value="">اختر اللون</option>
+                          {item.product.variants.map((variant) => (
+                            <option key={variant.id} value={variant.id} disabled={variant.stock < item.quantity}>
+                              {variant.color_name} — متوفر {variant.stock}
+                            </option>
+                          ))}
+                          {item.product.unassigned_stock > 0 && (
+                            <option value="general" disabled={item.product.unassigned_stock < item.quantity}>
+                              مخزون عام — متوفر {item.product.unassigned_stock}
+                            </option>
+                          )}
+                        </select>
+                      </label>
+                    ) : (
+                      <p className="text-sm text-muted">المتوفر: {item.product.unassigned_stock}</p>
+                    )}
+                    {choice && !hasEnoughStock && (
+                      <p className="mt-1 text-xs font-semibold text-danger">الكمية المطلوبة غير متوفرة لهذا اللون.</p>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+
+            <div className="mt-5 flex flex-wrap justify-end gap-2">
+              <Button type="button" variant="outline" onClick={() => setShowColorPicker(false)}>رجوع</Button>
+              <Button type="button" onClick={addCombo} disabled={!canAdd}>
+                <ShoppingCart size={16} aria-hidden />
+                أضف الكومبو للسلة
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </article>
   );
 }

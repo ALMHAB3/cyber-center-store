@@ -10,7 +10,6 @@ export type ComboActionState = { ok: boolean; message: string; id?: number };
 
 const itemSchema = z.object({
   productId: z.number().int().positive(),
-  variantId: z.number().int().positive().nullable(),
   quantity: z.number().int().min(1).max(99),
 });
 
@@ -83,7 +82,7 @@ export async function saveComboOffer(
     p_is_active: offer.isActive,
     p_items: offer.items.map((item) => ({
       product_id: item.productId,
-      variant_id: item.variantId,
+      variant_id: null,
       quantity: item.quantity,
     })),
   });

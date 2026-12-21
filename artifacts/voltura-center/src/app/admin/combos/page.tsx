@@ -15,7 +15,7 @@ type ProductRow = {
   discount_percent: number;
   unassigned_stock: number;
   is_active: boolean;
-  product_variants: { id: number; color_name: string; stock: number; is_active: boolean }[];
+  product_variants: { stock: number; is_active: boolean }[];
 };
 
 type OfferRow = {
@@ -31,7 +31,6 @@ type OfferItemRow = {
   id: number;
   bundle_id: number;
   product_id: number;
-  variant_id: number | null;
   quantity: number;
 };
 
@@ -41,7 +40,7 @@ export default async function CombosPage() {
   const [productsResult, costsResult, offersResult, itemsResult, rate] = await Promise.all([
     supabase
       .from("products")
-      .select("id,name,price,sale_price,price_usd,discount_percent,unassigned_stock,is_active,product_variants(id,color_name,stock,is_active)")
+      .select("id,name,price,sale_price,price_usd,discount_percent,unassigned_stock,is_active,product_variants(stock,is_active)")
       .order("name"),
     supabase.from("product_costs").select("product_id,cost_usd"),
     supabase
@@ -50,7 +49,7 @@ export default async function CombosPage() {
       .order("created_at", { ascending: false }),
     supabase
       .from("bundle_offer_items")
-      .select("id,bundle_id,product_id,variant_id,quantity")
+      .select("id,bundle_id,product_id,quantity")
       .order("id"),
     getUsdRate(),
   ]);
@@ -65,20 +64,17 @@ export default async function CombosPage() {
     .map((product) => ({
       id: product.id,
       name: product.name,
+      stock: product.unassigned_stock + product.product_variants
+        .filter((variant) => variant.is_active)
+        .reduce((total, variant) => total + variant.stock, 0),
       price: product.price,
       sale_price: product.sale_price,
       price_usd: Number(product.price_usd),
       discount_percent: product.discount_percent,
       cost_usd: costsByProduct.get(product.id) ?? null,
       unassigned_stock: product.unassigned_stock,
-      variants: product.product_variants
-        .filter((variant) => variant.is_active)
-        .map(({ id, color_name, stock }) => ({ id, color_name, stock })),
     }));
   const productMap = new Map(rows.map((product) => [product.id, product]));
-  const variantNameMap = new Map(rows.flatMap((product) =>
-    product.product_variants.map((variant) => [variant.id, variant.color_name] as const),
-  ));
   const itemRows = (itemsResult.data ?? []) as OfferItemRow[];
   const offers: ComboAdminOffer[] = ((offersResult.data ?? []) as OfferRow[]).map((offer) => ({
     ...offer,
@@ -90,10 +86,8 @@ export default async function CombosPage() {
         if (!product) return [];
         return [{
           productId: item.product_id,
-          variantId: item.variant_id,
           quantity: item.quantity,
           productName: product.name,
-          variantName: item.variant_id === null ? null : variantNameMap.get(item.variant_id) ?? null,
         }];
       }),
   }));

@@ -384,35 +384,42 @@ export const getComboOffers = cache(async (): Promise<ComboOffer[]> => {
   if (itemsError || !rows?.length) return [];
 
   const productIds = [...new Set(rows.map((row) => row.product_id))];
-  const variantIds = [...new Set(rows.flatMap((row) => row.variant_id === null ? [] : [row.variant_id]))];
   const [products, variantsResult] = await Promise.all([
     getProductCardsByIds(productIds),
-    variantIds.length
+    productIds.length
       ? supabase
           .from("product_variants")
           .select("id,product_id,color_name,color_hex,image_path,stock")
-          .in("id", variantIds)
+          .in("product_id", productIds)
           .eq("is_active", true)
       : Promise.resolve({ data: [], error: null }),
   ]);
   const productMap = new Map(products.map((product) => [product.id, product]));
-  const variantMap = new Map((variantsResult.data ?? []).map((variant) => [variant.id, variant]));
+  const variantsByProduct = new Map<number, NonNullable<ComboOffer["items"][number]["product"]["variants"]>>();
+  for (const variant of variantsResult.data ?? []) {
+    const productVariants = variantsByProduct.get(variant.product_id) ?? [];
+    productVariants.push(variant);
+    variantsByProduct.set(variant.product_id, productVariants);
+  }
   const itemsByOffer = new Map<number, ComboOffer["items"]>();
   const expectedItemCounts = new Map<number, number>();
 
   for (const row of rows) {
     expectedItemCounts.set(row.bundle_id, (expectedItemCounts.get(row.bundle_id) ?? 0) + 1);
     const product = productMap.get(row.product_id);
-    const variant = row.variant_id === null ? null : variantMap.get(row.variant_id) ?? null;
-    if (!product || (row.variant_id !== null && (!variant || variant.product_id !== product.id))) continue;
+    if (!product) continue;
     const items = itemsByOffer.get(row.bundle_id) ?? [];
     items.push({
       id: row.id,
       productId: row.product_id,
-      variantId: row.variant_id,
+      variantId: null,
       quantity: row.quantity,
-      product,
-      variant,
+      product: {
+        ...product,
+        stock: product.unassigned_stock + (variantsByProduct.get(product.id) ?? [])
+          .reduce((total, variant) => total + variant.stock, 0),
+        variants: variantsByProduct.get(product.id) ?? [],
+      },
     });
     itemsByOffer.set(row.bundle_id, items);
   }

@@ -460,26 +460,26 @@ isOneToOne: false
                   ]
                 },"inventory_receipt_items": {
                   Row: {
-                    "id": number,"landed_cost_lyd": number,"landed_cost_usd": number | null,"product_id": number,"product_name": string,"quantity": number,"quantity_unit": "piece","receipt_id": string,"unit_cost_lyd": number,"unit_cost_usd": number | null,"variant_id": number | null
+                    "id": number,"landed_cost_lyd": number,"landed_cost_usd": number | null,"product_id": number,"product_name": string,"quantity": number,"quantity_unit": "piece","receipt_id": string,"supplier_unit_cost_original": number,"unit_cost_lyd": number,"unit_cost_usd": number | null,"variant_id": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "id"?: never,"landed_cost_lyd": number,"landed_cost_usd"?: number | null,"product_id": number,"product_name": string,"quantity": number,"quantity_unit"?: "piece","receipt_id": string,"unit_cost_lyd": number,"unit_cost_usd"?: number | null,"variant_id"?: number | null
+                    "id"?: never,"landed_cost_lyd": number,"landed_cost_usd"?: number | null,"product_id": number,"product_name": string,"quantity": number,"quantity_unit"?: "piece","receipt_id": string,"supplier_unit_cost_original"?: number,"unit_cost_lyd": number,"unit_cost_usd"?: number | null,"variant_id"?: number | null
                   }
                   Update: {
-                    "id"?: never,"landed_cost_lyd"?: number,"landed_cost_usd"?: number | null,"product_id"?: number,"product_name"?: string,"quantity"?: number,"quantity_unit"?: "piece","receipt_id"?: string,"unit_cost_lyd"?: number,"unit_cost_usd"?: number | null,"variant_id"?: number | null
+                    "id"?: never,"landed_cost_lyd"?: number,"landed_cost_usd"?: number | null,"product_id"?: number,"product_name"?: string,"quantity"?: number,"quantity_unit"?: "piece","receipt_id"?: string,"supplier_unit_cost_original"?: number,"unit_cost_lyd"?: number,"unit_cost_usd"?: number | null,"variant_id"?: number | null
                   }
                   Relationships: []
                 },"inventory_receipts": {
                   Row: {
-                    "arrived_on": string | null,"arrival_idempotency_key": string | null,"created_at": string,"created_by": string | null,"customs_cost_lyd": number,"customs_cost_usd": number | null,"draft_idempotency_key": string | null,"draft_request_payload": Json | null,"exchange_rate": number | null,"expected_arrival_on": string | null,"goods_cost_lyd": number,"goods_cost_usd": number | null,"id": string,"invoice_on": string,"invoice_ref": string | null,"notes": string | null,"paid_before_system_lyd": number,"paid_before_system_note": string | null,"pending_items": Json | null,"received_on": string,"shipping_cost_lyd": number,"shipping_cost_usd": number | null,"status": "in_transit" | "received","supplier_id": number,"total_cost_lyd": number,"total_cost_usd": number | null
+                    "arrived_on": string | null,"arrival_idempotency_key": string | null,"created_at": string,"created_by": string | null,"customs_cost_lyd": number,"customs_cost_usd": number | null,"draft_idempotency_key": string | null,"draft_request_payload": Json | null,"exchange_rate": number | null,"expected_arrival_on": string | null,"goods_cost_lyd": number,"goods_cost_usd": number | null,"id": string,"invoice_on": string,"invoice_ref": string | null,"notes": string | null,"paid_before_system_lyd": number,"paid_before_system_note": string | null,"pending_items": Json | null,"received_on": string,"shipping_cost_lyd": number,"shipping_cost_usd": number | null,"status": "in_transit" | "received","supplier_id": number,"supplier_invoice_currency": string,"supplier_invoice_fx_rate_cny_per_usd": number,"supplier_invoice_total_original": number,"total_cost_lyd": number,"total_cost_usd": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "arrived_on"?: string | null,"arrival_idempotency_key"?: string | null,"created_at"?: string,"created_by"?: string | null,"customs_cost_lyd"?: number,"customs_cost_usd"?: number | null,"draft_idempotency_key"?: string | null,"draft_request_payload"?: Json | null,"exchange_rate"?: number | null,"expected_arrival_on"?: string | null,"goods_cost_lyd": number,"goods_cost_usd"?: number | null,"id"?: string,"invoice_on"?: string,"invoice_ref"?: string | null,"notes"?: string | null,"paid_before_system_lyd"?: number,"paid_before_system_note"?: string | null,"pending_items"?: Json | null,"received_on": string,"shipping_cost_lyd"?: number,"shipping_cost_usd"?: number | null,"status"?: "in_transit" | "received","supplier_id": number,"total_cost_lyd": number,"total_cost_usd"?: number | null
+                    "arrived_on"?: string | null,"arrival_idempotency_key"?: string | null,"created_at"?: string,"created_by"?: string | null,"customs_cost_lyd"?: number,"customs_cost_usd"?: number | null,"draft_idempotency_key"?: string | null,"draft_request_payload"?: Json | null,"exchange_rate"?: number | null,"expected_arrival_on"?: string | null,"goods_cost_lyd": number,"goods_cost_usd"?: number | null,"id"?: string,"invoice_on"?: string,"invoice_ref"?: string | null,"notes"?: string | null,"paid_before_system_lyd"?: number,"paid_before_system_note"?: string | null,"pending_items"?: Json | null,"received_on": string,"shipping_cost_lyd"?: number,"shipping_cost_usd"?: number | null,"status"?: "in_transit" | "received","supplier_id": number,"supplier_invoice_currency"?: string,"supplier_invoice_fx_rate_cny_per_usd"?: number,"supplier_invoice_total_original"?: number,"total_cost_lyd": number,"total_cost_usd"?: number | null
                   }
                   Update: {
-                    "arrived_on"?: string | null,"arrival_idempotency_key"?: string | null,"created_at"?: string,"created_by"?: string | null,"customs_cost_lyd"?: number,"customs_cost_usd"?: number | null,"draft_idempotency_key"?: string | null,"draft_request_payload"?: Json | null,"exchange_rate"?: number | null,"expected_arrival_on"?: string | null,"goods_cost_lyd"?: number,"goods_cost_usd"?: number | null,"id"?: string,"invoice_on"?: string,"invoice_ref"?: string | null,"notes"?: string | null,"paid_before_system_lyd"?: number,"paid_before_system_note"?: string | null,"pending_items"?: Json | null,"received_on"?: string,"shipping_cost_lyd"?: number,"shipping_cost_usd"?: number | null,"status"?: "in_transit" | "received","supplier_id"?: number,"total_cost_lyd"?: number,"total_cost_usd"?: number | null
+                    "arrived_on"?: string | null,"arrival_idempotency_key"?: string | null,"created_at"?: string,"created_by"?: string | null,"customs_cost_lyd"?: number,"customs_cost_usd"?: number | null,"draft_idempotency_key"?: string | null,"draft_request_payload"?: Json | null,"exchange_rate"?: number | null,"expected_arrival_on"?: string | null,"goods_cost_lyd"?: number,"goods_cost_usd"?: number | null,"id"?: string,"invoice_on"?: string,"invoice_ref"?: string | null,"notes"?: string | null,"paid_before_system_lyd"?: number,"paid_before_system_note"?: string | null,"pending_items"?: Json | null,"received_on"?: string,"shipping_cost_lyd"?: number,"shipping_cost_usd"?: number | null,"status"?: "in_transit" | "received","supplier_id"?: number,"supplier_invoice_currency"?: string,"supplier_invoice_fx_rate_cny_per_usd"?: number,"supplier_invoice_total_original"?: number,"total_cost_lyd"?: number,"total_cost_usd"?: number | null
                   }
                    Relationships: []
                  },"inventory_receipt_attachments": {
@@ -951,10 +951,19 @@ isOneToOne: false
 "edit_inventory_receipt":
 { Args: { "p_customs_cost_usd": number,"p_invoice_ref": string,"p_items": Json,"p_notes": string,"p_received_on": string,"p_receipt_id": string,"p_shipping_cost_usd": number,"p_supplier_id": number }; Returns: undefined
                             },
+"edit_inventory_receipt_with_invoice_currency":
+{ Args: { "p_customs_cost_usd": number,"p_invoice_currency": string,"p_invoice_exchange_rate": number,"p_invoice_total_original": number,"p_invoice_ref": string,"p_items": Json,"p_notes": string,"p_received_on": string,"p_receipt_id": string,"p_shipping_cost_usd": number,"p_supplier_id": number }; Returns: undefined
+                            },
 "create_pending_inventory_shipment_usd":
 { Args: { "p_customs_cost_usd": number,"p_expected_arrival_on": string | null,"p_idempotency_key": string,"p_invoice_ref": string,"p_items": Json,"p_notes": string,"p_shipping_cost_usd": number,"p_supplier_id": number }; Returns: Json
                             },
+"create_pending_inventory_shipment_with_invoice_currency":
+{ Args: { "p_customs_cost_usd": number,"p_expected_arrival_on": string | null,"p_idempotency_key": string,"p_invoice_currency": string,"p_invoice_exchange_rate": number,"p_invoice_total_original": number,"p_invoice_ref": string,"p_items": Json,"p_notes": string,"p_shipping_cost_usd": number,"p_supplier_id": number }; Returns: Json
+                            },
 "receive_pending_inventory_shipment":
+{ Args: { "p_received_on": string,"p_receipt_id": string }; Returns: Json
+                            },
+"receive_pending_inventory_shipment_with_invoice_currency":
 { Args: { "p_received_on": string,"p_receipt_id": string }; Returns: Json
                             },
 "receive_inventory_shipment":

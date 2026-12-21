@@ -9,6 +9,7 @@ import { TextField } from "@/components/admin/fields";
 import { Field, Input } from "@/components/ui/form";
 import { getUsdRate } from "@/lib/currency-server";
 import { formatUsd, formatUsdCost } from "@/lib/currency";
+import { formatSupplierInvoiceAmount, type SupplierInvoiceCurrency } from "@/lib/supplier-invoice-currency";
 import { getAdminDataClient, requireAdminPermission } from "@/lib/auth";
 import { hasAdminPermission } from "@/lib/admin-permissions";
 import { formatDate, formatNumber, formatPrice, normalizeSearch } from "@/lib/format";
@@ -235,16 +236,28 @@ export default async function PurchasesPage({ searchParams }: PageProps<"/admin/
                         const name = typeof newProduct?.name === "string"
                           ? newProduct.name
                           : (products ?? []).find((product) => product.id === productId)?.name ?? "منتج موجود";
+                        const invoiceCurrency: SupplierInvoiceCurrency = receipt.supplier_invoice_currency === "CNY" ? "CNY" : "USD";
+                        const unitCostOriginal = Number(line.unit_cost_invoice ?? line.unit_cost_usd ?? 0);
                         return (
                           <p key={`${receipt.id}-pending-${index}`} className="text-xs leading-5">
                             {name} × <bdi dir="ltr" className="num">{formatNumber(Number(line.quantity) || 0)}</bdi> قطعة
+                            {" · "}{formatSupplierInvoiceAmount(unitCostOriginal, invoiceCurrency)} للقطعة
                           </p>
                         );
                       })}
                       <p className="mt-1 text-xs text-warning">لا تدخل هذه الكميات في المخزون قبل الوصول.</p>
                     </td>
                     <td className="num font-semibold">
+                      <p>فاتورة البضائع: {formatSupplierInvoiceAmount(
+                        Number(receipt.supplier_invoice_total_original ?? receipt.goods_cost_usd ?? 0),
+                        receipt.supplier_invoice_currency === "CNY" ? "CNY" : "USD",
+                      )}</p>
                       <p>{receipt.total_cost_usd !== null ? formatUsd(Number(receipt.total_cost_usd)) : "—"}</p>
+                      {receipt.supplier_invoice_currency === "CNY" && (
+                        <p className="mt-1 text-xs font-normal text-muted">
+                          سعر التحويل: 1 دولار = {Number(receipt.supplier_invoice_fx_rate_cny_per_usd).toLocaleString("ar-LY")} يوان
+                        </p>
+                      )}
                       <p className="mt-1 text-xs font-normal text-muted">{formatPrice(Number(receipt.total_cost_lyd))}</p>
                     </td>
                     <td className="num">
@@ -375,6 +388,10 @@ export default async function PurchasesPage({ searchParams }: PageProps<"/admin/
                                 : "—"}
                           </span>
                           <span className="block text-muted">
+                            من الفاتورة: {formatSupplierInvoiceAmount(
+                              Number(item.supplier_unit_cost_original ?? item.unit_cost_usd ?? 0),
+                              receipt.supplier_invoice_currency === "CNY" ? "CNY" : "USD",
+                            )} للقطعة · {" "}
                             تكلفة القطعة بعد التوزيع: {item.landed_cost_usd !== null
                               ? <bdi dir="ltr">{formatUsdCost(Number(item.landed_cost_usd) / item.quantity)}</bdi>
                               : "—"} · {formatPrice(Number(item.landed_cost_lyd) / item.quantity)}
@@ -386,6 +403,15 @@ export default async function PurchasesPage({ searchParams }: PageProps<"/admin/
                       {receipt.total_cost_usd !== null ? (
                         <>
                           <p>{formatUsd(Number(receipt.total_cost_usd))}</p>
+                          <p className="mt-1 text-xs font-normal text-muted">
+                            فاتورة البضائع: {formatSupplierInvoiceAmount(
+                              Number(receipt.supplier_invoice_total_original ?? receipt.goods_cost_usd ?? 0),
+                              receipt.supplier_invoice_currency === "CNY" ? "CNY" : "USD",
+                            )}
+                            {receipt.supplier_invoice_currency === "CNY"
+                              ? ` · 1$ = ${Number(receipt.supplier_invoice_fx_rate_cny_per_usd).toLocaleString("ar-LY")} يوان`
+                              : ""}
+                          </p>
                           <p className="mt-1 text-xs font-normal text-muted">
                             البضاعة {formatUsd(Number(receipt.goods_cost_usd ?? 0))} · الشحن {formatUsd(Number(receipt.shipping_cost_usd ?? 0))}
                             {Number(receipt.customs_cost_usd ?? 0) > 0

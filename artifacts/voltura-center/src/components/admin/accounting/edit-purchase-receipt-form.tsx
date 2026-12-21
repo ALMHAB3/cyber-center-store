@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Field, FormMessage, Input, Select, Textarea } from "@/components/ui/form";
 import { formatPrice } from "@/lib/format";
 import { formatUsd } from "@/lib/currency";
+import { formatSupplierInvoiceAmount, invoiceUnitToUsd, type SupplierInvoiceCurrency } from "@/lib/supplier-invoice-currency";
 import { Panel } from "@/components/admin/ui";
 import { toast } from "@/components/ui/toaster";
 import { createClient } from "@/lib/supabase/client";
@@ -34,7 +35,7 @@ type EditLine = {
   variantId: string;
   variantLabel: string;
   quantity: string;
-  unitCostUsd: string;
+  unitCostInvoice: string;
 };
 
 type VariantOption = {
@@ -55,6 +56,8 @@ export function EditPurchaseReceiptForm({
   receivedOn: initialReceivedOn,
   shippingCostUsd: initialShippingCostUsd,
   customsCostUsd: initialCustomsCostUsd,
+  invoiceCurrency: initialInvoiceCurrency,
+  invoiceExchangeRate: initialInvoiceExchangeRate,
   notes: initialNotes,
   items: initialItems,
   attachments,
@@ -71,6 +74,8 @@ export function EditPurchaseReceiptForm({
   receivedOn: string;
   shippingCostUsd: number;
   customsCostUsd: number;
+  invoiceCurrency: SupplierInvoiceCurrency;
+  invoiceExchangeRate: number;
   notes: string;
   items: (EditLine & { productName: string })[];
   attachments: { fileName: string; signedUrl: string | null }[];
@@ -86,13 +91,15 @@ export function EditPurchaseReceiptForm({
   const [receivedOn, setReceivedOn] = useState(initialReceivedOn);
   const [shippingCostUsd, setShippingCostUsd] = useState(String(initialShippingCostUsd));
   const [customsCostUsd, setCustomsCostUsd] = useState(String(initialCustomsCostUsd));
+  const [invoiceCurrency, setInvoiceCurrency] = useState<SupplierInvoiceCurrency>(initialInvoiceCurrency);
+  const [invoiceExchangeRate, setInvoiceExchangeRate] = useState(String(initialInvoiceExchangeRate));
   const [notes, setNotes] = useState(initialNotes);
   const [lines, setLines] = useState<EditLine[]>(initialItems.map((item) => ({
     productId: item.productId,
     variantId: item.variantId,
     variantLabel: item.variantLabel,
     quantity: item.quantity,
-    unitCostUsd: item.unitCostUsd,
+    unitCostInvoice: item.unitCostInvoice,
   })));
   const [variantsByProduct, setVariantsByProduct] = useState<Record<string, VariantOption[]>>({});
   const [loadingVariants, setLoadingVariants] = useState<string[]>([]);
@@ -185,19 +192,49 @@ export function EditPurchaseReceiptForm({
     if (productId) void loadVariants(productId);
   }
 
+  function changeInvoiceCurrency(nextCurrency: SupplierInvoiceCurrency) {
+    if (nextCurrency === invoiceCurrency) return;
+    if (invoiceCurrency === "CNY" && Number(invoiceExchangeRate) > 0) {
+      setLines((current) => current.map((line) => {
+        const amount = Number(line.unitCostInvoice);
+        return Number.isFinite(amount)
+          ? { ...line, unitCostInvoice: invoiceUnitToUsd(amount, "CNY", Number(invoiceExchangeRate)).toFixed(2) }
+          : line;
+      }));
+    } else if (nextCurrency === "CNY") {
+      setLines((current) => current.map((line) => ({ ...line, unitCostInvoice: "" })));
+      setInvoiceExchangeRate("");
+    } else {
+      setLines((current) => current.map((line) => ({ ...line, unitCostInvoice: "" })));
+    }
+    setInvoiceCurrency(nextCurrency);
+  }
+
   const itemsJson = JSON.stringify(lines.map((line) => ({
     productId: line.productId ? Number(line.productId) : null,
     variantId: line.variantId ? Number(line.variantId) : null,
     quantity: line.quantity.trim() ? Number(line.quantity) : null,
-    unitCostUsd: line.unitCostUsd.trim() ? Number(line.unitCostUsd) : null,
+    unitCostInvoice: line.unitCostInvoice.trim() ? Number(line.unitCostInvoice) : null,
   })));
   const invoiceAttachmentsJson = JSON.stringify(invoiceAttachments);
   const totalUsd = lines.reduce((total, line) => (
-    total + (Number(line.quantity) || 0) * (Number(line.unitCostUsd) || 0)
+    total + (Number(line.quantity) || 0) * invoiceUnitToUsd(
+      Number(line.unitCostInvoice) || 0,
+      invoiceCurrency,
+      Number(invoiceExchangeRate) || 0,
+    )
   ), (Number(shippingCostUsd) || 0) + (Number(customsCostUsd) || 0));
   const estimatedTotalLyd = lines.reduce((total, line) => (
-    total + (Number(line.quantity) || 0) * Math.round((Number(line.unitCostUsd) || 0) * exchangeRate)
+    total + (Number(line.quantity) || 0) * Math.round(invoiceUnitToUsd(
+      Number(line.unitCostInvoice) || 0,
+      invoiceCurrency,
+      Number(invoiceExchangeRate) || 0,
+    ) * exchangeRate)
   ), Math.round((Number(shippingCostUsd) || 0) * exchangeRate) + Math.round((Number(customsCostUsd) || 0) * exchangeRate));
+  const invoiceTotalOriginal = lines.reduce(
+    (total, line) => total + (Number(line.quantity) || 0) * (Number(line.unitCostInvoice) || 0),
+    0,
+  );
   const itemsLocked = Boolean(lockNotice);
   const belowPaidTotal = !itemsLocked && estimatedTotalLyd < paidTotalLyd;
 
@@ -211,6 +248,8 @@ export function EditPurchaseReceiptForm({
           <input type="hidden" name="receivedOn" value={receivedOn} />
           <input type="hidden" name="shippingCostUsd" value={shippingCostUsd} />
           <input type="hidden" name="customsCostUsd" value={customsCostUsd} />
+          <input type="hidden" name="invoiceCurrency" value={invoiceCurrency} />
+          <input type="hidden" name="invoiceExchangeRate" value={invoiceExchangeRate} />
         </>
       )}
 
@@ -262,6 +301,44 @@ export function EditPurchaseReceiptForm({
                 : `1$ = ${exchangeRate.toLocaleString("ar-LY")} د.ل · لا يتغير عند تعديل الفاتورة`}
             </p>
           </Field>
+          <Field label="عملة فاتورة البضائع" htmlFor="edit-receipt-currency">
+            <Select
+              id="edit-receipt-currency"
+              name={itemsLocked ? undefined : "invoiceCurrency"}
+              value={invoiceCurrency}
+              onChange={(event) => changeInvoiceCurrency(event.target.value as SupplierInvoiceCurrency)}
+              disabled={itemsLocked}
+            >
+              <option value="USD">دولار أمريكي</option>
+              <option value="CNY">يوان صيني</option>
+            </Select>
+            <p className="mt-1 text-xs text-muted">عند التحويل من الدولار إلى اليوان أدخل سعر الصرف ثم أعد إدخال تكلفة القطعة.</p>
+          </Field>
+          {invoiceCurrency === "CNY" ? (
+            <Field label="كم يواناً يساوي 1 دولار؟" htmlFor="edit-receipt-cny-rate">
+              <Input
+                id="edit-receipt-cny-rate"
+                name={itemsLocked ? undefined : "invoiceExchangeRate"}
+                type="number"
+                min="0.000001"
+                max="1000000"
+                step="0.000001"
+                value={invoiceExchangeRate}
+                onChange={(event) => setInvoiceExchangeRate(event.target.value)}
+                dir="ltr"
+                required
+                disabled={itemsLocked}
+              />
+            </Field>
+          ) : (
+            !itemsLocked && <input type="hidden" name="invoiceExchangeRate" value="1" />
+          )}
+          {itemsLocked && (
+            <>
+              <input type="hidden" name="invoiceCurrency" value={invoiceCurrency} />
+              {invoiceCurrency === "CNY" && <input type="hidden" name="invoiceExchangeRate" value={invoiceExchangeRate} />}
+            </>
+          )}
           <Field label="تكلفة الشحن بالدولار" htmlFor="edit-receipt-shipping">
             <Input
               id="edit-receipt-shipping"
@@ -314,7 +391,7 @@ export function EditPurchaseReceiptForm({
             variantId: "",
             variantLabel: "",
             quantity: "1",
-            unitCostUsd: "0",
+            unitCostInvoice: "0",
           }])}
         >
           <Plus size={14} aria-hidden /> إضافة صنف
@@ -400,16 +477,19 @@ export function EditPurchaseReceiptForm({
                       disabled={itemsLocked}
                     />
                   </Field>
-                  <Field label="تكلفة القطعة بالدولار" htmlFor={`edit-receipt-cost-${index}`}>
+                  <Field
+                    label={`تكلفة القطعة بال${invoiceCurrency === "CNY" ? "يوان" : "دولار"}`}
+                    htmlFor={`edit-receipt-cost-${index}`}
+                  >
                     <Input
                       id={`edit-receipt-cost-${index}`}
                       type="number"
                       min="0"
                       max="1000000"
                       step="0.01"
-                      value={line.unitCostUsd}
+                      value={line.unitCostInvoice}
                       onChange={(event) => setLines((current) => current.map((currentLine, lineIndex) => lineIndex === index
-                        ? { ...currentLine, unitCostUsd: event.target.value }
+                        ? { ...currentLine, unitCostInvoice: event.target.value }
                         : currentLine))}
                       required
                       dir="ltr"
@@ -468,9 +548,15 @@ export function EditPurchaseReceiptForm({
       </Panel>
 
       <div className="rounded-xl bg-surface-2 p-4 text-sm">
+        <p>قيمة فاتورة البضائع: <bdi dir="ltr" className="num font-semibold">{formatSupplierInvoiceAmount(invoiceTotalOriginal, invoiceCurrency)}</bdi></p>
+        {invoiceCurrency === "CNY" && (
+          <p className="mt-1 text-xs text-muted">
+            سعر التحويل المحفوظ: 1 دولار = {Number(invoiceExchangeRate || 0).toLocaleString("ar-LY")} يوان
+          </p>
+        )}
         <p className="font-semibold">الإجمالي المحسوب: <span className="num">{formatUsd(totalUsd)}</span></p>
         <p className="mt-1 text-xs text-muted">
-          تكلفة الدولار تحفظ كما أدخلتها دون تقريب؛ ≈ {formatPrice(estimatedTotalLyd)} هو تحويل تقريبي للدينار بسعر الصرف المحفوظ. المدفوع للمورد: {formatPrice(paidTotalLyd)}.
+          يحوّل النظام تكلفة كل قطعة إلى أقرب سنت. الشحن والجمارك بالدولار، والدفعات بالدولار أو الدينار. ≈ {formatPrice(estimatedTotalLyd)} بسعر الصرف المحفوظ. المدفوع: {formatPrice(paidTotalLyd)}.
         </p>
         {belowPaidTotal && <p className="mt-2 text-sm font-semibold text-danger">الإجمالي أقل من المدفوع؛ زد التكلفة قبل الحفظ.</p>}
       </div>

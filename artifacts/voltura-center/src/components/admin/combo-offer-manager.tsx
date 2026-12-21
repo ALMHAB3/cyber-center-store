@@ -11,13 +11,13 @@ import { formatUsd, lydFromUsd, usdAfterDiscount } from "@/lib/currency";
 export type ComboAdminProduct = {
   id: number;
   name: string;
+  stock: number;
   price: number;
   sale_price: number;
   price_usd: number;
   discount_percent: number;
   cost_usd: number | null;
   unassigned_stock: number;
-  variants: { id: number; color_name: string; stock: number }[];
 };
 
 export type ComboAdminOffer = {
@@ -27,10 +27,10 @@ export type ComboAdminOffer = {
   price_lyd: number;
   price_usd: number;
   is_active: boolean;
-  items: { productId: number; variantId: number | null; quantity: number; productName?: string; variantName?: string | null }[];
+  items: { productId: number; quantity: number; productName?: string }[];
 };
 
-type DraftItem = { rowId: number; productId: number; variantId: number | null; quantity: number };
+type DraftItem = { rowId: number; productId: number; quantity: number };
 const inputClass = "h-11 w-full rounded-xl border border-border bg-background px-3 text-sm outline-none focus:border-primary";
 
 function ComboEditor({
@@ -49,7 +49,7 @@ function ComboEditor({
     { ok: false, message: "" },
   );
   const [items, setItems] = useState<DraftItem[]>(() =>
-    (offer?.items ?? []).map((item, index) => ({ ...item, rowId: index + 1 })),
+    (offer?.items ?? []).map(({ productId, quantity }, index) => ({ productId, quantity, rowId: index + 1 })),
   );
   const [priceUsd, setPriceUsd] = useState(String(offer?.price_usd ?? ""));
   const nextRowId = Math.max(0, ...items.map((item) => item.rowId)) + 1;
@@ -72,18 +72,10 @@ function ComboEditor({
     if (state.ok) onSaved();
   }, [state, onSaved]);
 
-  function changeProduct(rowId: number, productId: number) {
-    const product = products.find((candidate) => candidate.id === productId);
-    const defaultVariant = product && product.unassigned_stock <= 0 ? product.variants[0]?.id ?? null : null;
-    setItems((current) => current.map((item) =>
-      item.rowId === rowId ? { ...item, productId, variantId: defaultVariant } : item,
-    ));
-  }
-
   return (
     <form action={formAction} className="grid gap-4">
       <input type="hidden" name="id" value={offer?.id ?? ""} />
-      <input type="hidden" name="items" value={JSON.stringify(items.map(({ productId, variantId, quantity }) => ({ productId, variantId, quantity })))} />
+      <input type="hidden" name="items" value={JSON.stringify(items.map(({ productId, quantity }) => ({ productId, quantity })))} />
 
       <label className="grid gap-1.5 text-sm font-semibold">
         اسم العرض
@@ -98,36 +90,23 @@ function ComboEditor({
       <fieldset className="grid gap-3">
         <legend className="mb-2 text-sm font-bold">المنتجات داخل الكومبو</legend>
         {items.map((item) => {
-          const product = products.find((candidate) => candidate.id === item.productId);
-          const hasUnassignedStock = (product?.unassigned_stock ?? 0) > 0;
           return (
-            <div key={item.rowId} className="grid grid-cols-1 gap-2 rounded-xl border border-border bg-surface-2/50 p-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_90px_40px]">
+            <div key={item.rowId} className="grid grid-cols-1 gap-2 rounded-xl border border-border bg-surface-2/50 p-3 sm:grid-cols-[minmax(0,1fr)_110px_40px]">
               <label className="grid gap-1 text-xs font-semibold text-muted">
                 المنتج
                 <select
                   value={item.productId}
-                  onChange={(event) => changeProduct(item.rowId, Number(event.target.value))}
+                  onChange={(event) => setItems((current) => current.map((row) =>
+                    row.rowId === item.rowId ? { ...row, productId: Number(event.target.value) } : row,
+                  ))}
                   className={inputClass}
                 >
                   <option value={0}>اختر منتجاً</option>
-                  {products.map((candidate) => <option key={candidate.id} value={candidate.id}>{candidate.name}</option>)}
-                </select>
-              </label>
-              <label className="grid gap-1 text-xs font-semibold text-muted">
-                اللون أو المخزون
-                <select
-                  value={item.variantId ?? ""}
-                  onChange={(event) => setItems((current) => current.map((row) =>
-                    row.rowId === item.rowId ? { ...row, variantId: event.target.value ? Number(event.target.value) : null } : row,
+                  {products.map((candidate) => (
+                    <option key={candidate.id} value={candidate.id}>
+                      {candidate.name} — متوفر {candidate.stock}
+                    </option>
                   ))}
-                  className={inputClass}
-                  disabled={!product?.variants.length}
-                >
-                  {hasUnassignedStock && <option value="">المخزون العام</option>}
-                  {product?.variants.map((variant) => (
-                    <option key={variant.id} value={variant.id}>{variant.color_name} — متوفر {variant.stock}</option>
-                  ))}
-                  {!product && <option value="">اختر المنتج أولاً</option>}
                 </select>
               </label>
               <label className="grid gap-1 text-xs font-semibold text-muted">
@@ -163,7 +142,6 @@ function ComboEditor({
             setItems((current) => [...current, {
               rowId: nextRowId,
               productId: firstProduct?.id ?? 0,
-              variantId: firstProduct && firstProduct.unassigned_stock <= 0 ? firstProduct.variants[0]?.id ?? null : null,
               quantity: 1,
             }]);
           }}
@@ -290,7 +268,7 @@ export function ComboOfferManager({
                 <div className="min-w-0 flex-1">
                   <p className="font-bold">{offer.name} {!offer.is_active && <span className="text-xs font-normal text-muted">موقوف</span>}</p>
                   <p className="mt-1 line-clamp-2 text-xs text-muted">
-                    {offer.items.map((item) => `${item.quantity} × ${item.productName}${item.variantName ? ` (${item.variantName})` : ""}`).join("، ")}
+                    {offer.items.map((item) => `${item.quantity} × ${item.productName}`).join("، ")}
                   </p>
                   {(() => {
                     const totals = offer.items.reduce((result, item) => {
