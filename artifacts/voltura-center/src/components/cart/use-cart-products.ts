@@ -7,6 +7,7 @@ import { useCart } from "@/components/store/cart-provider";
 import { useMoney } from "@/components/store/currency-provider";
 import { calculateComboSavings, type ComboOffer } from "@/lib/combo-offers";
 import { usdAfterDiscount } from "@/lib/currency";
+import { calculateQuantityOffer } from "@/lib/quantity-offers";
 
 type Fetched = {
   key: string;
@@ -67,10 +68,22 @@ export function useCartProducts() {
       const product = map.get(l.productId);
       const foundVariant = l.variantId === null ? null : variantMap.get(l.variantId) ?? null;
       const variant = foundVariant?.product_id === l.productId ? foundVariant : null;
+      const quantityOffer = product
+        ? calculateQuantityOffer({
+            quantity: l.quantity,
+            salePriceLyd: product.sale_price,
+            priceUsd: product.price_usd,
+            discountPercent: product.discount_percent,
+            offerQuantity: product.quantity_offer_min_quantity,
+            offerPriceUsd: product.quantity_offer_price_usd,
+            rate: money.rate,
+          })
+        : null;
       return {
         ...l,
         product,
         variant,
+        quantityOffer,
         variantMissing: l.variantId !== null && !variant,
         chooseColor: Boolean(product?.has_variants && l.variantId === null && product.unassigned_stock <= 0),
         availableStock: variant?.stock ?? product?.unassigned_stock ?? 0,
@@ -79,7 +92,8 @@ export function useCartProducts() {
     .filter((i): i is typeof i & { product: ProductCardData } => Boolean(i.product));
 
   const subtotal = items.reduce((s, i) => s + i.product.price * i.quantity, 0);
-  const saleTotal = items.reduce((s, i) => s + i.product.sale_price * i.quantity, 0);
+  const saleTotal = items.reduce((s, i) => s + (i.quantityOffer?.totalLyd ?? i.product.sale_price * i.quantity), 0);
+  const saleTotalUsd = items.reduce((s, i) => s + (i.quantityOffer?.totalUsd ?? usdAfterDiscount(i.product.price_usd, i.product.discount_percent) * i.quantity), 0);
   const stockIssues = items.filter(
     (i) => i.variantMissing || i.chooseColor || i.quantity > i.availableStock,
   );
@@ -87,6 +101,9 @@ export function useCartProducts() {
   // Same sums in the visitor's display currency (dollar prices come from price_usd, not from the rounded dinar price).
   const subtotalDisplay = items.reduce((s, i) => s + money.listValue(i.product.price, i.product.price_usd) * i.quantity, 0);
   const saleDisplay = items.reduce((s, i) => s + money.saleValue(i.product.sale_price, i.product.price_usd, i.product.discount_percent) * i.quantity, 0);
+  const quantityOfferSavingsLyd = items.reduce((sum, item) => sum + (item.quantityOffer?.savingsLyd ?? 0), 0);
+  const quantityOfferSavingsUsd = items.reduce((sum, item) => sum + (item.quantityOffer?.savingsUsd ?? 0), 0);
+  const quantityOfferSavingsDisplay = money.currency === "USD" ? quantityOfferSavingsUsd : quantityOfferSavingsLyd;
   const cartLines = items.map((item) => ({
     productId: item.product.id,
     variantId: item.variantId,
@@ -99,14 +116,10 @@ export function useCartProducts() {
   const comboSavingsLyd = calculateComboSavings(offers, cartLines, "LYD");
   const comboSavingsUsd = calculateComboSavings(offers, cartLines, "USD");
   const subtotalUsd = items.reduce((s, i) => s + i.product.price_usd * i.quantity, 0);
-  const saleTotalUsd = items.reduce(
-    (s, i) => s + usdAfterDiscount(i.product.price_usd, i.product.discount_percent) * i.quantity,
-    0,
-  );
   const saleTotalWithCombos = Math.max(0, saleTotal - comboSavingsLyd.savings);
   const saleTotalUsdWithCombos = Math.max(0, saleTotalUsd - comboSavingsUsd.savings);
   const comboSavingsDisplay = money.currency === "USD" ? comboSavingsUsd.savings : comboSavingsLyd.savings;
-  const saleDisplayWithCombos = Math.max(0, saleDisplay - comboSavingsDisplay);
+  const saleDisplayWithCombos = Math.max(0, saleDisplay - quantityOfferSavingsDisplay - comboSavingsDisplay);
   const discountDisplayWithCombos = subtotalDisplay - saleDisplayWithCombos;
 
   return {
@@ -127,5 +140,8 @@ export function useCartProducts() {
     saleDisplayWithCombos,
     discountDisplayWithCombos,
     comboSavingsDisplay,
+    quantityOfferSavingsLyd,
+    quantityOfferSavingsUsd,
+    quantityOfferSavingsDisplay,
   };
 }

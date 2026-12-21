@@ -21,6 +21,7 @@ export function CartView() {
     comboSavingsDisplay,
     comboSavingsLyd,
     comboSavingsUsd,
+    quantityOfferSavingsDisplay,
     saleDisplayWithCombos,
     stockIssues,
   } = useCartProducts();
@@ -56,7 +57,7 @@ export function CartView() {
   return (
     <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[1fr_360px]">
       <ul className="flex flex-col gap-3">
-        {items.map(({ product, quantity, variant, variantId, variantMissing, chooseColor, availableStock }) => {
+        {items.map(({ product, quantity, variant, variantId, variantMissing, chooseColor, availableStock, quantityOffer }) => {
           const over = variantMissing || chooseColor || quantity > availableStock;
           const image = variant?.image_path ?? product.image;
           return (
@@ -92,8 +93,13 @@ export function CartView() {
                       <Plus size={15} aria-hidden />
                     </button>
                   </div>
-                  <span className="num font-bold">{money.format(money.saleValue(product.sale_price, product.price_usd, product.discount_percent) * quantity)}</span>
+                  <span className="num font-bold">{money.format(money.currency === "USD" ? quantityOffer?.totalUsd ?? 0 : quantityOffer?.totalLyd ?? 0)}</span>
                 </div>
+                {quantityOffer && quantityOffer.bundleCount > 0 && (
+                  <p className="text-xs font-semibold text-success">
+                    عرض الكمية: {quantityOffer.bundleCount} مجموعة · وفّرت {money.format(money.currency === "USD" ? quantityOffer.savingsUsd : quantityOffer.savingsLyd)}
+                  </p>
+                )}
                 {over && (
                   <p className="flex items-center gap-1.5 text-xs font-semibold text-danger">
                     <AlertTriangle size={14} aria-hidden />
@@ -131,6 +137,12 @@ export function CartView() {
             <div className="flex justify-between text-success">
               <dt>خصم المنتجات</dt>
               <dd>- {money.format(discountDisplay)}</dd>
+            </div>
+          )}
+          {quantityOfferSavingsDisplay > 0 && (
+            <div className="flex justify-between text-success">
+              <dt>خصم عرض الكمية</dt>
+              <dd>- {money.format(quantityOfferSavingsDisplay)}</dd>
             </div>
           )}
           {comboSavingsDisplay > 0 && (

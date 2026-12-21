@@ -64,6 +64,8 @@ export function CheckoutForm({
     subtotalUsd,
     comboSavingsLyd,
     comboSavingsUsd,
+    quantityOfferSavingsLyd,
+    quantityOfferSavingsUsd,
     saleTotalUsdWithCombos,
     stockIssues,
   } = useCartProducts();
@@ -111,12 +113,12 @@ export function CheckoutForm({
   const payment = useWatch({ control, name: "paymentMethod" });
   const city = cityId === null ? undefined : cities.find((c) => c.id === cityId);
   const couponDiscount = coupon ? Math.min(coupon.discount, saleTotal) : 0;
-  const saleTotalUsd = items.reduce(
-    (sum, item) => sum + usdAfterDiscount(item.product.price_usd, item.product.discount_percent) * item.quantity,
-    0,
-  );
+  const saleTotalUsd = items.reduce((sum, item) => sum + (item.quantityOffer?.totalUsd ?? usdAfterDiscount(item.product.price_usd, item.product.discount_percent) * item.quantity), 0);
   const activeComboSavings = paymentCurrency === "USD" ? comboSavingsUsd : comboSavingsLyd;
-  const baseProductDiscount = paymentCurrency === "USD" ? subtotalUsd - saleTotalUsd : subtotal - saleTotal;
+  const baseProductDiscount = paymentCurrency === "USD"
+    ? subtotalUsd - (saleTotalUsd + quantityOfferSavingsUsd)
+    : subtotal - (saleTotal + quantityOfferSavingsLyd);
+  const quantityOfferSavingsPayment = paymentCurrency === "USD" ? quantityOfferSavingsUsd : quantityOfferSavingsLyd;
   const couponDiscountPayment = paymentCurrency === "USD" && money.rate > 0
     ? Math.round((couponDiscount / money.rate) * 100) / 100
     : couponDiscount;
@@ -445,6 +447,12 @@ export function CheckoutForm({
             <div className="flex justify-between text-success">
               <dt>خصم المنتجات</dt>
               <dd>- {formatPaymentAmount(baseProductDiscount)}</dd>
+            </div>
+          )}
+          {quantityOfferSavingsPayment > 0 && (
+            <div className="flex justify-between text-success">
+              <dt>عرض الكمية</dt>
+              <dd>- {formatPaymentAmount(quantityOfferSavingsPayment)}</dd>
             </div>
           )}
           {activeComboSavings.applied.map((combo) => (

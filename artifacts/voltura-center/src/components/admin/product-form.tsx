@@ -55,6 +55,8 @@ export function ProductForm({
   const totalStock = unassignedStock + watchedVariants.reduce((sum, variant) => sum + (Number(variant.stock) || 0), 0);
   const priceUsd = Number(useWatch({ control, name: "priceUsd" })) || 0;
   const percent = Number(useWatch({ control, name: "discountPercent" })) || 0;
+  const quantityOfferQuantity = Number(useWatch({ control, name: "quantityOfferQuantity" })) || 0;
+  const quantityOfferPriceUsd = Number(useWatch({ control, name: "quantityOfferPriceUsd" })) || 0;
   const costUsd = Number(useWatch({ control, name: "costUsd" })) || 0;
   const exact = priceUsd * rate;
   const price = priceUsd > 0 ? lydFromUsd(priceUsd, rate) : 0;
@@ -280,6 +282,32 @@ export function ProductForm({
             <Field label="ينتهي العرض في (اختياري)" htmlFor="offerEndsAt" hint="يظهر عدّاد تنازلي في صفحة المنتج">
               <Input id="offerEndsAt" type="datetime-local" {...register("offerEndsAt")} />
             </Field>
+            <div className="rounded-xl border border-border p-3 sm:col-span-2 xl:col-span-1">
+                <p className="mb-3 text-sm font-bold">عرض لكل مجموعة من المنتج</p>
+              <div className="grid grid-cols-1 gap-3">
+                <Field
+                  label="عدد القطع في المجموعة"
+                  htmlFor="quantityOfferQuantity"
+                  error={e.quantityOfferQuantity?.message}
+                  hint="اتركه فارغاً إذا لم ترد عرض كمية"
+                >
+                  <Input id="quantityOfferQuantity" type="number" min={2} max={99} inputMode="numeric" className="num" {...register("quantityOfferQuantity")} />
+                </Field>
+                <Field
+                  label="سعر المجموعة بالدولار"
+                  htmlFor="quantityOfferPriceUsd"
+                  error={e.quantityOfferPriceUsd?.message}
+                  hint={quantityOfferQuantity > 1 ? `السعر المعتاد لـ ${quantityOfferQuantity} قطع: ${formatUsd(usdAfterDiscount(priceUsd, percent) * quantityOfferQuantity)}` : "يُحسب سعر الدينار بسعر الصرف الحالي"}
+                >
+                  <Input id="quantityOfferPriceUsd" inputMode="decimal" dir="ltr" className="num text-end" {...register("quantityOfferPriceUsd")} />
+                </Field>
+                {quantityOfferQuantity > 1 && quantityOfferPriceUsd > 0 && (
+                  <p className="num text-xs font-semibold text-success">
+                    سعر العرض {formatUsd(quantityOfferPriceUsd)} · بالدينار {formatPrice(lydFromUsd(quantityOfferPriceUsd, rate))}
+                  </p>
+                )}
+              </div>
+            </div>
             <Field
               label={watchedVariants.length ? "المخزون العام" : "الكمية في المخزون"}
               htmlFor="stock"

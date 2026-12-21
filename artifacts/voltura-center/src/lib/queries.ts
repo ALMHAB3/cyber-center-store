@@ -11,7 +11,7 @@ export type Category = Database["public"]["Tables"]["categories"]["Row"];
 export type Brand = Database["public"]["Tables"]["brands"]["Row"];
 
 const CARD_SELECT =
-  "id, name, slug, price, sale_price, price_usd, discount_percent, stock, unassigned_stock, rating_avg, rating_count, sold_count, is_featured, show_stock_quantity, offer_ends_at, created_at, brand:brands(name, slug), product_images(path, sort_order), product_variants(id)";
+  "id, name, slug, price, sale_price, price_usd, discount_percent, quantity_offer_min_quantity, quantity_offer_price_usd, stock, unassigned_stock, rating_avg, rating_count, sold_count, is_featured, show_stock_quantity, offer_ends_at, created_at, brand:brands(name, slug), product_images(path, sort_order), product_variants(id)";
 
 type CardRow = {
   id: number;
@@ -21,6 +21,8 @@ type CardRow = {
   sale_price: number;
   price_usd: number;
   discount_percent: number;
+  quantity_offer_min_quantity: number | null;
+  quantity_offer_price_usd: number | null;
   stock: number;
   unassigned_stock: number;
   rating_avg: number;
@@ -47,6 +49,7 @@ function toCard(row: CardRow): ProductCardData {
     ...rest,
     rating_avg: Number(rest.rating_avg),
     price_usd: Number(rest.price_usd),
+    quantity_offer_price_usd: rest.quantity_offer_price_usd === null ? null : Number(rest.quantity_offer_price_usd),
     image: first?.path ?? null,
     has_variants: Boolean(product_variants?.length),
   };
@@ -91,7 +94,7 @@ export async function getProductCards(
   let query = supabase.from("products").select(CARD_SELECT).eq("is_active", true);
   if (kind === "featured") query = query.eq("is_featured", true).order("created_at", { ascending: false });
   if (kind === "latest") query = query.order("created_at", { ascending: false });
-  if (kind === "offers") query = query.gt("discount_percent", 0).gt("stock", 0).order("discount_percent", { ascending: false });
+  if (kind === "offers") query = query.or("discount_percent.gt.0,quantity_offer_min_quantity.not.is.null").gt("stock", 0).order("discount_percent", { ascending: false });
   if (kind === "bestsellers") query = query.gt("sold_count", 0).order("sold_count", { ascending: false }).order("created_at", { ascending: false });
   const { data } = await query.limit(limit);
   return ((data ?? []) as unknown as CardRow[]).map(toCard);
@@ -218,7 +221,7 @@ export async function getListing(params: ListingParams, rate?: number) {
   if (params.min !== undefined) query = query.gte("sale_price", toLyd(params.min));
   if (params.max !== undefined) query = query.lte("sale_price", toLyd(params.max));
   if (params.inStock) query = query.gt("stock", 0);
-  if (params.offers) query = query.gt("discount_percent", 0);
+  if (params.offers) query = query.or("discount_percent.gt.0,quantity_offer_min_quantity.not.is.null");
   for (const [key, value] of Object.entries(params.spec)) {
     query = query.contains("specs", { [key]: value });
   }
@@ -309,6 +312,7 @@ export const getProduct = cache(async (slug: string) => {
     ...data,
     rating_avg: Number(data.rating_avg),
     price_usd: Number(data.price_usd),
+    quantity_offer_price_usd: data.quantity_offer_price_usd === null ? null : Number(data.quantity_offer_price_usd),
     specs: (data.specs ?? {}) as Record<string, string>,
     product_images: [...(data.product_images ?? [])].sort((a, b) => a.sort_order - b.sort_order),
   };

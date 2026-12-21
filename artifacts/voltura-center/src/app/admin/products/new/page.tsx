@@ -28,6 +28,8 @@ export default async function NewProductPage() {
           description: "",
           priceUsd: "" as unknown as number,
           discountPercent: 0,
+          quantityOfferQuantity: null,
+          quantityOfferPriceUsd: null,
           costUsd: "" as unknown as number,
           stock: 0,
           reorderThreshold: 3,

@@ -13,6 +13,7 @@ import { Stars } from "@/components/ui/stars";
 import { Countdown } from "@/components/ui/countdown";
 import { SectionHeader } from "@/components/ui/section-header";
 import { ProductVariantExperience } from "@/components/product/product-variant-experience";
+import { QuantityOfferNotice } from "@/components/product/quantity-offer-notice";
 import { ProductGrid } from "@/components/store/product-card";
 
 export async function generateMetadata({ params }: PageProps<"/product/[slug]">): Promise<Metadata> {
@@ -126,6 +127,15 @@ export default async function ProductPage({ params }: PageProps<"/product/[slug]
                 العرض ينتهي خلال
                 <Countdown endsAt={product.offer_ends_at!} compact className="text-foreground" />
               </div>
+            )}
+            {product.quantity_offer_min_quantity && product.quantity_offer_price_usd !== null && (
+              <QuantityOfferNotice
+                quantity={product.quantity_offer_min_quantity}
+                offerPriceUsd={product.quantity_offer_price_usd}
+                priceUsd={product.price_usd}
+                salePriceLyd={salePrice}
+                discountPercent={product.discount_percent}
+              />
             )}
           </>
         }

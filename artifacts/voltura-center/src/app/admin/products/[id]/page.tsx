@@ -70,6 +70,8 @@ export default async function EditProductPage({ params }: PageProps<"/admin/prod
           description: p.description ?? "",
           priceUsd: Number(p.price_usd),
           discountPercent: p.discount_percent,
+          quantityOfferQuantity: p.quantity_offer_min_quantity,
+          quantityOfferPriceUsd: p.quantity_offer_price_usd === null ? null : Number(p.quantity_offer_price_usd),
           costUsd: cost ? Number(cost.cost_usd) : ("" as unknown as number),
           stock: p.unassigned_stock,
           reorderThreshold: p.reorder_threshold ?? 3,
