@@ -800,6 +800,7 @@ export async function recordSupplierPayment(_: ActionResult | null, fd: FormData
     currency: str(fd, "currency"),
     paidOn: str(fd, "paidOn"),
     accountId: str(fd, "accountId"),
+    paymentType: str(fd, "paymentType"),
     notes: str(fd, "notes"),
   });
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
@@ -810,6 +811,7 @@ export async function recordSupplierPayment(_: ActionResult | null, fd: FormData
     p_currency: d.currency,
     p_paid_on: d.paidOn,
     p_account_id: d.accountId,
+    p_payment_type: d.paymentType,
     p_notes: d.notes || "",
   });
   if (error) return dbError(error);
@@ -819,7 +821,7 @@ export async function recordSupplierPayment(_: ActionResult | null, fd: FormData
   revalidatePath("/admin/zakat");
   return {
     ok: true,
-    message: `تم تسجيل دفعة المورد بـ${d.currency === "USD" ? "الدولار" : "الدينار"} وخصم مقابلها بالدينار`,
+    message: `تم تسجيل دفعة ${d.paymentType === "goods" ? "البضاعة" : "الشحن والتخليص"} بـ${d.currency === "USD" ? "الدولار" : "الدينار"} وخصم مقابلها بالدينار`,
   };
 }
 

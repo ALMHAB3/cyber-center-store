@@ -104,6 +104,7 @@ export async function GET(request: NextRequest) {
   const header = [
     "التاريخ",
     "نوع الحركة",
+    "فئة دفعة المورد",
     "البيان",
     "المرجع",
     "المبلغ الأصلي",
@@ -118,7 +119,7 @@ export async function GET(request: NextRequest) {
 
   for (const income of incomes) {
     rows.push([
-      income.received_on, "قبض خارجي", `${income.category} · ${income.description}`, `IN-${income.id}`,
+      income.received_on, "قبض خارجي", "", `${income.category} · ${income.description}`, `IN-${income.id}`,
       income.amount_original, income.currency, income.exchange_rate_lyd, income.amount_lyd,
       paymentLabel(income.payment_method), income.bank_name ?? "", "",
     ].map(csvCell));
@@ -131,6 +132,7 @@ export async function GET(request: NextRequest) {
     rows.push([
       payment.paid_on,
       "صرف لمورد",
+      payment.payment_type === "goods" ? "البضاعة" : payment.payment_type === "shipping" ? "الشحن والتخليص" : "غير مصنفة",
       suppliers.get(receipt?.supplier_id ?? -1) ?? "مورد",
       receipt?.invoice_ref ?? payment.receipt_id,
       originalAmount,
@@ -149,6 +151,7 @@ export async function GET(request: NextRequest) {
     rows.push([
       payment.paid_on,
       expense?.expense_type === "salary" ? "صرف راتب" : "صرف مصروف",
+      "",
       expense ? `${expense.category} · ${expense.description}` : "مصروف",
       `EXP-${payment.expense_id}`,
       currency === "USD" && rate > 0 ? Number(payment.amount_lyd) / rate : payment.amount_lyd,

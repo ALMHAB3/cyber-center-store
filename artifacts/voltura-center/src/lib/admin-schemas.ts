@@ -307,6 +307,7 @@ export const supplierPaymentSchema = z.object({
   currency: z.enum(["USD", "LYD"]),
   paidOn: accountingDate,
   accountId: treasuryAccountId,
+  paymentType: z.enum(["goods", "shipping"]),
   notes: z.string().trim().max(500).optional().or(z.literal("")),
 }).superRefine((value, context) => {
   if (value.currency === "USD" && Math.round(value.amount * 100) !== value.amount * 100) {

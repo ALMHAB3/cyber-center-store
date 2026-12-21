@@ -21,6 +21,7 @@ import { Field, Input } from "@/components/ui/form";
 import { getAdminDataClient, requireAdminPermission } from "@/lib/auth";
 import { hasAdminPermission } from "@/lib/admin-permissions";
 import { formatDate, formatPrice } from "@/lib/format";
+import { summarizeSupplierPayments } from "@/lib/shipment-payment-summary";
 
 export const metadata = { title: "الخزينة" };
 
@@ -105,6 +106,9 @@ type TreasuryReceipt = {
   expected_arrival_on: string | null;
   arrived_on: string | null;
   status: "in_transit" | "received";
+  goods_cost_lyd: number;
+  shipping_cost_lyd: number;
+  customs_cost_lyd: number;
   goods_cost_usd: number | null;
   shipping_cost_usd: number | null;
   customs_cost_usd: number | null;
@@ -112,6 +116,7 @@ type TreasuryReceipt = {
   total_cost_usd: number | null;
   exchange_rate: number | null;
   paid_before_system_lyd: number;
+  paid_before_system_type: string;
   paid_before_system_note: string | null;
 };
 
@@ -254,7 +259,7 @@ export default async function TreasuryPage() {
     supabase.from("accounting_external_income").select("*").order("received_on", { ascending: false }).order("created_at", { ascending: false }).limit(40),
     Promise.all(ranges.map((range) => supabase.rpc("admin_accounting_report", { p_from: range.from, p_to: range.to }))),
     loadExternalIncomeForChart(supabase, ranges[0].from, today),
-    supabase.from("inventory_receipts").select("id,invoice_ref,supplier_id,received_on,expected_arrival_on,arrived_on,status,goods_cost_usd,shipping_cost_usd,customs_cost_usd,total_cost_lyd,total_cost_usd,exchange_rate,paid_before_system_lyd,paid_before_system_note").order("received_on", { ascending: false }).limit(100),
+    supabase.from("inventory_receipts").select("id,invoice_ref,supplier_id,received_on,expected_arrival_on,arrived_on,status,goods_cost_lyd,shipping_cost_lyd,customs_cost_lyd,goods_cost_usd,shipping_cost_usd,customs_cost_usd,total_cost_lyd,total_cost_usd,exchange_rate,paid_before_system_lyd,paid_before_system_type,paid_before_system_note").order("received_on", { ascending: false }).limit(100),
     supabase.from("accounting_expense_payments").select("id,expense_id,amount_lyd,paid_on,payment_method,bank_name,notes").order("paid_on", { ascending: false }).order("id", { ascending: false }).limit(40),
     supabase.rpc("admin_external_sales_report", { p_from: ranges[0].from, p_to: today }),
     supabase.from("manual_sales").select("id,customer_name,customer_phone,customer_city,payment_method").gte("sale_date", ranges[0].from).lte("sale_date", today).order("sale_date", { ascending: false }).limit(40),
@@ -287,18 +292,22 @@ export default async function TreasuryPage() {
   const expensePayments = expensePaymentsResponse.data ?? [];
   const [supplierPaymentsResponse, suppliersResponse, expensesResponse] = await Promise.all([
     receipts.length
-      ? supabase.from("supplier_payments").select("id,receipt_id,amount_lyd,amount_usd,exchange_rate,paid_on,payment_method,bank_name,notes").in("receipt_id", receipts.map((receipt) => receipt.id)).order("paid_on", { ascending: false }).order("id", { ascending: false }).limit(100)
+      ? supabase.from("supplier_payments").select("id,receipt_id,amount_lyd,amount_usd,exchange_rate,paid_on,payment_method,payment_type,bank_name,notes").in("receipt_id", receipts.map((receipt) => receipt.id)).order("paid_on", { ascending: false }).order("id", { ascending: false })
       : Promise.resolve({ data: [], error: null }),
     supabase.from("accounting_suppliers").select("id,name"),
     expensePayments.length
       ? supabase.from("accounting_expenses").select("id,category,description,currency,exchange_rate_lyd").in("id", [...new Set(expensePayments.map((payment) => payment.expense_id))])
       : Promise.resolve({ data: [], error: null }),
   ]);
-  const supplierPaidByReceipt = new Map<string, number>();
+  const supplierPaymentsByReceipt = new Map<string, NonNullable<typeof supplierPaymentsResponse.data>>();
   for (const payment of supplierPaymentsResponse.data ?? []) {
-    supplierPaidByReceipt.set(payment.receipt_id, (supplierPaidByReceipt.get(payment.receipt_id) ?? 0) + Number(payment.amount_lyd));
+    supplierPaymentsByReceipt.set(payment.receipt_id, [
+      ...(supplierPaymentsByReceipt.get(payment.receipt_id) ?? []),
+      payment,
+    ]);
   }
-  const unpaidReceipts = receipts.filter((receipt) => Number(receipt.total_cost_lyd) > Number(receipt.paid_before_system_lyd ?? 0) + (supplierPaidByReceipt.get(receipt.id) ?? 0));
+  const unpaidReceipts = receipts.filter((receipt) =>
+    summarizeSupplierPayments(receipt, supplierPaymentsByReceipt.get(receipt.id) ?? []).totalDue > 0);
   const supplierNames = new Map((suppliersResponse.data ?? []).map((supplier) => [supplier.id, supplier.name]));
   const expenses = new Map((expensesResponse.data ?? []).map((expense) => [expense.id, expense]));
   const recordsError = receiptsResponse.error ?? expensePaymentsResponse.error ?? supplierPaymentsResponse.error ?? suppliersResponse.error ?? expensesResponse.error ?? externalSalesResponse.error ?? externalSaleCustomersResponse.error ?? orderPaymentsResponse.error;
@@ -683,30 +692,42 @@ export default async function TreasuryPage() {
                 <tbody>
                   {unpaidReceipts.map((receipt) => {
                     const paidBefore = Number(receipt.paid_before_system_lyd ?? 0);
-                    const paid = paidBefore + (supplierPaidByReceipt.get(receipt.id) ?? 0);
-                    const due = Math.max(0, Number(receipt.total_cost_lyd) - paid);
-                    const receiptPayments = (supplierPaymentsResponse.data ?? []).filter((payment) => payment.receipt_id === receipt.id);
-                    const paidUsdEquivalent = receiptPayments.reduce((sum, payment) => {
-                      if (payment.amount_usd !== null) return sum + Number(payment.amount_usd);
-                      const paymentRate = Number(payment.exchange_rate ?? receipt.exchange_rate ?? rate);
-                      return sum + (paymentRate > 0 ? Number(payment.amount_lyd) / paymentRate : 0);
-                    }, 0);
-                    const prepaidUsdEquivalent = paidBefore > 0
-                      ? Number(receipt.goods_cost_usd ?? 0) + Number(receipt.customs_cost_usd ?? 0)
+                    const receiptPayments = supplierPaymentsByReceipt.get(receipt.id) ?? [];
+                    const paymentSummary = summarizeSupplierPayments(receipt, receiptPayments);
+                    const due = paymentSummary.totalDue;
+                    const goodsPayable = Math.min(paymentSummary.goodsDue, due);
+                    const shippingPayable = Math.min(paymentSummary.shippingDue, due);
+                    const usdForLyd = (lyd: number) => rate > 0
+                      ? Math.floor(((lyd + 0.499) / rate) * 100) / 100
                       : 0;
-                    const originalUsdDue = receipt.total_cost_usd === null
-                      ? 0
-                      : Math.max(0, Number(receipt.total_cost_usd) - prepaidUsdEquivalent - paidUsdEquivalent);
-                    const maxUsdByBalance = rate > 0 ? Math.floor(((due + 0.499) / rate) * 100) / 100 : 0;
-                    const remainingUsd = originalUsdDue > 0
-                      ? Math.min(maxUsdByBalance, Math.round(originalUsdDue * 100) / 100)
-                      : maxUsdByBalance;
+                    const paymentCategories = [
+                      {
+                        value: "goods" as const,
+                        label: `البضاعة · المتبقي ${formatPrice(goodsPayable)}`,
+                        remainingLyd: goodsPayable,
+                        remainingUsd: usdForLyd(goodsPayable),
+                        disabled: goodsPayable <= 0,
+                      },
+                      {
+                        value: "shipping" as const,
+                        label: `الشحن والتخليص · المتبقي ${formatPrice(shippingPayable)}${receipt.status === "in_transit" ? " · بعد الوصول" : ""}`,
+                        remainingLyd: shippingPayable,
+                        remainingUsd: usdForLyd(shippingPayable),
+                        disabled: receipt.status !== "received" || shippingPayable <= 0,
+                      },
+                    ];
+                    const remainingUsd = usdForLyd(due);
                     return (
                       <tr key={receipt.id}>
                         <td>
                           <p className="font-semibold">{receipt.invoice_ref || receipt.id.slice(0, 8)}</p>
                           <p className="text-xs text-muted">{supplierNames.get(receipt.supplier_id) ?? "مورد غير معروف"}</p>
-                          {paidBefore > 0 && <p className="mt-1 text-xs text-success">مسدد قبل النظام: {formatPrice(paidBefore)}{receipt.paid_before_system_note ? ` · ${receipt.paid_before_system_note}` : ""}</p>}
+                          {paidBefore > 0 && (
+                            <p className="mt-1 text-xs text-success">
+                              قبل النظام ({receipt.paid_before_system_type === "goods" ? "البضاعة" : receipt.paid_before_system_type === "shipping" ? "الشحن والتخليص" : "غير مصنف"}): {formatPrice(paidBefore)}
+                              {receipt.paid_before_system_note ? ` · ${receipt.paid_before_system_note}` : ""}
+                            </p>
+                          )}
                         </td>
                         <td>
                           {receipt.status === "in_transit" ? (
@@ -725,7 +746,14 @@ export default async function TreasuryPage() {
                           {receipt.total_cost_usd !== null ? originalUsd(Number(receipt.total_cost_usd)) : formatPrice(Number(receipt.total_cost_lyd))}
                           <span className="block text-xs text-muted">{formatPrice(Number(receipt.total_cost_lyd))}</span>
                         </td>
-                        <td className="num font-semibold text-warning">{formatPrice(due)}<span className="block text-xs font-normal text-muted">{usd(due, rate)}</span></td>
+                        <td className="num font-semibold text-warning">
+                          {formatPrice(due)}<span className="block text-xs font-normal text-muted">{usd(due, rate)}</span>
+                          <span className="mt-1 block text-xs font-normal leading-5 text-muted">
+                            البضاعة: متبقٍ {formatPrice(paymentSummary.goodsDue)} · الشحن والتخليص: متبقٍ {formatPrice(paymentSummary.shippingDue)}
+                            <br />
+                            مدفوع غير مصنف: {formatPrice(paymentSummary.unclassifiedPaid)}
+                          </span>
+                        </td>
                         <td>
                           {canEditShipments ? <AccountingPaymentForm
                             action={recordSupplierPayment}
@@ -735,6 +763,7 @@ export default async function TreasuryPage() {
                             remainingUsd={remainingUsd}
                             remainingLyd={due}
                             accounts={treasuryAccounts.map(({ id, name, currency }) => ({ id, name, currency }))}
+                            paymentCategories={paymentCategories}
                           /> : <span className="text-xs text-muted">مشاهدة فقط</span>}
                         </td>
                       </tr>

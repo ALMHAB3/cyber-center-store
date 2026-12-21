@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminDataClient } from "@/lib/auth";
 import { recordCsvDownload } from "@/lib/admin-audit";
+import { summarizeSupplierPayments } from "@/lib/shipment-payment-summary";
 import type { Database } from "@/lib/supabase/database.types";
 
 type Receipt = Database["public"]["Tables"]["inventory_receipts"]["Row"];
@@ -105,6 +106,25 @@ export async function GET(request: NextRequest) {
   }
 
   const receiptById = new Map(receipts.map((receipt) => [receipt.id, receipt]));
+  const supplierPaymentsByReceipt = new Map<string, { amount_lyd: number; payment_type: string }[]>();
+  for (const receiptBatch of chunks(receiptIds, 100)) {
+    for (let offset = 0; ; offset += pageSize) {
+      const { data, error } = await supabase.from("supplier_payments")
+        .select("receipt_id,amount_lyd,payment_type")
+        .in("receipt_id", receiptBatch)
+        .order("receipt_id")
+        .order("id")
+        .range(offset, offset + pageSize - 1);
+      if (error) return NextResponse.json({ error: "تعذر تحميل تصنيفات دفعات الموردين" }, { status: 500 });
+      for (const payment of data ?? []) {
+        supplierPaymentsByReceipt.set(payment.receipt_id, [
+          ...(supplierPaymentsByReceipt.get(payment.receipt_id) ?? []),
+          payment,
+        ]);
+      }
+      if (!data || data.length < pageSize) break;
+    }
+  }
   const header = [
     "الحالة",
     "تاريخ الوصول / الموعد المتوقع",
@@ -121,6 +141,11 @@ export async function GET(request: NextRequest) {
     "تكلفة الوحدة بالدينار بعد الوصول",
     "إجمالي الصنف بالدينار بعد الوصول",
     "المسدد قبل إدخال الشحنة بالدينار",
+    "تصنيف المسدد قبل النظام",
+    "المسدد للبضائع بالدينار",
+    "المسدد للشحن والتخليص بالدينار",
+    "دفعات غير مصنفة بالدينار",
+    "إجمالي المتبقي بالدينار",
     "المخزون الحالي",
     "عملة فاتورة المورد",
     "إجمالي فاتورة البضائع بالعملة الأصلية",
@@ -137,6 +162,7 @@ export async function GET(request: NextRequest) {
     const landedLyd = Number(item.landed_cost_lyd);
     const quantity = Number(item.quantity);
     const currentStock = item.variant_id === null ? product?.stock : variant?.stock;
+    const paymentSummary = summarizeSupplierPayments(receipt, supplierPaymentsByReceipt.get(receipt.id) ?? []);
     rows.push([
       "وصلت",
       receipt.arrived_on ?? receipt.received_on,
@@ -153,6 +179,11 @@ export async function GET(request: NextRequest) {
       (landedLyd / quantity).toFixed(0),
       landedLyd.toFixed(0),
       Number(receipt.paid_before_system_lyd ?? 0),
+      receipt.paid_before_system_type === "goods" ? "البضاعة" : receipt.paid_before_system_type === "shipping" ? "الشحن والتخليص" : "غير مصنف",
+      paymentSummary.goodsPaid,
+      paymentSummary.shippingPaid,
+      paymentSummary.unclassifiedPaid,
+      paymentSummary.totalDue,
       currentStock ?? "",
        receipt.supplier_invoice_currency,
        Number(receipt.supplier_invoice_total_original ?? 0).toFixed(2),
@@ -173,6 +204,7 @@ export async function GET(request: NextRequest) {
       const quantity = Number(line.quantity);
       const unitCostUsd = Number(line.unit_cost_usd);
       const unitCostOriginal = Number(line.unit_cost_invoice ?? line.unit_cost_usd);
+      const paymentSummary = summarizeSupplierPayments(receipt, supplierPaymentsByReceipt.get(receipt.id) ?? []);
       rows.push([
         "في الطريق",
         receipt.expected_arrival_on ?? "",
@@ -189,6 +221,11 @@ export async function GET(request: NextRequest) {
         "",
         "",
         Number(receipt.paid_before_system_lyd ?? 0),
+        receipt.paid_before_system_type === "goods" ? "البضاعة" : receipt.paid_before_system_type === "shipping" ? "الشحن والتخليص" : "غير مصنف",
+        paymentSummary.goodsPaid,
+        paymentSummary.shippingPaid,
+        paymentSummary.unclassifiedPaid,
+        paymentSummary.totalDue,
         "لم يدخل المخزون بعد",
         receipt.supplier_invoice_currency,
         Number(receipt.supplier_invoice_total_original ?? 0).toFixed(2),

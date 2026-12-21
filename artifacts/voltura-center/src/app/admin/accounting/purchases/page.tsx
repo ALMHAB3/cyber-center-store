@@ -15,6 +15,7 @@ import { hasAdminPermission } from "@/lib/admin-permissions";
 import { formatDate, formatNumber, formatPrice, normalizeSearch } from "@/lib/format";
 import { receiptEditLockReason } from "@/lib/inventory-receipt-edit-policy";
 import { Pagination } from "@/components/listing/pagination";
+import { summarizeSupplierPayments } from "@/lib/shipment-payment-summary";
 
 export const metadata = { title: "الشحنات" };
 
@@ -66,7 +67,7 @@ export default async function PurchasesPage({ searchParams }: PageProps<"/admin/
     ? await Promise.all([
       supabase.from("inventory_receipt_items").select("*").in("receipt_id", receiptIds),
       supabase.from("supplier_payments")
-        .select("id,receipt_id,amount_lyd,amount_usd,exchange_rate,paid_on,payment_method,bank_name,notes")
+        .select("id,receipt_id,amount_lyd,amount_usd,exchange_rate,paid_on,payment_method,payment_type,bank_name,notes")
         .in("receipt_id", receiptIds)
         .order("paid_on", { ascending: true })
         .order("id", { ascending: true }),
@@ -112,12 +113,10 @@ export default async function PurchasesPage({ searchParams }: PageProps<"/admin/
     paidByReceipt.set(payment.receipt_id, summary);
     paymentsByReceipt.set(payment.receipt_id, [...(paymentsByReceipt.get(payment.receipt_id) ?? []), payment]);
   }
-  const totalDue = [...(receipts ?? []), ...(pendingReceipts ?? [])].reduce((sum, receipt) => sum + Math.max(
+  const totalDue = [...(receipts ?? []), ...(pendingReceipts ?? [])].reduce(
+    (sum, receipt) => sum + summarizeSupplierPayments(receipt, paymentsByReceipt.get(receipt.id) ?? []).totalDue,
     0,
-    Number(receipt.total_cost_lyd)
-      - Number(receipt.paid_before_system_lyd ?? 0)
-      - (paidByReceipt.get(receipt.id)?.lyd ?? 0),
-  ), 0);
+  );
 
   return (
     <div className="flex flex-col gap-6">
@@ -208,7 +207,8 @@ export default async function PurchasesPage({ searchParams }: PageProps<"/admin/
                 const paidSummary = paidByReceipt.get(receipt.id) ?? { lyd: 0, usd: 0, legacyLyd: 0 };
                 const paidBefore = Number(receipt.paid_before_system_lyd ?? 0);
                 const paid = paidSummary.lyd + paidBefore;
-                const due = Math.max(0, Number(receipt.total_cost_lyd) - paid);
+                const paymentSummary = summarizeSupplierPayments(receipt, paymentsByReceipt.get(receipt.id) ?? []);
+                const due = paymentSummary.totalDue;
                 const pendingLines = Array.isArray(receipt.pending_items)
                   ? receipt.pending_items as Record<string, unknown>[]
                   : [];
@@ -261,8 +261,16 @@ export default async function PurchasesPage({ searchParams }: PageProps<"/admin/
                       <p className="mt-1 text-xs font-normal text-muted">{formatPrice(Number(receipt.total_cost_lyd))}</p>
                     </td>
                     <td className="num">
-                      <p className="font-semibold text-warning">{formatPrice(due)}</p>
-                      <p className="mt-1 text-xs text-muted">المسدد {formatPrice(paid)}</p>
+                      <p className="font-semibold text-warning">المتبقي الإجمالي {formatPrice(due)}</p>
+                      <p className="mt-1 text-xs">البضاعة: {formatPrice(paymentSummary.goodsDue)} متبقية</p>
+                      <p className="text-xs">الشحن والتخليص: {formatPrice(paymentSummary.shippingDue)} متبقية</p>
+                      <p className="mt-1 text-xs text-muted">دفعات غير مصنفة: {formatPrice(paymentSummary.unclassifiedPaid)}</p>
+                      {paidBefore > 0 && (
+                        <p className="mt-1 text-xs text-muted">
+                          قبل النظام ({receipt.paid_before_system_type === "goods" ? "بضاعة" : receipt.paid_before_system_type === "shipping" ? "شحن وتخليص" : "غير مصنف"}): {formatPrice(paidBefore)}
+                        </p>
+                      )}
+                      <p className="mt-1 text-xs text-muted">إجمالي المسدد: {formatPrice(paid)}</p>
                       {due > 0 && hasAdminPermission(current.profile?.admin_permissions, "shipments", "edit")
                         && hasAdminPermission(current.profile?.admin_permissions, "treasury", "view")
                         && <LinkButton href="/admin/treasury" variant="outline" size="sm" className="mt-2">تسجيل دفعة</LinkButton>}
@@ -331,7 +339,8 @@ export default async function PurchasesPage({ searchParams }: PageProps<"/admin/
                 const paidSummary = paidByReceipt.get(receipt.id) ?? { lyd: 0, usd: 0, legacyLyd: 0 };
                 const paidBefore = Number(receipt.paid_before_system_lyd ?? 0);
                 const paid = paidSummary.lyd + paidBefore;
-                const due = Math.max(0, Number(receipt.total_cost_lyd) - paid);
+                const paymentSummary = summarizeSupplierPayments(receipt, paymentsByReceipt.get(receipt.id) ?? []);
+                const due = paymentSummary.totalDue;
                 const receiptItems = itemsByReceipt.get(receipt.id) ?? [];
                 const receiptPayments = paymentsByReceipt.get(receipt.id) ?? [];
                 const receiptRate = Number(receipt.exchange_rate ?? (
@@ -432,13 +441,26 @@ export default async function PurchasesPage({ searchParams }: PageProps<"/admin/
                     <td className="num">
                       <p>{paidSummary.legacyLyd > 0 ? "≈ " : ""}{formatUsd(paidSummary.usd + (rate > 0 ? paidSummary.legacyLyd / rate : 0) + paidBeforeUsd)}</p>
                       <p className="mt-1 text-xs text-muted">{formatPrice(paid)} محول للدينار</p>
-                      {paidBefore > 0 && <p className="mt-1 text-xs text-success">منها {formatPrice(paidBefore)} سُددت قبل إدخال الشحنة</p>}
+                      {paidBefore > 0 && (
+                        <p className="mt-1 text-xs text-success">
+                          قبل النظام ({receipt.paid_before_system_type === "goods" ? "بضاعة" : receipt.paid_before_system_type === "shipping" ? "شحن وتخليص" : "غير مصنف"}): {formatPrice(paidBefore)}
+                        </p>
+                      )}
+                      <p className="mt-2 border-t border-border pt-2 text-xs leading-5">
+                        البضاعة: سُدد {formatPrice(paymentSummary.goodsPaid)} · متبقٍ {formatPrice(paymentSummary.goodsDue)}
+                        <br />
+                        الشحن والتخليص: سُدد {formatPrice(paymentSummary.shippingPaid)} · متبقٍ {formatPrice(paymentSummary.shippingDue)}
+                        <br />
+                        دفعات غير مصنفة: {formatPrice(paymentSummary.unclassifiedPaid)}
+                      </p>
                       {receiptPayments.length > 0 && (
                         <div className="mt-2 space-y-2 border-t border-border pt-2 text-start">
                           {receiptPayments.map((payment) => (
                             <div key={payment.id} className="text-xs leading-5">
                               <p className="font-medium">{formatDate(payment.paid_on)} · {payment.amount_usd === null ? formatPrice(Number(payment.amount_lyd)) : formatUsd(Number(payment.amount_usd))}</p>
                               <p className="text-muted">
+                                {payment.payment_type === "goods" ? "البضاعة" : payment.payment_type === "shipping" ? "الشحن والتخليص" : "دفعة غير مصنفة"}
+                                {" · "}
                                 {formatPrice(Number(payment.amount_lyd))}
                                 {payment.exchange_rate !== null ? ` · 1$ = ${Number(payment.exchange_rate).toLocaleString("ar-LY")} د.ل` : ""}
                                 {payment.payment_method === "cash" ? " · نقداً" : " · تحويل مصرفي"}
@@ -460,6 +482,9 @@ export default async function PurchasesPage({ searchParams }: PageProps<"/admin/
                         <div className="flex flex-col gap-2">
                           <p className="num font-semibold text-warning">
                             {formatPrice(due)} <span className="text-xs font-normal">({formatUsd(rate > 0 ? due / rate : 0)} تقريباً)</span>
+                          </p>
+                          <p className="text-xs leading-5 text-muted">
+                            البضاعة: {formatPrice(paymentSummary.goodsDue)} · الشحن والتخليص: {formatPrice(paymentSummary.shippingDue)}
                           </p>
                           {hasAdminPermission(current.profile?.admin_permissions, "shipments", "edit")
                             && hasAdminPermission(current.profile?.admin_permissions, "treasury", "view")

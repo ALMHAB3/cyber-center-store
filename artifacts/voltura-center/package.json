@@ -8,6 +8,7 @@
     "start": "next start -H 0.0.0.0 -p ${PORT:-22437}",
     "typecheck": "tsc --noEmit",
     "lint": "eslint",
+    "test:shipment-payments": "node --experimental-strip-types --test tests/unit/shipment-payment-summary.test.mjs",
     "test:e2e": "playwright test",
     "db:types": "supabase gen types typescript --local > src/lib/supabase/database.types.ts",
     "create-admin": "node scripts/create-admin.mjs",
