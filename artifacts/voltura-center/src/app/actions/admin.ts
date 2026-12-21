@@ -28,6 +28,7 @@ import {
   accountingOpeningBalancesSchema,
   accountingSupplierSchema,
   expensePaymentSchema,
+  inventoryReceiptFinancialCorrectionSchema,
   inventoryReceiptEditSchema,
   inventoryReceiptSchema,
   inventoryShipmentArrivalSchema,
@@ -710,6 +711,58 @@ export async function editInventoryReceipt(_: ActionResult | null, fd: FormData)
   revalidatePath("/admin/reports");
   refreshStore();
   return { ok: true, message: "تم تعديل فاتورة الشحن وتحديث المخزون مع الحفاظ على الدفعات" };
+}
+
+export async function correctInventoryReceiptFinancialsOnce(_: ActionResult | null, fd: FormData): Promise<ActionResult> {
+  const current = await requireAdmin();
+  const supabase = createServiceRoleClient(current.user.id);
+  let items: unknown;
+  try {
+    items = JSON.parse(String(fd.get("itemsJson") ?? ""));
+  } catch {
+    return { ok: false, message: "تحقق من أصناف الفاتورة" };
+  }
+
+  const parsed = inventoryReceiptFinancialCorrectionSchema.safeParse({
+    receiptId: str(fd, "receiptId"),
+    invoiceCurrency: str(fd, "invoiceCurrency"),
+    invoiceExchangeRate: fd.get("invoiceExchangeRate"),
+    shippingCostUsd: fd.get("shippingCostUsd"),
+    customsCostUsd: fd.get("customsCostUsd"),
+    items,
+  });
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
+
+  const value = parsed.data;
+  const invoiceTotalOriginal = value.items.reduce(
+    (sum, item) => sum + item.quantity * item.unitCostInvoice,
+    0,
+  );
+  const { error } = await supabase.rpc("correct_received_inventory_receipt_financials_once", {
+    p_receipt_id: value.receiptId,
+    p_shipping_cost_usd: value.shippingCostUsd,
+    p_customs_cost_usd: value.customsCostUsd,
+    p_invoice_currency: value.invoiceCurrency,
+    p_invoice_exchange_rate: value.invoiceCurrency === "CNY" ? value.invoiceExchangeRate : 1,
+    p_invoice_total_original: Math.round(invoiceTotalOriginal * 100) / 100,
+    p_items: value.items.map((item) => ({
+      product_id: item.productId,
+      variant_id: item.variantId,
+      quantity: item.quantity,
+      unit_cost_invoice: item.unitCostInvoice,
+    })),
+  });
+  if (error) return dbError(error);
+
+  revalidatePath("/admin/accounting/purchases");
+  revalidatePath(`/admin/accounting/purchases/${value.receiptId}/edit`);
+  revalidatePath("/admin/accounting");
+  revalidatePath("/admin/treasury");
+  revalidatePath("/admin/zakat");
+  revalidatePath("/admin/products");
+  revalidatePath("/admin/reports");
+  refreshStore();
+  return { ok: true, message: "تم تصحيح القيمة المالية لهذه الشحنة؛ لا يمكن تعديلها مرة أخرى" };
 }
 
 export async function getShipmentProductVariants(productId: number): Promise<{

@@ -13,7 +13,7 @@ import { formatSupplierInvoiceAmount, type SupplierInvoiceCurrency } from "@/lib
 import { getAdminDataClient, requireAdminPermission } from "@/lib/auth";
 import { hasAdminPermission } from "@/lib/admin-permissions";
 import { formatDate, formatNumber, formatPrice, normalizeSearch } from "@/lib/format";
-import { receiptEditLockMessage, receiptEditLockReason } from "@/lib/inventory-receipt-edit-policy";
+import { receiptEditLockReason } from "@/lib/inventory-receipt-edit-policy";
 import { Pagination } from "@/components/listing/pagination";
 
 export const metadata = { title: "الشحنات" };
@@ -471,11 +471,17 @@ export default async function PurchasesPage({ searchParams }: PageProps<"/admin/
                       {hasAdminPermission(current.profile?.admin_permissions, "shipments", "edit") && (
                         paymentsResponse?.error ? (
                           <span className="text-xs text-danger">تعذر التحقق من الدفعات؛ أوقفنا التعديل احتياطياً.</span>
+                        ) : receipt.one_time_inventory_edit_used_at ? (
+                          <span className="text-xs text-muted" role="status">تم استخدام التعديل الوحيد</span>
                         ) : editLockReason ? (
-                          <span className="text-xs text-muted" role="status">{receiptEditLockMessage(editLockReason)}</span>
+                          current.isOwner ? (
+                            <LinkButton href={`/admin/accounting/purchases/${receipt.id}/edit`} variant="outline" size="sm">
+                              تصحيح مالي مرة واحدة
+                            </LinkButton>
+                          ) : <span className="text-xs text-muted">التصحيح المالي متاح للمالك فقط</span>
                         ) : (
                           <LinkButton href={`/admin/accounting/purchases/${receipt.id}/edit`} variant="outline" size="sm">
-                            تعديل الفاتورة
+                            تعديل الفاتورة مرة واحدة
                           </LinkButton>
                         )
                       )}

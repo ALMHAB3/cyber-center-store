@@ -9,7 +9,7 @@ import { receiptEditLockMessage, receiptEditLockReason } from "@/lib/inventory-r
 export const metadata = { title: "تعديل فاتورة الشحن" };
 
 export default async function EditPurchaseReceiptPage({ params }: PageProps<"/admin/accounting/purchases/[id]/edit">) {
-  await requireAdminPermission("shipments", "edit");
+  const current = await requireAdminPermission("shipments", "edit");
   const { id } = await params;
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) notFound();
 
@@ -29,7 +29,14 @@ export default async function EditPurchaseReceiptPage({ params }: PageProps<"/ad
     ? null
     : receiptEditLockReason(receipt.created_at, paidBefore > 0 || (paymentRows?.length ?? 0) > 0);
 
-  if (paymentError || editLockReason) {
+  if (editLockReason && !current.isOwner) notFound();
+
+  if (paymentError || receipt.one_time_inventory_edit_used_at || receipt.status !== "received") {
+    const message = paymentError
+      ? "تعذر التحقق من سجل الدفعات؛ أوقفنا التعديل احتياطياً."
+      : receipt.one_time_inventory_edit_used_at
+        ? "تم استخدام التعديل المالي الوحيد لهذه الشحنة؛ لا يمكن تعديل تكلفتها مرة أخرى."
+        : "لا يمكن تعديل فاتورة شحنة لم يتم تأكيد وصولها.";
     return (
       <div className="flex flex-col gap-5">
         <AdminPageHeader
@@ -38,11 +45,7 @@ export default async function EditPurchaseReceiptPage({ params }: PageProps<"/ad
         />
         <Panel title="لا يمكن تعديل هذه الفاتورة">
           <div className="flex flex-col items-start gap-4 p-4">
-            <p className="text-sm leading-6 text-muted" role={paymentError ? "alert" : "status"}>
-              {paymentError
-                ? "تعذر التحقق من سجل الدفعات؛ أوقفنا التعديل احتياطياً."
-                : receiptEditLockMessage(editLockReason!)}
-            </p>
+            <p className="text-sm leading-6 text-muted" role={paymentError ? "alert" : "status"}>{message}</p>
             <LinkButton href="/admin/accounting/purchases" variant="outline">العودة إلى الفواتير</LinkButton>
           </div>
         </Panel>
@@ -82,6 +85,33 @@ export default async function EditPurchaseReceiptPage({ params }: PageProps<"/ad
       .limit(1),
   ]);
 
+  const correctionMode = Boolean(editLockReason);
+  const correctionBlockMessage = !correctionMode
+    ? null
+    : !receipt.exchange_rate
+      ? "لا يمكن تصحيح فاتورة قديمة لا تحتوي على سعر صرف محفوظ."
+      : movementError
+        ? "تعذر التحقق من حركات المخزون؛ أوقفنا التصحيح المالي احتياطياً."
+        : movements?.length
+          ? "لا يمكن تعديل تكلفة الشحنة بعد خروج قطع منها؛ حتى لا تتغير قيمة المخزون أو أرباح المبيعات السابقة."
+          : null;
+  if (correctionBlockMessage) {
+    return (
+      <div className="flex flex-col gap-5">
+        <AdminPageHeader
+          title="تصحيح مالي للشحنة"
+          description={`${receipt.invoice_ref || id.slice(0, 8)}`}
+        />
+        <Panel title="التصحيح المالي غير متاح">
+          <div className="flex flex-col items-start gap-4 p-4">
+            <p className="text-sm leading-6 text-muted" role="status">{correctionBlockMessage}</p>
+            <LinkButton href="/admin/accounting/purchases" variant="outline">العودة إلى الشحنات</LinkButton>
+          </div>
+        </Panel>
+      </div>
+    );
+  }
+
   const productsById = new Map<number, NonNullable<typeof activeProducts>[number]>();
   for (const product of [...(activeProducts ?? []), ...(existingProducts ?? [])]) productsById.set(product.id, product);
   for (const item of items) {
@@ -113,18 +143,20 @@ export default async function EditPurchaseReceiptPage({ params }: PageProps<"/ad
     const { data, error } = await supabase.storage.from("supplier-invoices").createSignedUrl(attachment.object_path, 300);
     return { fileName: attachment.file_name, signedUrl: error ? null : data.signedUrl };
   }));
-  const lockNotice = !receipt.exchange_rate
-    ? "هذه فاتورة قديمة بلا سعر صرف محفوظ؛ يمكنك تعديل رقم الفاتورة والملاحظات فقط."
-    : movementError
-      ? "تعذر التحقق من حركات المخزون؛ أوقفنا تعديل الأصناف والتكاليف احتياطياً."
-      : movements?.length
-        ? "توجد حركة مخزون سالبة بعد تسجيل الفاتورة؛ لذلك تبقى الأصناف والكميات والتكاليف والتاريخ ثابتة. يمكنك تعديل رقم الفاتورة والملاحظات فقط."
+  const lockNotice = correctionMode
+    ? `تجاوزت الفاتورة مهلة التعديل أو سُجلت لها دفعة. ${receiptEditLockMessage(editLockReason!)}`
+    : !receipt.exchange_rate
+      ? "هذه فاتورة قديمة بلا سعر صرف محفوظ؛ يمكنك تعديل رقمها وملاحظاتها فقط."
+      : movementError
+        ? "تعذر التحقق من حركات المخزون؛ أوقفنا تعديل الأصناف والتكاليف احتياطياً."
+        : movements?.length
+          ? "توجد حركة مخزون سالبة بعد تسجيل الفاتورة؛ لذلك تبقى الأصناف والكميات والتكاليف والتاريخ ثابتة. يمكنك تعديل رقم الفاتورة والملاحظات فقط."
           : null;
 
   return (
     <div className="flex flex-col gap-5">
       <AdminPageHeader
-        title="تعديل فاتورة الشحن"
+        title={correctionMode ? "تصحيح القيمة المالية للشحنة" : "تعديل فاتورة الشحن"}
         description={`${receipt.invoice_ref || id.slice(0, 8)} · ${supplierName}`}
       />
       <EditPurchaseReceiptForm
@@ -156,6 +188,7 @@ export default async function EditPurchaseReceiptPage({ params }: PageProps<"/ad
         exchangeRate={currentRate}
         paidTotalLyd={paidTotalLyd}
         lockNotice={lockNotice}
+        correctionMode={correctionMode}
         legacyCurrency={!receipt.exchange_rate}
       />
     </div>

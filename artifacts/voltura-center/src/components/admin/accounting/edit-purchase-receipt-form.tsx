@@ -3,7 +3,11 @@
 import { useActionState, useEffect, useRef, useState, type ChangeEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, Plus, X } from "lucide-react";
-import { editInventoryReceipt, getShipmentProductVariants } from "@/app/actions/admin";
+import {
+  correctInventoryReceiptFinancialsOnce,
+  editInventoryReceipt,
+  getShipmentProductVariants,
+} from "@/app/actions/admin";
 import { SearchableSelect, type SearchableOption } from "@/components/admin/accounting/searchable-select";
 import { Button } from "@/components/ui/button";
 import { Field, FormMessage, Input, Select, Textarea } from "@/components/ui/form";
@@ -64,6 +68,7 @@ export function EditPurchaseReceiptForm({
   exchangeRate,
   paidTotalLyd,
   lockNotice,
+  correctionMode,
   legacyCurrency,
 }: {
   receiptId: string;
@@ -82,10 +87,12 @@ export function EditPurchaseReceiptForm({
   exchangeRate: number;
   paidTotalLyd: number;
   lockNotice: string | null;
+  correctionMode: boolean;
   legacyCurrency: boolean;
 }) {
   const router = useRouter();
-  const [state, formAction, pending] = useActionState(editInventoryReceipt, null);
+  const action = correctionMode ? correctInventoryReceiptFinancialsOnce : editInventoryReceipt;
+  const [state, formAction, pending] = useActionState(action, null);
   const [supplierId, setSupplierId] = useState(String(initialSupplierId));
   const [invoiceRef, setInvoiceRef] = useState(initialInvoiceRef);
   const [receivedOn, setReceivedOn] = useState(initialReceivedOn);
@@ -235,16 +242,19 @@ export function EditPurchaseReceiptForm({
     (total, line) => total + (Number(line.quantity) || 0) * (Number(line.unitCostInvoice) || 0),
     0,
   );
-  const itemsLocked = Boolean(lockNotice);
-  const belowPaidTotal = !itemsLocked && estimatedTotalLyd < paidTotalLyd;
+  const ordinaryReadOnly = Boolean(lockNotice);
+  const itemStructureLocked = ordinaryReadOnly || correctionMode;
+  const financialFieldsLocked = ordinaryReadOnly && !correctionMode;
+  const belowPaidTotal = !financialFieldsLocked && estimatedTotalLyd < paidTotalLyd;
 
   return (
     <form action={formAction} className="flex flex-col gap-5">
       <input type="hidden" name="receiptId" value={receiptId} />
       <input type="hidden" name="itemsJson" value={itemsJson} readOnly />
       <input type="hidden" name="invoiceAttachmentsJson" value={invoiceAttachmentsJson} readOnly />
-      {itemsLocked && (
+      {ordinaryReadOnly && !correctionMode && (
         <>
+          <input type="hidden" name="supplierId" value={supplierId} />
           <input type="hidden" name="receivedOn" value={receivedOn} />
           <input type="hidden" name="shippingCostUsd" value={shippingCostUsd} />
           <input type="hidden" name="customsCostUsd" value={customsCostUsd} />
@@ -256,6 +266,11 @@ export function EditPurchaseReceiptForm({
       {lockNotice && (
         <div className="rounded-xl border border-warning/30 bg-warning/10 p-3 text-sm" role="status">
           {lockNotice}
+        </div>
+      )}
+      {correctionMode && (
+        <div className="rounded-xl border border-warning/30 bg-warning/10 p-3 text-sm leading-6" role="status">
+          هذا تصحيح مالي لمرة واحدة لهذه الشحنة. يمكنك تعديل التكاليف فقط؛ المورد والمنتجات والكميات والتاريخ ثابتة، ولا يمكن التصحيح بعد خروج أي قطعة من المخزون.
         </div>
       )}
 
@@ -270,7 +285,7 @@ export function EditPurchaseReceiptForm({
               onChange={setSupplierId}
               placeholder="ابحث عن المورد"
               required
-              disabled={itemsLocked}
+              disabled={itemStructureLocked}
             />
           </Field>
           <Field label="رقم الفاتورة" htmlFor="edit-receipt-invoice">
@@ -280,6 +295,7 @@ export function EditPurchaseReceiptForm({
               value={invoiceRef}
               onChange={(event) => setInvoiceRef(event.target.value)}
               maxLength={120}
+              disabled={correctionMode}
             />
           </Field>
           <Field label="تاريخ الاستلام" htmlFor="edit-receipt-date">
@@ -291,7 +307,7 @@ export function EditPurchaseReceiptForm({
               onChange={(event) => setReceivedOn(event.target.value)}
               required
               dir="ltr"
-              disabled={itemsLocked}
+              disabled={itemStructureLocked}
             />
           </Field>
           <Field label="سعر الصرف المستخدم">
@@ -304,10 +320,10 @@ export function EditPurchaseReceiptForm({
           <Field label="عملة فاتورة البضائع" htmlFor="edit-receipt-currency">
             <Select
               id="edit-receipt-currency"
-              name={itemsLocked ? undefined : "invoiceCurrency"}
+              name={financialFieldsLocked ? undefined : "invoiceCurrency"}
               value={invoiceCurrency}
               onChange={(event) => changeInvoiceCurrency(event.target.value as SupplierInvoiceCurrency)}
-              disabled={itemsLocked}
+              disabled={financialFieldsLocked}
             >
               <option value="USD">دولار أمريكي</option>
               <option value="CNY">يوان صيني</option>
@@ -318,7 +334,7 @@ export function EditPurchaseReceiptForm({
             <Field label="كم يواناً يساوي 1 دولار؟" htmlFor="edit-receipt-cny-rate">
               <Input
                 id="edit-receipt-cny-rate"
-                name={itemsLocked ? undefined : "invoiceExchangeRate"}
+                name={financialFieldsLocked ? undefined : "invoiceExchangeRate"}
                 type="number"
                 min="0.000001"
                 max="1000000"
@@ -327,13 +343,13 @@ export function EditPurchaseReceiptForm({
                 onChange={(event) => setInvoiceExchangeRate(event.target.value)}
                 dir="ltr"
                 required
-                disabled={itemsLocked}
+                disabled={financialFieldsLocked}
               />
             </Field>
           ) : (
-            !itemsLocked && <input type="hidden" name="invoiceExchangeRate" value="1" />
+            !financialFieldsLocked && <input type="hidden" name="invoiceExchangeRate" value="1" />
           )}
-          {itemsLocked && (
+          {financialFieldsLocked && (
             <>
               <input type="hidden" name="invoiceCurrency" value={invoiceCurrency} />
               {invoiceCurrency === "CNY" && <input type="hidden" name="invoiceExchangeRate" value={invoiceExchangeRate} />}
@@ -350,7 +366,7 @@ export function EditPurchaseReceiptForm({
               onChange={(event) => setShippingCostUsd(event.target.value)}
               required
               dir="ltr"
-              disabled={itemsLocked}
+              disabled={financialFieldsLocked}
             />
           </Field>
           <Field label="الجمارك والتخليص بالدولار" htmlFor="edit-receipt-customs">
@@ -364,7 +380,7 @@ export function EditPurchaseReceiptForm({
               onChange={(event) => setCustomsCostUsd(event.target.value)}
               required
               dir="ltr"
-              disabled={itemsLocked}
+              disabled={financialFieldsLocked}
             />
           </Field>
           <Field label="الملاحظات" htmlFor="edit-receipt-notes" className="sm:col-span-2">
@@ -375,12 +391,13 @@ export function EditPurchaseReceiptForm({
               onChange={(event) => setNotes(event.target.value)}
               rows={3}
               maxLength={1000}
+              disabled={correctionMode}
             />
           </Field>
         </div>
       </Panel>
 
-      <Panel title="أصناف الفاتورة" actions={!itemsLocked ? (
+      <Panel title={correctionMode ? "تكلفة أصناف الشحنة" : "أصناف الفاتورة"} actions={!itemStructureLocked ? (
         <Button
           type="button"
           size="sm"
@@ -405,7 +422,7 @@ export function EditPurchaseReceiptForm({
               <section key={`receipt-line-${index}`} className="flex flex-col gap-3 rounded-xl border border-border p-3">
                 <div className="flex items-center justify-between gap-3">
                   <h3 className="font-semibold">الصنف {index + 1}</h3>
-                  {!itemsLocked && (
+                  {!itemStructureLocked && (
                     <Button
                       type="button"
                       size="icon"
@@ -427,7 +444,7 @@ export function EditPurchaseReceiptForm({
                     onChange={(value) => selectProduct(index, value)}
                     placeholder="ابحث بالاسم أو SKU"
                     required
-                    disabled={itemsLocked}
+                    disabled={itemStructureLocked}
                   />
                 </Field>
                 {loadingVariants.includes(line.productId) && <p className="text-xs text-muted">جارٍ تحميل ألوان المنتج…</p>}
@@ -450,7 +467,7 @@ export function EditPurchaseReceiptForm({
                           ? { ...currentLine, variantId: event.target.value, variantLabel: variant?.colorName ?? "" }
                           : currentLine));
                       }}
-                      disabled={itemsLocked}
+                      disabled={itemStructureLocked}
                     >
                       <option value="">المخزون العام</option>
                       {line.variantId && !currentVariantExists && <option value={line.variantId}>{line.variantLabel}</option>}
@@ -474,7 +491,7 @@ export function EditPurchaseReceiptForm({
                         : currentLine))}
                       required
                       dir="ltr"
-                      disabled={itemsLocked}
+                      disabled={itemStructureLocked}
                     />
                   </Field>
                   <Field
@@ -493,7 +510,7 @@ export function EditPurchaseReceiptForm({
                         : currentLine))}
                       required
                       dir="ltr"
-                      disabled={itemsLocked}
+                      disabled={financialFieldsLocked}
                     />
                   </Field>
                 </div>
@@ -503,49 +520,51 @@ export function EditPurchaseReceiptForm({
         </div>
       </Panel>
 
-      <Panel title="ملفات الفاتورة الأصلية">
-        <div className="p-4">
-          {attachments.length ? (
-            <ul className="space-y-2 text-sm">
-              {attachments.map((attachment, index) => (
-                <li key={`${attachment.fileName}-${index}`}>
-                  {attachment.signedUrl ? (
-                    <a href={attachment.signedUrl} target="_blank" rel="noopener noreferrer" className="text-primary-strong underline">
-                      {attachment.fileName}
-                    </a>
-                  ) : <span className="text-muted">{attachment.fileName} · تعذر إنشاء رابط مؤقت</span>}
-                </li>
-              ))}
-            </ul>
-          ) : <p className="text-sm text-muted">لا توجد ملفات مرفقة.</p>}
-          {invoiceAttachments.length > 0 && (
-            <ul className="mt-3 space-y-2 text-sm">
-              {invoiceAttachments.map((attachment) => (
-                <li key={attachment.path} className="flex items-center justify-between gap-2 rounded-lg border border-border p-2">
-                  <span className="truncate">{attachment.fileName} · ملف جديد</span>
-                  <Button type="button" variant="ghost" size="sm" disabled={pending || uploadingInvoices} onClick={() => void removeNewAttachment(attachment.path)}>
-                    <X size={14} aria-hidden /> إزالة
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          )}
-          <Field label="إضافة ملفات للفاتورة" htmlFor="edit-invoice-files" className="mt-4">
-            <Input
-              ref={invoiceInputRef}
-              id="edit-invoice-files"
-              type="file"
-              accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp"
-              multiple
-              onChange={(event) => void handleInvoiceFiles(event)}
-              disabled={uploadingInvoices || pending || attachments.length + invoiceAttachments.length >= MAX_INVOICE_FILES}
-            />
-          </Field>
-          {uploadingInvoices && <p className="mt-2 flex items-center gap-2 text-xs text-muted"><Loader2 size={14} className="animate-spin" aria-hidden /> جارٍ رفع الملفات…</p>}
-          {invoiceUploadError && <p className="mt-2 text-xs text-danger" role="alert">{invoiceUploadError}</p>}
-          <p className="mt-2 text-xs text-muted">الملفات الموجودة تبقى محفوظة؛ يمكنك إضافة ملفات جديدة بحد إجمالي 10 ملفات.</p>
-        </div>
-      </Panel>
+      {!correctionMode && (
+        <Panel title="ملفات الفاتورة الأصلية">
+          <div className="p-4">
+            {attachments.length ? (
+              <ul className="space-y-2 text-sm">
+                {attachments.map((attachment, index) => (
+                  <li key={`${attachment.fileName}-${index}`}>
+                    {attachment.signedUrl ? (
+                      <a href={attachment.signedUrl} target="_blank" rel="noopener noreferrer" className="text-primary-strong underline">
+                        {attachment.fileName}
+                      </a>
+                    ) : <span className="text-muted">{attachment.fileName} · تعذر إنشاء رابط مؤقت</span>}
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="text-sm text-muted">لا توجد ملفات مرفقة.</p>}
+            {invoiceAttachments.length > 0 && (
+              <ul className="mt-3 space-y-2 text-sm">
+                {invoiceAttachments.map((attachment) => (
+                  <li key={attachment.path} className="flex items-center justify-between gap-2 rounded-lg border border-border p-2">
+                    <span className="truncate">{attachment.fileName} · ملف جديد</span>
+                    <Button type="button" variant="ghost" size="sm" disabled={pending || uploadingInvoices} onClick={() => void removeNewAttachment(attachment.path)}>
+                      <X size={14} aria-hidden /> إزالة
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <Field label="إضافة ملفات للفاتورة" htmlFor="edit-invoice-files" className="mt-4">
+              <Input
+                ref={invoiceInputRef}
+                id="edit-invoice-files"
+                type="file"
+                accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp"
+                multiple
+                onChange={(event) => void handleInvoiceFiles(event)}
+                disabled={uploadingInvoices || pending || attachments.length + invoiceAttachments.length >= MAX_INVOICE_FILES}
+              />
+            </Field>
+            {uploadingInvoices && <p className="mt-2 flex items-center gap-2 text-xs text-muted"><Loader2 size={14} className="animate-spin" aria-hidden /> جارٍ رفع الملفات…</p>}
+            {invoiceUploadError && <p className="mt-2 text-xs text-danger" role="alert">{invoiceUploadError}</p>}
+            <p className="mt-2 text-xs text-muted">الملفات الموجودة تبقى محفوظة؛ يمكنك إضافة ملفات جديدة بحد إجمالي 10 ملفات.</p>
+          </div>
+        </Panel>
+      )}
 
       <div className="rounded-xl bg-surface-2 p-4 text-sm">
         <p>قيمة فاتورة البضائع: <bdi dir="ltr" className="num font-semibold">{formatSupplierInvoiceAmount(invoiceTotalOriginal, invoiceCurrency)}</bdi></p>
@@ -564,7 +583,9 @@ export function EditPurchaseReceiptForm({
       {state && <FormMessage tone={state.ok ? "success" : "danger"}>{state.message}</FormMessage>}
       <div className="flex flex-wrap gap-2">
         <Button type="submit" size="lg" disabled={pending || uploadingInvoices || belowPaidTotal}>
-          {pending ? "جارٍ حفظ التعديل…" : "حفظ تعديل الفاتورة"}
+          {pending
+            ? correctionMode ? "جارٍ حفظ التصحيح…" : "جارٍ حفظ التعديل…"
+            : correctionMode ? "حفظ التصحيح المالي مرة واحدة" : "حفظ تعديل الفاتورة"}
         </Button>
         <Button type="button" variant="outline" onClick={() => router.back()}>إلغاء</Button>
       </div>

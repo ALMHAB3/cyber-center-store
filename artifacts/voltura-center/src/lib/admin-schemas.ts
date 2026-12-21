@@ -244,6 +244,62 @@ export const inventoryReceiptEditSchema = z.object({
   path: ["items"],
 });
 
+export const inventoryReceiptFinancialCorrectionSchema = z.object({
+  receiptId: z.string().uuid("رقم الفاتورة غير صحيح"),
+  invoiceCurrency: z.enum(["USD", "CNY"]),
+  invoiceExchangeRate: z.coerce.number().positive("أدخل سعر صرف اليوان مقابل الدولار").max(1_000_000),
+  shippingCostUsd: z.coerce.number().min(0).max(1_000_000_000_000)
+    .refine((value) => Math.round(value * 100) === value * 100, "سنتان كحد أقصى بعد الفاصلة"),
+  customsCostUsd: z.coerce.number().min(0).max(1_000_000_000_000)
+    .refine((value) => Math.round(value * 100) === value * 100, "سنتان كحد أقصى بعد الفاصلة"),
+  items: z.array(z.object({
+    productId: z.coerce.number().int().positive(),
+    variantId: z.preprocess(
+      (value) => value === "" || value === undefined || value === null ? null : Number(value),
+      z.number().int().positive().nullable(),
+    ),
+    quantity: z.coerce.number().int().positive().max(1_000_000),
+    unitCostInvoice: z.coerce.number().min(0).max(1_000_000)
+      .refine((value) => Math.round(value * 100) === value * 100, "سنتان كحد أقصى بعد الفاصلة"),
+  })).min(1, "يجب أن تحتوي الشحنة على صنف واحد على الأقل").max(100),
+}).superRefine((value, context) => {
+  if (value.invoiceCurrency === "USD" && value.invoiceExchangeRate !== 1) {
+    context.addIssue({
+      code: "custom",
+      path: ["invoiceExchangeRate"],
+      message: "سعر صرف فاتورة الدولار يساوي 1",
+    });
+  }
+  const invoiceTotal = value.items.reduce((sum, item) => sum + item.quantity * item.unitCostInvoice, 0);
+  const totalUsd = value.shippingCostUsd + value.customsCostUsd + value.items.reduce((sum, item) => (
+    sum + item.quantity * (value.invoiceCurrency === "CNY"
+      ? Math.round((item.unitCostInvoice / value.invoiceExchangeRate) * 100) / 100
+      : item.unitCostInvoice)
+  ), 0);
+  if (!Number.isFinite(invoiceTotal) || invoiceTotal > 1_000_000_000_000) {
+    context.addIssue({
+      code: "custom",
+      path: ["items"],
+      message: "إجمالي فاتورة المورد أكبر من الحد المسموح",
+    });
+  }
+  if (!Number.isFinite(totalUsd) || totalUsd > 1_000_000_000_000) {
+    context.addIssue({
+      code: "custom",
+      path: ["items"],
+      message: "إجمالي الشحنة أكبر من الحد المسموح",
+    });
+  }
+  const keys = value.items.map((item) => `${item.productId}:${item.variantId ?? "unassigned"}`);
+  if (new Set(keys).size !== keys.length) {
+    context.addIssue({
+      code: "custom",
+      path: ["items"],
+      message: "لا تكرر المنتج أو اللون نفسه في الفاتورة",
+    });
+  }
+});
+
 export const supplierPaymentSchema = z.object({
   receiptId: z.string().uuid(),
   amount: z.coerce.number().positive("أدخل مبلغاً أكبر من صفر").max(1_000_000_000_000),
