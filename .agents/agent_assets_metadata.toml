@@ -14,3 +14,17 @@ mtime_ms = 1797777778725
 storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:410474d4-605f-4f53-9db2-4c970aa61618/20d2e3d4-afdc-4366-9381-4fa48f0879d5/2699f59b-185a-410a-8a81-c0404d41a190"
 storage_version_token = "1797777800356493"
 content_type = "image/jpeg"
+
+[[outputs]]
+id = "TwQmTqK_q55-xyq1X-IVs"
+uri = "file://generated-artifacts/voltura-center-project.zip"
+type = "unspecified"
+title = "Voltura Center project source"
+description = "ZIP of the project source and workspace configuration. Excludes dependencies, build output, caches, and secrets."
+logical_id = "75b528a2-00a5-4255-8fc1-41e6a0a51a7b"
+content_hash = "sha256:0a893dd525e63c89397b3101ae12a0b40d5c0d1e59a0d33f54b69a0a36b18bdb"
+size = 3075652
+mtime_ms = 1797870350160
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:410474d4-605f-4f53-9db2-4c970aa61618/75b528a2-00a5-4255-8fc1-41e6a0a51a7b/1cffd192-db75-441a-b8b3-ed0115d59483"
+storage_version_token = "1797870355552470"
+content_type = "application/octet-stream"
