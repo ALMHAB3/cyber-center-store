@@ -1,10 +1,13 @@
 "use server";
 
 import { createClient } from "@/lib/supabase/server";
+import { createServiceRoleClient } from "@/lib/supabase/service-role";
+import { clientAddress, isRateLimited, recordFailure } from "@/lib/rate-limit";
 import { checkoutSchema, type CheckoutInput } from "@/lib/validation";
 import type { CartLine } from "./cart";
 
 type Result = { ok: true; orderId: string; orderNumber: string } | { ok: false; message: string; field?: string };
+type CouponCheckResult = { valid: boolean; message: string; discount?: number; code?: string };
 
 /** Creates the order. Prices, stock, coupon and delivery fee are all re-checked inside the database. */
 export async function placeOrder(input: CheckoutInput, lines: CartLine[]): Promise<Result> {
@@ -45,13 +48,26 @@ export async function placeOrder(input: CheckoutInput, lines: CartLine[]): Promi
   return { ok: true, orderId: order.id, orderNumber: order.order_number };
 }
 
-export async function checkCoupon(code: string, subtotal: number) {
-  const supabase = await createClient();
-  const { data } = await supabase.rpc("validate_coupon", { p_code: code, p_subtotal: Math.max(0, Math.floor(subtotal)) });
-  return (data ?? { valid: false, message: "تعذّر التحقق من الكود" }) as {
-    valid: boolean;
-    message: string;
-    discount?: number;
-    code?: string;
-  };
+export async function checkCoupon(code: string, subtotal: number): Promise<CouponCheckResult> {
+  const address = await clientAddress();
+  const keys = address ? [`ip:${address}`] : [];
+  const invalid: CouponCheckResult = { valid: false, message: "كود الخصم غير صالح أو غير متاح." };
+  if (await isRateLimited("coupon", keys.map((key) => ({ key, limit: 10 })))) {
+    return { valid: false, message: "محاولات كثيرة لرموز الخصم. انتظر 15 دقيقة ثم أعد المحاولة." };
+  }
+
+  const normalizedCode = code.trim();
+  if (!normalizedCode || normalizedCode.length > 40) {
+    await recordFailure("coupon", keys);
+    return invalid;
+  }
+  const service = createServiceRoleClient();
+  const { data, error } = await service.rpc("validate_coupon", {
+    p_code: normalizedCode,
+    p_subtotal: Math.max(0, Math.floor(subtotal)),
+  });
+  if (error || !data) return { valid: false, message: "تعذّر التحقق من الكود" };
+  const result = data as CouponCheckResult;
+  if (!result.valid) await recordFailure("coupon", keys);
+  return result;
 }

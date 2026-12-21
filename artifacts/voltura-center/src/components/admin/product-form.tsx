@@ -343,7 +343,11 @@ export function ProductForm({
               <input type="checkbox" className="size-4 accent-[var(--primary-strong)]" {...register("showStockQuantity")} />
               إظهار الكمية المتبقية للعملاء
             </label>
-            <p className="text-xs leading-5 text-muted">عند التفعيل يظهر عدد القطع المتاحة على بطاقة المنتج في المتجر.</p>
+            <label className="flex items-center gap-2.5">
+              <input type="checkbox" className="size-4 accent-[var(--primary-strong)]" {...register("showInComingSoon")} />
+              يظهر في «قريباً» عندما يكون مخفياً
+            </label>
+            <p className="text-xs leading-5 text-muted">يعرض المخزون المتبقي عند تفعيل خياره، ويظهر المنتج المخفي في «قريباً» عند تفعيل خياره أعلاه.</p>
           </div>
         </Panel>
         <FormMessage>{error}</FormMessage>

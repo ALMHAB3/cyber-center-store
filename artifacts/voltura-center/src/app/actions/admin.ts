@@ -273,6 +273,7 @@ export async function saveProduct(id: number | null, values: ProductFormValues):
     is_featured: d.isFeatured,
     is_active: d.isActive,
     show_stock_quantity: d.showStockQuantity,
+    show_in_coming_soon: d.showInComingSoon,
     specs: Object.fromEntries(d.specs.filter((s) => s.key && s.value).map((s) => [s.key, s.value])),
   };
 

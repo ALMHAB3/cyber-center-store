@@ -6,10 +6,13 @@ import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
 import { getCurrentUser } from "@/lib/auth";
 import { getInitialAdminPath } from "@/lib/admin-permissions";
+import { clearFailures, clientAddress, isRateLimited, recordFailure } from "@/lib/rate-limit";
 import { emailSchema, loginSchema, newPasswordSchema } from "@/lib/validation";
 import { site } from "@/lib/site";
 
 type Result = { ok: boolean; message?: string };
+const INVALID_LOGIN_MESSAGE = "بيانات الدخول غير صحيحة.";
+const RATE_LIMITED_LOGIN_MESSAGE = "محاولات دخول كثيرة. انتظر 15 دقيقة ثم أعد المحاولة.";
 
 // Links in emails always use the configured site address, never the request's Host header.
 const origin = () => site.url;
@@ -17,6 +20,16 @@ const origin = () => site.url;
 export async function adminSignIn(input: unknown): Promise<Result> {
   const parsed = loginSchema.safeParse(input);
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
+  const accountKey = `account:${parsed.data.identifier.toLowerCase()}`;
+  const address = await clientAddress();
+  const rateKeys = [
+    { key: accountKey, limit: 8 },
+    ...(address ? [{ key: `ip:${address}`, limit: 20 }] : []),
+  ];
+  if (await isRateLimited("admin_login", rateKeys)) {
+    return { ok: false, message: RATE_LIMITED_LOGIN_MESSAGE };
+  }
+
   let authEmail = parsed.data.identifier;
   if (!authEmail.includes("@")) {
     const service = createServiceRoleClient();
@@ -30,12 +43,16 @@ export async function adminSignIn(input: unknown): Promise<Result> {
       console.error("[admin-sign-in] Username lookup failed", { code: lookupError.code });
       return { ok: false, message: "تعذّر التحقق من بيانات الدخول. أعد المحاولة." };
     }
-    if (!account) return { ok: false, message: "اسم المستخدم أو كلمة المرور غير صحيحة." };
+    if (!account) {
+      await recordFailure("admin_login", rateKeys.map((rateKey) => rateKey.key));
+      return { ok: false, message: INVALID_LOGIN_MESSAGE };
+    }
 
     const { data: authAccount, error: authLookupError } = await service.auth.admin.getUserById(account.id);
     if (authLookupError || !authAccount.user.email) {
       console.error("[admin-sign-in] Username account is missing its auth email", { code: authLookupError?.code });
-      return { ok: false, message: "اسم المستخدم أو كلمة المرور غير صحيحة." };
+      await recordFailure("admin_login", rateKeys.map((rateKey) => rateKey.key));
+      return { ok: false, message: INVALID_LOGIN_MESSAGE };
     }
     authEmail = authAccount.user.email;
   }
@@ -46,11 +63,10 @@ export async function adminSignIn(input: unknown): Promise<Result> {
     password: parsed.data.password,
   });
   if (error) {
-    return {
-      ok: false,
-      message: error.code === "email_not_confirmed" ? "أكّد بريدك الإلكتروني أولاً من الرسالة التي أرسلناها" : "البريد أو كلمة المرور غير صحيحة",
-    };
+    await recordFailure("admin_login", rateKeys.map((rateKey) => rateKey.key));
+    return { ok: false, message: INVALID_LOGIN_MESSAGE };
   }
+  await clearFailures("admin_login", [accountKey]);
   const service = createServiceRoleClient();
   let { data: profile, error: profileError } = await service
     .from("profiles")
@@ -74,12 +90,12 @@ export async function adminSignIn(input: unknown): Promise<Result> {
   if (profile?.role !== "admin") {
     await supabase.auth.signOut();
     revalidatePath("/", "layout");
-    return { ok: false, message: "بيانات الدخول غير صحيحة أو غير مخوّلة." };
+    return { ok: false, message: INVALID_LOGIN_MESSAGE };
   }
   if (parsed.data.identifier.includes("@") && !profile.is_owner && profile.username) {
     await supabase.auth.signOut();
     revalidatePath("/", "layout");
-    return { ok: false, message: "استخدم اسم المستخدم للدخول إلى حساب المدير." };
+    return { ok: false, message: INVALID_LOGIN_MESSAGE };
   }
   const initialPath = getInitialAdminPath(profile.is_owner, profile.admin_permissions);
   if (!initialPath) {

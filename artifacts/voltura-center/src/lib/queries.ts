@@ -119,6 +119,7 @@ export async function getComingSoonProducts(limit = 6) {
     .from("products")
     .select("id,name,brand:brands(name),product_images(path,sort_order)")
     .eq("is_active", false)
+    .eq("show_in_coming_soon", true)
     .order("created_at", { ascending: false })
     .limit(limit);
   return ((data ?? []) as unknown as {
@@ -315,7 +316,7 @@ export const getProduct = cache(async (slug: string) => {
   const { data } = await supabase
     .from("products")
     .select(
-      "*, brand:brands(id, name, slug), category:categories(id, name, slug, parent_id), product_images(id, path, alt, sort_order), product_variants(id, color_name, color_hex, image_path, stock, is_active)",
+      "id,category_id,brand_id,name,slug,sku,description,price,sale_price,price_usd,discount_percent,quantity_offer_min_quantity,quantity_offer_price_usd,stock,unassigned_stock,specs,warranty_months,is_featured,is_active,offer_ends_at,sold_count,rating_avg,rating_count,show_stock_quantity,created_at,updated_at,search_text,brand:brands(id, name, slug), category:categories(id, name, slug, parent_id), product_images(id, path, alt, sort_order), product_variants(id, color_name, color_hex, image_path, stock, is_active)",
     )
     .eq("slug", slug)
     .eq("is_active", true)

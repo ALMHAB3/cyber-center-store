@@ -60,6 +60,7 @@ const productBaseSchema = z.object({
   isFeatured: z.boolean(),
   isActive: z.boolean(),
   showStockQuantity: z.boolean().default(false),
+  showInComingSoon: z.boolean().default(false),
   specs: z.array(z.object({ key: z.string().trim().max(60), value: z.string().trim().max(200) })).max(40),
   images: z.array(z.object({ path: z.string().min(1) })).max(12),
 });

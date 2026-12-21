@@ -7,11 +7,23 @@ export async function GET(request: NextRequest) {
   if (q.length < 2) return NextResponse.json({ results: [] });
 
   const supabase = await createClient();
-  const { data } = await supabase
-    .rpc("search_products", { p_query: q, p_limit: 6 })
-    .select("id, name, slug, price, sale_price, price_usd, discount_percent, product_images(path, sort_order)");
+  const { data } = await supabase.rpc("search_products", { p_query: q, p_limit: 6 });
+  const products = data ?? [];
+  const productIds = products.map((product) => product.id);
+  const { data: images } = productIds.length
+    ? await supabase
+        .from("product_images")
+        .select("product_id,path,sort_order")
+        .in("product_id", productIds)
+    : { data: [] };
+  const imagesByProduct = new Map<number, { path: string; sort_order: number }[]>();
+  for (const image of images ?? []) {
+    const productImages = imagesByProduct.get(image.product_id) ?? [];
+    productImages.push({ path: image.path, sort_order: image.sort_order });
+    imagesByProduct.set(image.product_id, productImages);
+  }
 
-  const results = (data ?? []).map((p) => ({
+  const results = products.map((p) => ({
     id: p.id,
     name: p.name,
     slug: p.slug,
@@ -19,7 +31,7 @@ export async function GET(request: NextRequest) {
     salePrice: p.sale_price,
     priceUsd: Number(p.price_usd),
     discountPercent: p.discount_percent,
-    image: [...(p.product_images ?? [])].sort((a, b) => a.sort_order - b.sort_order)[0]?.path ?? null,
+    image: [...(imagesByProduct.get(p.id) ?? [])].sort((a, b) => a.sort_order - b.sort_order)[0]?.path ?? null,
   }));
   return NextResponse.json({ results });
 }
