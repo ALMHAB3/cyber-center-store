@@ -286,7 +286,15 @@ declare
   v_reversed_quantity bigint := 0;
   v_reconciliation_count integer := 0;
 begin
-  if not public.is_owner() then raise exception 'هذا الإجراء متاح للمالك فقط'; end if;
+  if not exists (
+    select 1
+    from public.profiles profile
+    where profile.id = auth.uid()
+      and profile.role = 'admin'
+      and profile.is_owner
+  ) then
+    raise exception 'هذا الإجراء متاح للمالك فقط';
+  end if;
   if p_receipt_id is null or p_expected_arrival_on is null
      or p_expected_arrival_on < current_date
      or p_paid_before_system_type is null

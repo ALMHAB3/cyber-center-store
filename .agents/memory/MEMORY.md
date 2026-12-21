@@ -11,3 +11,4 @@
 - [Warranty PDF rendering](warranty-pdf-rendering.md) — render the RTL invoice as a PDF image to preserve Arabic shaping; its text is not selectable.
 - [Shipment cost correction](shipment-cost-correction.md) — allow one financial correction per received shipment, but never after its stock has moved out.
 - [Supplier payment categories](supplier-payment-categories.md) — separate goods from freight and keep legacy totals unclassified until verified.
+- [Supabase owner-only RPC guards](supabase-owner-guards.md) — verify production owner helpers exist; otherwise validate the owner profile explicitly.
