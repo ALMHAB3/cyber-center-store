@@ -1,6 +1,7 @@
 - [Treasury inventory valuation](treasury-inventory-valuation.md) — use inventory cost, not retail, exclude unregistered fixed assets, and record receivables as one total.
 - [Shipment SKU matching](shipment-sku-matching.md) — exact active SKU matches reuse stock and cost; never update the sale price during receipt.
 - [Incoming shipment timing](incoming-shipment-timing.md) — allow supplier payments before and after arrival; update physical stock only when arrival is confirmed.
+- [Chinese supplier invoices](supplier-invoice-currency.md) — retain invoice amounts in CNY and record the shipment-specific CNY-per-USD rate for USD accounting.
 - [Product URL slugs](product-url-slugs.md) — Arabic product names use manually entered URL slugs; do not add automatic transliteration.
 - [Preview hydration warnings](preview-hydration-warnings.md) — an injected `fdprocessedid` attribute can cause harmless hydration warnings on admin buttons.
 - [Order status workflow](order-status-workflow.md) — no cancelled status; rejected and undelivered orders are final and return stock.
