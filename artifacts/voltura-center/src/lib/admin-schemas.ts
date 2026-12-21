@@ -40,7 +40,7 @@ const productVariantSchema = z.object({
   stock: z.coerce.number().int().min(0).max(1_000_000, "المخزون أكبر من الحد المسموح"),
 });
 
-export const productSchema = z.object({
+const productBaseSchema = z.object({
   name: z.string().trim().min(3, "اكتب اسم المنتج").max(200),
   slug,
   sku: z.string().trim().max(60).optional().or(z.literal("")),
@@ -62,7 +62,9 @@ export const productSchema = z.object({
   showStockQuantity: z.boolean().default(false),
   specs: z.array(z.object({ key: z.string().trim().max(60), value: z.string().trim().max(200) })).max(40),
   images: z.array(z.object({ path: z.string().min(1) })).max(12),
-}).superRefine((values, context) => {
+});
+
+export const productSchema = productBaseSchema.superRefine((values, context) => {
   const quantitySet = values.quantityOfferQuantity !== null;
   const priceSet = values.quantityOfferPriceUsd !== null;
   if (quantitySet !== priceSet) {
@@ -102,7 +104,7 @@ const shipmentProductVariantSchema = productVariantSchema
     shipmentQuantity: z.coerce.number().int().min(0).max(1_000_000),
   });
 
-export const shipmentNewProductSchema = productSchema
+export const shipmentNewProductSchema = productBaseSchema
   .omit({
     costUsd: true,
     stock: true,
