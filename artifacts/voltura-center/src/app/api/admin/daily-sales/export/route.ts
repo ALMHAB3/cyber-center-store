@@ -22,12 +22,12 @@ export async function GET(request: NextRequest) {
   const day = request.nextUrl.searchParams.get("day");
   if (!isValidDate(day)) return NextResponse.json({ error: "اختر تاريخاً صحيحاً" }, { status: 400 });
 
-  const { data, error } = await supabase.rpc("product_manager_daily_sales", { p_day: day });
+  const { data, error } = await supabase.rpc("product_manager_daily_sales_with_external", { p_day: day });
   if (error) return NextResponse.json({ error: "تعذر تحميل إجماليات المبيعات" }, { status: 500 });
   const totals = data?.[0];
   const csv = `\uFEFF${[
-    ["التاريخ", "صافي المبيعات بالدينار", "عدد الطلبات", "القطع المباعة"],
-    [day, Number(totals?.net_sales ?? 0), Number(totals?.orders_count ?? 0), Number(totals?.items_sold ?? 0)],
+    ["التاريخ", "صافي المبيعات بالدينار", "طلبات المتجر المسلّمة", "المبيعات الخارجية", "القطع المباعة"],
+    [day, Number(totals?.net_sales ?? 0), Number(totals?.store_orders_count ?? 0), Number(totals?.external_sales_count ?? 0), Number(totals?.items_sold ?? 0)],
   ].map((row) => row.map(csvCell).join(",")).join("\r\n")}`;
   await recordCsvDownload("daily_sales", { day }, `daily-sales-${day}.csv`);
   return new NextResponse(csv, {

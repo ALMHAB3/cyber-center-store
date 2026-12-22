@@ -19,13 +19,13 @@ export default async function DailySalesPage({ searchParams }: PageProps<"/admin
   const requestedDay = typeof params.day === "string" ? params.day : "";
   const day = isDate(requestedDay) ? requestedDay : todayInTripoli();
   const supabase = await getAdminDataClient("daily_sales");
-  const { data, error } = await supabase.rpc("product_manager_daily_sales", { p_day: day });
+  const { data, error } = await supabase.rpc("product_manager_daily_sales_with_external", { p_day: day });
   if (error) throw new Error("تعذّر تحميل إجماليات المبيعات لهذا اليوم.");
 
   const totals = data?.[0];
   return (
     <div>
-      <AdminPageHeader title="المبيعات اليومية" description="تُحتسب المبيعات والقطع بعد تسليم الطلب فقط. الإجماليات بلا أسماء العملاء أو تفاصيل الطلبات أو الأرباح." />
+      <AdminPageHeader title="المبيعات اليومية" description="تجمع مبيعات الطلبات المسلّمة من المتجر والمبيعات الخارجية المسجلة في اليوم." />
       <Panel>
         <form action="/admin/daily-sales" className="flex flex-wrap items-end gap-3 p-4">
           <label className="flex flex-col gap-1.5 text-sm font-medium" htmlFor="day">
@@ -40,9 +40,10 @@ export default async function DailySalesPage({ searchParams }: PageProps<"/admin
           )}
         </form>
       </Panel>
-      <div className="mt-4 grid gap-3 sm:grid-cols-3">
-        <StatCard label="صافي المبيعات" value={formatPrice(Number(totals?.net_sales ?? 0))} hint="بعد خصومات المنتجات والكوبونات" />
-        <StatCard label="الطلبات المسلّمة" value={formatNumber(Number(totals?.orders_count ?? 0))} />
+      <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard label="صافي المبيعات" value={formatPrice(Number(totals?.net_sales ?? 0))} hint="المتجر والخارجي بعد خصومات المتجر" />
+        <StatCard label="طلبات المتجر المسلّمة" value={formatNumber(Number(totals?.store_orders_count ?? 0))} />
+        <StatCard label="المبيعات الخارجية" value={formatNumber(Number(totals?.external_sales_count ?? 0))} />
         <StatCard label="القطع المباعة" value={formatNumber(Number(totals?.items_sold ?? 0))} />
       </div>
     </div>
