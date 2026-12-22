@@ -74,8 +74,7 @@ export function useCartProducts() {
             salePriceLyd: product.sale_price,
             priceUsd: product.price_usd,
             discountPercent: product.discount_percent,
-            offerQuantity: product.quantity_offer_min_quantity,
-            offerPriceUsd: product.quantity_offer_price_usd,
+            offers: product.quantity_offer_tiers,
             rate: money.rate,
           })
         : null;

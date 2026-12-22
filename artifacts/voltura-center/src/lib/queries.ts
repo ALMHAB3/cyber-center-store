@@ -6,12 +6,13 @@ import { normalizeSearch } from "./format";
 import type { DeliveryRegion } from "./site";
 import type { Database } from "./supabase/database.types";
 import type { ComboOffer } from "./combo-offers";
+import type { QuantityOfferTier } from "./quantity-offers";
 
 export type Category = Database["public"]["Tables"]["categories"]["Row"];
 export type Brand = Database["public"]["Tables"]["brands"]["Row"];
 
 const CARD_SELECT =
-  "id, name, slug, price, sale_price, price_usd, discount_percent, quantity_offer_min_quantity, quantity_offer_price_usd, stock, unassigned_stock, rating_avg, rating_count, sold_count, is_featured, show_stock_quantity, offer_ends_at, created_at, brand:brands(name, slug), product_images(path, sort_order), product_variants(id)";
+  "id, name, slug, price, sale_price, price_usd, discount_percent, quantity_offer_min_quantity, quantity_offer_price_usd, quantity_offer_tiers, stock, unassigned_stock, rating_avg, rating_count, sold_count, is_featured, show_stock_quantity, offer_ends_at, created_at, brand:brands(name, slug), product_images(path, sort_order), product_variants(id)";
 
 type CardRow = {
   id: number;
@@ -23,6 +24,7 @@ type CardRow = {
   discount_percent: number;
   quantity_offer_min_quantity: number | null;
   quantity_offer_price_usd: number | null;
+  quantity_offer_tiers: unknown;
   stock: number;
   unassigned_stock: number;
   rating_avg: number;
@@ -40,7 +42,23 @@ type CardRow = {
 export type ProductCardData = Omit<CardRow, "product_images" | "product_variants"> & {
   image: string | null;
   has_variants: boolean;
+  quantity_offer_tiers: QuantityOfferTier[];
 };
+
+export function normalizeQuantityOffers(value: unknown, legacyQuantity: number | null, legacyPriceUsd: number | null): QuantityOfferTier[] {
+  const parsed = Array.isArray(value)
+    ? value.flatMap((entry) => {
+        if (!entry || typeof entry !== "object") return [];
+        const quantity = Number((entry as Record<string, unknown>).quantity);
+        const priceUsd = Number((entry as Record<string, unknown>).priceUsd);
+        return Number.isInteger(quantity) && quantity >= 2 && Number.isFinite(priceUsd) && priceUsd > 0
+          ? [{ quantity, priceUsd }]
+          : [];
+      })
+    : [];
+  if (parsed.length || !legacyQuantity || !legacyPriceUsd) return parsed.sort((a, b) => a.quantity - b.quantity);
+  return [{ quantity: legacyQuantity, priceUsd: Number(legacyPriceUsd) }];
+}
 
 function toCard(row: CardRow): ProductCardData {
   const { product_images, product_variants, ...rest } = row;
@@ -50,6 +68,7 @@ function toCard(row: CardRow): ProductCardData {
     rating_avg: Number(rest.rating_avg),
     price_usd: Number(rest.price_usd),
     quantity_offer_price_usd: rest.quantity_offer_price_usd === null ? null : Number(rest.quantity_offer_price_usd),
+    quantity_offer_tiers: normalizeQuantityOffers(rest.quantity_offer_tiers, rest.quantity_offer_min_quantity, rest.quantity_offer_price_usd),
     image: first?.path ?? null,
     has_variants: Boolean(product_variants?.length),
   };
@@ -316,7 +335,7 @@ export const getProduct = cache(async (slug: string) => {
   const { data } = await supabase
     .from("products")
     .select(
-      "id,category_id,brand_id,name,slug,sku,description,price,sale_price,price_usd,discount_percent,quantity_offer_min_quantity,quantity_offer_price_usd,stock,unassigned_stock,specs,warranty_months,is_featured,is_active,offer_ends_at,sold_count,rating_avg,rating_count,show_stock_quantity,created_at,updated_at,search_text,brand:brands(id, name, slug), category:categories(id, name, slug, parent_id), product_images(id, path, alt, sort_order), product_variants(id, color_name, color_hex, image_path, stock, is_active)",
+      "id,category_id,brand_id,name,slug,sku,description,price,sale_price,price_usd,discount_percent,quantity_offer_min_quantity,quantity_offer_price_usd,quantity_offer_tiers,stock,unassigned_stock,specs,warranty_months,is_featured,is_active,offer_ends_at,sold_count,rating_avg,rating_count,show_stock_quantity,created_at,updated_at,search_text,brand:brands(id, name, slug), category:categories(id, name, slug, parent_id), product_images(id, path, alt, sort_order), product_variants(id, color_name, color_hex, image_path, stock, is_active)",
     )
     .eq("slug", slug)
     .eq("is_active", true)
@@ -327,6 +346,7 @@ export const getProduct = cache(async (slug: string) => {
     rating_avg: Number(data.rating_avg),
     price_usd: Number(data.price_usd),
     quantity_offer_price_usd: data.quantity_offer_price_usd === null ? null : Number(data.quantity_offer_price_usd),
+    quantity_offer_tiers: normalizeQuantityOffers(data.quantity_offer_tiers, data.quantity_offer_min_quantity, data.quantity_offer_price_usd),
     specs: (data.specs ?? {}) as Record<string, string>,
     product_images: [...(data.product_images ?? [])].sort((a, b) => a.sort_order - b.sort_order),
   };

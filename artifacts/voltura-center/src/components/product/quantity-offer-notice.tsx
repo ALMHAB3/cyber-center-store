@@ -1,37 +1,45 @@
 "use client";
 
 import { useMoney } from "@/components/store/currency-provider";
-import { formatPrice } from "@/lib/format";
-import { formatUsd, lydFromUsd, usdAfterDiscount } from "@/lib/currency";
+import { lydFromUsd, usdAfterDiscount } from "@/lib/currency";
+import type { QuantityOfferTier } from "@/lib/quantity-offers";
 
 export function QuantityOfferNotice({
-  quantity,
-  offerPriceUsd,
+  offers,
   priceUsd,
   salePriceLyd,
   discountPercent,
 }: {
-  quantity: number;
-  offerPriceUsd: number;
+  offers: QuantityOfferTier[];
   priceUsd: number;
   salePriceLyd: number;
   discountPercent: number;
 }) {
   const money = useMoney();
-  const offerPriceLyd = lydFromUsd(offerPriceUsd, money.rate);
-  const regularUsd = usdAfterDiscount(priceUsd, discountPercent) * quantity;
-  const regularLyd = salePriceLyd * quantity;
-  const savings = money.currency === "USD" ? regularUsd - offerPriceUsd : regularLyd - offerPriceLyd;
   if (money.currency === "LYD" && money.rate <= 0) return null;
 
   return (
     <div className="rounded-2xl border border-success/25 bg-success/10 px-4 py-3 text-sm">
-      <p className="font-bold text-success">عرض الكمية</p>
-      <p className="mt-1">
-        عند شراء {quantity} قطع يصبح إجماليها{" "}
-        <strong className="num">{money.currency === "USD" ? formatUsd(offerPriceUsd) : formatPrice(offerPriceLyd)}</strong>
-      </p>
-      {savings > 0 && <p className="mt-1 text-xs text-success">وفّر {money.format(savings)}</p>}
+      <p className="font-bold text-success">عروض شراء عدة قطع</p>
+      <ul className="mt-2 flex flex-col gap-1.5">
+        {offers.map((offer) => {
+          const offerPriceLyd = lydFromUsd(offer.priceUsd, money.rate);
+          const regularUsd = usdAfterDiscount(priceUsd, discountPercent) * offer.quantity;
+          const regularLyd = salePriceLyd * offer.quantity;
+          const original = money.currency === "USD" ? regularUsd : regularLyd;
+          const discounted = money.currency === "USD" ? offer.priceUsd : offerPriceLyd;
+          return (
+            <li key={offer.quantity} className="flex flex-wrap items-center justify-between gap-x-3">
+              <span>عند شراء {offer.quantity} قطع</span>
+              <span className="num flex items-center gap-2">
+                <s className="text-muted">{money.format(original)}</s>
+                <strong>{money.format(discounted)}</strong>
+                <span className="text-xs text-success">وفّر {money.format(Math.max(0, original - discounted))}</span>
+              </span>
+            </li>
+          );
+        })}
+      </ul>
     </div>
   );
 }

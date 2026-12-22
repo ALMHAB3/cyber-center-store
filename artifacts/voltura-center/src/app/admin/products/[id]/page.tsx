@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { ExternalLink } from "lucide-react";
 import { getAdminDataClient, requireAdminPermission } from "@/lib/auth";
 import { getAdminOptions } from "@/lib/admin-data";
+import { normalizeQuantityOffers } from "@/lib/queries";
 import { getUsdRate } from "@/lib/currency-server";
 import { AdminPageHeader } from "@/components/admin/ui";
 import { ProductForm } from "@/components/admin/product-form";
@@ -70,8 +71,11 @@ export default async function EditProductPage({ params }: PageProps<"/admin/prod
           description: p.description ?? "",
           priceUsd: Number(p.price_usd),
           discountPercent: p.discount_percent,
-          quantityOfferQuantity: p.quantity_offer_min_quantity,
-          quantityOfferPriceUsd: p.quantity_offer_price_usd === null ? null : Number(p.quantity_offer_price_usd),
+          quantityOffers: normalizeQuantityOffers(
+            p.quantity_offer_tiers,
+            p.quantity_offer_min_quantity,
+            p.quantity_offer_price_usd === null ? null : Number(p.quantity_offer_price_usd),
+          ),
           costUsd: cost ? Number(cost.cost_usd) : ("" as unknown as number),
           stock: p.unassigned_stock,
           reorderThreshold: p.reorder_threshold ?? 3,

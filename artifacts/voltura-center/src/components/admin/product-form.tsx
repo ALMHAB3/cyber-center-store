@@ -50,13 +50,13 @@ export function ProductForm({
   const { register, control, handleSubmit, formState, setValue, getValues } = form;
   const specs = useFieldArray({ control, name: "specs" });
   const variants = useFieldArray({ control, name: "variants" });
+  const quantityOfferRows = useFieldArray({ control, name: "quantityOffers" });
   const watchedVariants = useWatch({ control, name: "variants" }) ?? [];
+  const watchedQuantityOffers = useWatch({ control, name: "quantityOffers" }) ?? [];
   const unassignedStock = Number(useWatch({ control, name: "stock" })) || 0;
   const totalStock = unassignedStock + watchedVariants.reduce((sum, variant) => sum + (Number(variant.stock) || 0), 0);
   const priceUsd = Number(useWatch({ control, name: "priceUsd" })) || 0;
   const percent = Number(useWatch({ control, name: "discountPercent" })) || 0;
-  const quantityOfferQuantity = Number(useWatch({ control, name: "quantityOfferQuantity" })) || 0;
-  const quantityOfferPriceUsd = Number(useWatch({ control, name: "quantityOfferPriceUsd" })) || 0;
   const costUsd = Number(useWatch({ control, name: "costUsd" })) || 0;
   const exact = priceUsd * rate;
   const price = priceUsd > 0 ? lydFromUsd(priceUsd, rate) : 0;
@@ -283,30 +283,81 @@ export function ProductForm({
               <Input id="offerEndsAt" type="datetime-local" {...register("offerEndsAt")} />
             </Field>
             <div className="rounded-xl border border-border p-3 sm:col-span-2 xl:col-span-1">
-                <p className="mb-3 text-sm font-bold">عرض لكل مجموعة من المنتج</p>
-              <div className="grid grid-cols-1 gap-3">
-                <Field
-                  label="عدد القطع في المجموعة"
-                  htmlFor="quantityOfferQuantity"
-                  error={e.quantityOfferQuantity?.message}
-                  hint="اتركه فارغاً إذا لم ترد عرض كمية"
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-sm font-bold">عروض شراء عدة قطع</p>
+                  <p className="mt-1 text-xs leading-5 text-muted">أضف سعراً إجمالياً لكل كمية، مثل 2 أو 3 أو 4 قطع. يختار النظام أفضل سعر عند الشراء.</p>
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ink"
+                  disabled={quantityOfferRows.fields.length >= 10}
+                  onClick={() => quantityOfferRows.append({ quantity: 2, priceUsd: "" as unknown as number })}
                 >
-                  <Input id="quantityOfferQuantity" type="number" min={2} max={99} inputMode="numeric" className="num" {...register("quantityOfferQuantity")} />
-                </Field>
-                <Field
-                  label="سعر المجموعة بالدولار"
-                  htmlFor="quantityOfferPriceUsd"
-                  error={e.quantityOfferPriceUsd?.message}
-                  hint={quantityOfferQuantity > 1 ? `السعر المعتاد لـ ${quantityOfferQuantity} قطع: ${formatUsd(usdAfterDiscount(priceUsd, percent) * quantityOfferQuantity)}` : "يُحسب سعر الدينار بسعر الصرف الحالي"}
-                >
-                  <Input id="quantityOfferPriceUsd" inputMode="decimal" dir="ltr" className="num text-end" {...register("quantityOfferPriceUsd")} />
-                </Field>
-                {quantityOfferQuantity > 1 && quantityOfferPriceUsd > 0 && (
-                  <p className="num text-xs font-semibold text-success">
-                    سعر العرض {formatUsd(quantityOfferPriceUsd)} · بالدينار {formatPrice(lydFromUsd(quantityOfferPriceUsd, rate))}
-                  </p>
-                )}
+                  <Plus size={16} aria-hidden />
+                  إضافة كمية
+                </Button>
               </div>
+              {quantityOfferRows.fields.length === 0 ? (
+                <p className="rounded-lg bg-surface-2 px-3 py-2 text-xs text-muted">لا توجد عروض كمية لهذا المنتج.</p>
+              ) : (
+                <div className="flex flex-col gap-3">
+                  {quantityOfferRows.fields.map((row, index) => {
+                    const quantity = Number(watchedQuantityOffers[index]?.quantity) || 0;
+                    const offerPriceUsd = Number(watchedQuantityOffers[index]?.priceUsd) || 0;
+                    const regularPriceUsd = usdAfterDiscount(priceUsd, percent) * quantity;
+                    const error = e.quantityOffers?.[index];
+                    return (
+                      <div key={row.id} className="grid grid-cols-[1fr_1.4fr_auto] items-end gap-2">
+                        <Field
+                          label="عدد القطع"
+                          htmlFor={`quantity-offer-quantity-${index}`}
+                          error={error?.quantity?.message}
+                        >
+                          <Input
+                            id={`quantity-offer-quantity-${index}`}
+                            type="number"
+                            min={2}
+                            max={99}
+                            inputMode="numeric"
+                            className="num"
+                            {...register(`quantityOffers.${index}.quantity`)}
+                          />
+                        </Field>
+                        <Field
+                          label="السعر الإجمالي بالدولار"
+                          htmlFor={`quantity-offer-price-${index}`}
+                          error={error?.priceUsd?.message}
+                          hint={quantity > 1 ? `السعر العادي ${formatUsd(regularPriceUsd)}` : undefined}
+                        >
+                          <Input
+                            id={`quantity-offer-price-${index}`}
+                            inputMode="decimal"
+                            dir="ltr"
+                            className="num text-end"
+                            {...register(`quantityOffers.${index}.priceUsd`)}
+                          />
+                        </Field>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          aria-label={`حذف عرض ${quantity} قطع`}
+                          onClick={() => quantityOfferRows.remove(index)}
+                        >
+                          <X size={16} aria-hidden />
+                        </Button>
+                        {quantity > 1 && offerPriceUsd > 0 && (
+                          <p className="num col-span-3 -mt-1 text-xs font-semibold text-success">
+                            سعر المجموعة {formatUsd(offerPriceUsd)} · بالدينار {formatPrice(lydFromUsd(offerPriceUsd, rate))}
+                          </p>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
             <Field
               label={watchedVariants.length ? "المخزون العام" : "الكمية في المخزون"}

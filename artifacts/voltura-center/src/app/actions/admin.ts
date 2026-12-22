@@ -264,8 +264,11 @@ export async function saveProduct(id: number | null, values: ProductFormValues):
     // The dinar price is calculated by the database from price_usd and the exchange rate.
     price_usd: d.priceUsd,
     discount_percent: d.discountPercent,
-    quantity_offer_min_quantity: d.quantityOfferQuantity,
-    quantity_offer_price_usd: d.quantityOfferPriceUsd,
+    quantity_offer_tiers: d.quantityOffers
+      .map((offer) => ({ quantity: offer.quantity, priceUsd: offer.priceUsd }))
+      .sort((a, b) => a.quantity - b.quantity),
+    quantity_offer_min_quantity: d.quantityOffers[0]?.quantity ?? null,
+    quantity_offer_price_usd: d.quantityOffers[0]?.priceUsd ?? null,
     unassigned_stock: d.stock,
     reorder_threshold: d.reorderThreshold,
     warranty_months: d.warrantyMonths,

@@ -128,10 +128,9 @@ export default async function ProductPage({ params }: PageProps<"/product/[slug]
                 <Countdown endsAt={product.offer_ends_at!} compact className="text-foreground" />
               </div>
             )}
-            {product.quantity_offer_min_quantity && product.quantity_offer_price_usd !== null && (
+            {product.quantity_offer_tiers.length > 0 && (
               <QuantityOfferNotice
-                quantity={product.quantity_offer_min_quantity}
-                offerPriceUsd={product.quantity_offer_price_usd}
+                offers={product.quantity_offer_tiers}
                 priceUsd={product.price_usd}
                 salePriceLyd={salePrice}
                 discountPercent={product.discount_percent}

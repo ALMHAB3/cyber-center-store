@@ -23,11 +23,6 @@ const optionalInt = z.preprocess(
   z.number().int().min(0).nullable(),
 );
 
-const optionalOfferQuantity = z.preprocess(
-  (v) => (v === "" || v === null || v === undefined ? null : Number(v)),
-  z.number().int().min(2, "أقل كمية للعرض قطعتان").max(99).nullable(),
-);
-
 const productVariantSchema = z.object({
   variantId: z.preprocess(
     (v) => (v === "" || v === undefined ? null : v === null ? null : Number(v)),
@@ -49,8 +44,10 @@ const productBaseSchema = z.object({
   description: z.string().trim().max(5000).optional().or(z.literal("")),
   priceUsd: usd,
   discountPercent: z.coerce.number().int().min(0).max(90, "أقصى خصم 90%"),
-  quantityOfferQuantity: optionalOfferQuantity,
-  quantityOfferPriceUsd: optionalUsd,
+  quantityOffers: z.array(z.object({
+    quantity: z.coerce.number().int().min(2, "أقل كمية للعرض قطعتان").max(99),
+    priceUsd: usd,
+  })).max(10, "يمكن إضافة 10 عروض كمية كحد أقصى"),
   costUsd: optionalUsd,
   stock: z.coerce.number().int().min(0, "المخزون لا يقل عن صفر"),
   reorderThreshold: z.coerce.number().int().min(0).max(1_000_000),
@@ -66,36 +63,27 @@ const productBaseSchema = z.object({
 });
 
 export const productSchema = productBaseSchema.superRefine((values, context) => {
-  const quantitySet = values.quantityOfferQuantity !== null;
-  const priceSet = values.quantityOfferPriceUsd !== null;
-  if (quantitySet !== priceSet) {
-    context.addIssue({
-      code: "custom",
-      path: [quantitySet ? "quantityOfferPriceUsd" : "quantityOfferQuantity"],
-      message: "أدخل كمية العرض وسعرها معاً، أو اتركهما فارغين",
-    });
-    return;
-  }
-  if (values.quantityOfferQuantity === null || values.quantityOfferPriceUsd === null) return;
-  if (values.quantityOfferPriceUsd <= 0) {
-    context.addIssue({
-      code: "custom",
-      path: ["quantityOfferPriceUsd"],
-      message: "سعر المجموعة أكبر من صفر",
-    });
-    return;
-  }
-
   const regularUnitUsd = values.discountPercent > 0
     ? Math.ceil((Math.round(values.priceUsd * 100) * (100 - values.discountPercent)) / 10_000)
     : values.priceUsd;
-  if (values.quantityOfferPriceUsd >= regularUnitUsd * values.quantityOfferQuantity) {
-    context.addIssue({
-      code: "custom",
-      path: ["quantityOfferPriceUsd"],
-      message: "يجب أن يكون سعر الكمية أقل من سعر القطع العادي",
-    });
-  }
+  const seenQuantities = new Set<number>();
+  values.quantityOffers.forEach((offer, index) => {
+    if (seenQuantities.has(offer.quantity)) {
+      context.addIssue({
+        code: "custom",
+        path: ["quantityOffers", index, "quantity"],
+        message: "لا تكرر الكمية نفسها في عروض المنتج",
+      });
+    }
+    seenQuantities.add(offer.quantity);
+    if (offer.priceUsd >= regularUnitUsd * offer.quantity) {
+      context.addIssue({
+        code: "custom",
+        path: ["quantityOffers", index, "priceUsd"],
+        message: "يجب أن يكون سعر المجموعة أقل من السعر العادي لمجموع قطعها",
+      });
+    }
+  });
 });
 export type ProductFormValues = z.input<typeof productSchema>;
 
@@ -111,8 +99,7 @@ export const shipmentNewProductSchema = productBaseSchema
     stock: true,
     reorderThreshold: true,
     variants: true,
-    quantityOfferQuantity: true,
-    quantityOfferPriceUsd: true,
+    quantityOffers: true,
   })
   .extend({
     variants: z.array(shipmentProductVariantSchema).max(24, "الحد الأقصى 24 لوناً"),

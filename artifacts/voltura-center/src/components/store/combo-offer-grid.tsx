@@ -10,7 +10,7 @@ import { imageUrl } from "@/lib/images";
 import { useCart } from "@/components/store/cart-provider";
 import { useMoney } from "@/components/store/currency-provider";
 import { Button } from "@/components/ui/button";
-import { calculateQuantityOffer } from "@/lib/quantity-offers";
+import { lydFromUsd, usdAfterDiscount } from "@/lib/currency";
 
 function ComboOfferCard({ offer }: { offer: ComboOffer }) {
   const { add, lines } = useCart();
@@ -213,35 +213,8 @@ function ComboOfferCard({ offer }: { offer: ComboOffer }) {
 }
 
 function QuantityOfferCard({ product }: { product: ProductCardData }) {
-  const { add, lines } = useCart();
   const money = useMoney();
-  const [added, setAdded] = useState(false);
-  const quantity = product.quantity_offer_min_quantity ?? 0;
-  const offerPriceUsd = product.quantity_offer_price_usd ?? 0;
-  const totals = calculateQuantityOffer({
-    quantity,
-    salePriceLyd: product.sale_price,
-    priceUsd: product.price_usd,
-    discountPercent: product.discount_percent,
-    offerQuantity: quantity,
-    offerPriceUsd,
-    rate: money.rate,
-  });
-  const offerPrice = money.currency === "USD" ? totals.totalUsd : totals.totalLyd;
-  const savings = money.currency === "USD" ? totals.savingsUsd : totals.savingsLyd;
-  const existing = lines.find((line) => line.productId === product.id && line.variantId === null)?.quantity ?? 0;
-  const canAdd = !product.has_variants
-    && quantity > 1
-    && offerPriceUsd > 0
-    && existing + quantity <= product.unassigned_stock
-    && existing + quantity <= 99;
-
-  function addOfferQuantity() {
-    if (!canAdd) return;
-    add(product.id, quantity, { variantId: null, silent: true });
-    setAdded(true);
-    window.setTimeout(() => setAdded(false), 2200);
-  }
+  const offers = product.quantity_offer_tiers;
 
   return (
     <article className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-surface">
@@ -251,34 +224,38 @@ function QuantityOfferCard({ product }: { product: ProductCardData }) {
       <div className="flex flex-1 flex-col gap-3 p-4">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <span className="rounded-full bg-primary/10 px-2.5 py-1 text-xs font-bold text-primary-strong">عرض كمية</span>
+            <span className="rounded-full bg-primary/10 px-2.5 py-1 text-xs font-bold text-primary-strong">عرض الكمية</span>
             <Link href={`/product/${product.slug}`} className="mt-2 block line-clamp-2 font-bold hover:text-primary-strong">{product.name}</Link>
           </div>
-          {savings > 0 && (
-            <span className="shrink-0 rounded-full bg-success/10 px-2.5 py-1 text-xs font-bold text-success">
-              وفّر {money.format(savings)}
-            </span>
-          )}
         </div>
-        <p className="text-sm text-muted">اشترِ {quantity} قطع من المنتج بسعر إجمالي خاص.</p>
-        <div className="mt-auto flex flex-wrap items-end justify-between gap-3 border-t border-border pt-3">
-          <div className="num flex flex-col">
-            <span className="text-xs text-muted">سعر المجموعة</span>
-            <span className="text-lg font-extrabold text-sale">{money.format(offerPrice)}</span>
-          </div>
-          {product.has_variants ? (
-            <Link
-              href={`/product/${product.slug}`}
-              className="inline-flex h-9 items-center justify-center rounded-xl bg-primary-strong px-3 text-sm font-semibold text-white hover:opacity-90"
-            >
-              اختر اللون
-            </Link>
-          ) : (
-            <Button type="button" size="sm" onClick={addOfferQuantity} disabled={!canAdd} aria-live="polite">
-              {added ? <Check size={16} aria-hidden /> : <ShoppingCart size={16} aria-hidden />}
-              {added ? "أضيف إلى السلة" : canAdd ? `أضف ${quantity} للسلة` : "الكمية غير متوفرة"}
-            </Button>
-          )}
+        <div className="flex flex-col gap-2 rounded-xl bg-surface-2 p-3">
+          {offers.map((offer) => {
+            const regular = money.currency === "USD"
+              ? usdAfterDiscount(product.price_usd, product.discount_percent) * offer.quantity
+              : product.sale_price * offer.quantity;
+            const discounted = money.currency === "USD" ? offer.priceUsd : lydFromUsd(offer.priceUsd, money.rate);
+            return (
+              <div key={offer.quantity} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                <span className="font-semibold">اشترِ {offer.quantity} قطع</span>
+                <span className="num flex items-center gap-2">
+                  <s className="text-xs text-muted">{money.format(regular)}</s>
+                  <strong className="text-sale">{money.format(discounted)}</strong>
+                  <span className="text-xs font-semibold text-success">
+                    توفير {money.format(Math.max(0, regular - discounted))}
+                  </span>
+                </span>
+              </div>
+            );
+          })}
+        </div>
+        <div className="mt-auto border-t border-border pt-3">
+          <Link
+            href={`/product/${product.slug}`}
+            className="inline-flex h-9 w-full items-center justify-center gap-2 rounded-xl bg-primary-strong px-3 text-sm font-semibold text-white hover:opacity-90"
+          >
+            <ShoppingCart size={16} aria-hidden />
+            اختر الكمية وأضف للسلة
+          </Link>
         </div>
       </div>
     </article>

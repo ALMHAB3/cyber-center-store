@@ -51,9 +51,9 @@ export function ProductCard({
             -{product.discount_percent}%
           </span>
         )}
-        {product.quantity_offer_min_quantity && product.quantity_offer_price_usd !== null && (
+        {product.quantity_offer_tiers.length > 0 && (
           <span className="rounded-lg bg-primary-strong px-2 py-0.5 text-xs font-bold text-white">
-            عرض {product.quantity_offer_min_quantity} قطع
+            عروض كمية
           </span>
         )}
         {inStock && product.show_stock_quantity && (

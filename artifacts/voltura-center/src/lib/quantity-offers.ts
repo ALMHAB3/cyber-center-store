@@ -1,12 +1,17 @@
 import { usdAfterDiscount, lydFromUsd } from "./currency";
+import { calculateTieredQuantityTotals } from "./quantity-offers-core.mjs";
+
+export type QuantityOfferTier = {
+  quantity: number;
+  priceUsd: number;
+};
 
 export type QuantityOfferInput = {
   quantity: number;
   salePriceLyd: number;
   priceUsd: number;
   discountPercent: number;
-  offerQuantity: number | null;
-  offerPriceUsd: number | null;
+  offers: QuantityOfferTier[];
   rate: number;
 };
 
@@ -22,10 +27,14 @@ export function calculateQuantityOffer(input: QuantityOfferInput): QuantityOffer
   const regularUnitUsd = usdAfterDiscount(input.priceUsd, input.discountPercent);
   const regularLyd = input.salePriceLyd * input.quantity;
   const regularUsd = regularUnitUsd * input.quantity;
-  const offerQuantity = input.offerQuantity ?? 0;
-  const offerPriceUsd = input.offerPriceUsd ?? 0;
+  const offers = input.offers.filter((offer) =>
+    Number.isInteger(offer.quantity)
+    && offer.quantity >= 2
+    && Number.isFinite(offer.priceUsd)
+    && offer.priceUsd > 0,
+  );
 
-  if (offerQuantity < 2 || offerPriceUsd <= 0 || input.quantity < offerQuantity || input.rate <= 0) {
+  if (offers.length === 0 || input.rate <= 0) {
     return {
       totalLyd: regularLyd,
       totalUsd: regularUsd,
@@ -35,16 +44,13 @@ export function calculateQuantityOffer(input: QuantityOfferInput): QuantityOffer
     };
   }
 
-  const bundleCount = Math.floor(input.quantity / offerQuantity);
-  const remainder = input.quantity % offerQuantity;
-  const totalUsd = bundleCount * offerPriceUsd + remainder * regularUnitUsd;
-  const totalLyd = bundleCount * lydFromUsd(offerPriceUsd, input.rate) + remainder * input.salePriceLyd;
-
-  return {
-    totalLyd,
-    totalUsd,
-    savingsLyd: Math.max(0, regularLyd - totalLyd),
-    savingsUsd: Math.max(0, regularUsd - totalUsd),
-    bundleCount,
-  };
+  return calculateTieredQuantityTotals({
+    quantity: input.quantity,
+    regularUnitLyd: input.salePriceLyd,
+    regularUnitUsd,
+    offers: offers.map((offer) => ({
+      ...offer,
+      priceLyd: lydFromUsd(offer.priceUsd, input.rate),
+    })),
+  });
 }
