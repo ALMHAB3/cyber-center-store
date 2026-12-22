@@ -33,11 +33,10 @@ declare
   v_regular_unit_usd numeric;
   v_seen_quantities integer[] := array[]::integer[];
 begin
-  if case
-       when jsonb_typeof(new.quantity_offer_tiers) = 'array'
-         then jsonb_array_length(new.quantity_offer_tiers) > 10
-       else true
-     end then
+  if jsonb_typeof(new.quantity_offer_tiers) is distinct from 'array' then
+    raise exception 'بيانات عروض الكمية غير صحيحة';
+  end if;
+  if jsonb_array_length(new.quantity_offer_tiers) > 10 then
     raise exception 'أدخل عشرة عروض كمية أو أقل';
   end if;
 

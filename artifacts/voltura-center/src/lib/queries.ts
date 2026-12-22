@@ -12,7 +12,7 @@ export type Category = Database["public"]["Tables"]["categories"]["Row"];
 export type Brand = Database["public"]["Tables"]["brands"]["Row"];
 
 const CARD_SELECT =
-  "id, name, slug, price, sale_price, price_usd, discount_percent, quantity_offer_min_quantity, quantity_offer_price_usd, quantity_offer_tiers, stock, unassigned_stock, rating_avg, rating_count, sold_count, is_featured, show_stock_quantity, offer_ends_at, created_at, brand:brands(name, slug), product_images(path, sort_order), product_variants(id)";
+  "id, name, slug, price, sale_price, price_usd, discount_percent, quantity_offer_min_quantity, quantity_offer_price_usd, stock, unassigned_stock, rating_avg, rating_count, sold_count, is_featured, show_stock_quantity, offer_ends_at, created_at, brand:brands(name, slug), product_images(path, sort_order), product_variants(id)";
 
 type CardRow = {
   id: number;
@@ -24,7 +24,7 @@ type CardRow = {
   discount_percent: number;
   quantity_offer_min_quantity: number | null;
   quantity_offer_price_usd: number | null;
-  quantity_offer_tiers: unknown;
+  quantity_offer_tiers?: unknown;
   stock: number;
   unassigned_stock: number;
   rating_avg: number;
@@ -74,6 +74,22 @@ function toCard(row: CardRow): ProductCardData {
   };
 }
 
+async function getQuantityOfferTiersByProduct(ids: number[]) {
+  if (!ids.length) return new Map<number, unknown>();
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("products")
+    .select("id,quantity_offer_tiers")
+    .in("id", ids);
+  if (error) return new Map<number, unknown>();
+  return new Map((data ?? []).map((row) => [row.id, row.quantity_offer_tiers]));
+}
+
+async function toCards(rows: CardRow[]): Promise<ProductCardData[]> {
+  const tiers = await getQuantityOfferTiersByProduct(rows.map((row) => row.id));
+  return rows.map((row) => toCard({ ...row, quantity_offer_tiers: tiers.get(row.id) }));
+}
+
 export const getCategories = cache(async (): Promise<Category[]> => {
   const supabase = await createClient();
   const { data } = await supabase.from("categories").select("*").eq("is_active", true).order("sort_order");
@@ -116,7 +132,7 @@ export async function getProductCards(
   if (kind === "offers") query = query.or("discount_percent.gt.0,quantity_offer_min_quantity.not.is.null").gt("stock", 0).order("discount_percent", { ascending: false });
   if (kind === "bestsellers") query = query.gt("sold_count", 0).order("sold_count", { ascending: false }).order("created_at", { ascending: false });
   const { data } = await query.limit(limit);
-  return ((data ?? []) as unknown as CardRow[]).map(toCard);
+  return toCards((data ?? []) as unknown as CardRow[]);
 }
 
 export const getQuantityOfferProducts = cache(async (limit = 6): Promise<ProductCardData[]> => {
@@ -129,7 +145,7 @@ export const getQuantityOfferProducts = cache(async (limit = 6): Promise<Product
     .gt("stock", 0)
     .order("quantity_offer_min_quantity", { ascending: true })
     .limit(limit);
-  return ((data ?? []) as unknown as CardRow[]).map(toCard);
+  return toCards((data ?? []) as unknown as CardRow[]);
 });
 
 export async function getComingSoonProducts(limit = 6) {
@@ -282,7 +298,7 @@ export async function getListing(params: ListingParams, rate?: number) {
 
   return {
     category: category ?? null,
-    products: ((data ?? []) as unknown as CardRow[]).map(toCard),
+    products: await toCards((data ?? []) as unknown as CardRow[]),
     total: count ?? 0,
     pages: Math.max(1, Math.ceil((count ?? 0) / PAGE_SIZE)),
   };
@@ -335,18 +351,23 @@ export const getProduct = cache(async (slug: string) => {
   const { data } = await supabase
     .from("products")
     .select(
-      "id,category_id,brand_id,name,slug,sku,description,price,sale_price,price_usd,discount_percent,quantity_offer_min_quantity,quantity_offer_price_usd,quantity_offer_tiers,stock,unassigned_stock,specs,warranty_months,is_featured,is_active,offer_ends_at,sold_count,rating_avg,rating_count,show_stock_quantity,created_at,updated_at,search_text,brand:brands(id, name, slug), category:categories(id, name, slug, parent_id), product_images(id, path, alt, sort_order), product_variants(id, color_name, color_hex, image_path, stock, is_active)",
+      "id,category_id,brand_id,name,slug,sku,description,price,sale_price,price_usd,discount_percent,quantity_offer_min_quantity,quantity_offer_price_usd,stock,unassigned_stock,specs,warranty_months,is_featured,is_active,offer_ends_at,sold_count,rating_avg,rating_count,show_stock_quantity,created_at,updated_at,search_text,brand:brands(id, name, slug), category:categories(id, name, slug, parent_id), product_images(id, path, alt, sort_order), product_variants(id, color_name, color_hex, image_path, stock, is_active)",
     )
     .eq("slug", slug)
     .eq("is_active", true)
     .maybeSingle();
   if (!data) return null;
+  const offerTiers = await getQuantityOfferTiersByProduct([data.id]);
   return {
     ...data,
     rating_avg: Number(data.rating_avg),
     price_usd: Number(data.price_usd),
     quantity_offer_price_usd: data.quantity_offer_price_usd === null ? null : Number(data.quantity_offer_price_usd),
-    quantity_offer_tiers: normalizeQuantityOffers(data.quantity_offer_tiers, data.quantity_offer_min_quantity, data.quantity_offer_price_usd),
+    quantity_offer_tiers: normalizeQuantityOffers(
+      offerTiers.get(data.id),
+      data.quantity_offer_min_quantity,
+      data.quantity_offer_price_usd === null ? null : Number(data.quantity_offer_price_usd),
+    ),
     specs: (data.specs ?? {}) as Record<string, string>,
     product_images: [...(data.product_images ?? [])].sort((a, b) => a.sort_order - b.sort_order),
   };
@@ -365,7 +386,7 @@ export async function getRelatedProducts(productId: number, categoryId: number |
     .neq("id", productId)
     .order("sold_count", { ascending: false })
     .limit(limit);
-  return ((data ?? []) as unknown as CardRow[]).map(toCard);
+  return toCards((data ?? []) as unknown as CardRow[]);
 }
 
 export async function getReviews(productId: number) {
@@ -384,7 +405,7 @@ export async function getProductCardsByIds(ids: number[]): Promise<ProductCardDa
   if (!ids.length) return [];
   const supabase = await createClient();
   const { data } = await supabase.from("products").select(CARD_SELECT).in("id", ids).eq("is_active", true);
-  return ((data ?? []) as unknown as CardRow[]).map(toCard);
+  return toCards((data ?? []) as unknown as CardRow[]);
 }
 
 export const getComboOffers = cache(async (): Promise<ComboOffer[]> => {
