@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
 import { Check, ShoppingCart, X } from "lucide-react";
 import type { ComboOffer } from "@/lib/combo-offers";
@@ -262,26 +263,26 @@ function QuantityOfferCard({ product }: { product: ProductCardData }) {
   );
 }
 
-export function ComboOfferGrid({
-  offers,
-  quantityOffers = [],
+function OfferCarousel<T,>({
+  items,
+  ariaLabel,
+  getKey,
+  renderItem,
 }: {
-  offers: ComboOffer[];
-  quantityOffers?: ProductCardData[];
+  items: T[];
+  ariaLabel: string;
+  getKey: (item: T) => string;
+  renderItem: (item: T) => ReactNode;
 }) {
   const [itemsPerPage, setItemsPerPage] = useState(1);
   const [page, setPage] = useState(0);
   const [paused, setPaused] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
   const touchStartX = useRef<number | null>(null);
-  const entries = [
-    ...offers.map((offer) => ({ type: "combo" as const, offer })),
-    ...quantityOffers.map((product) => ({ type: "quantity" as const, product })),
-  ];
-  const pageCount = Math.max(1, Math.ceil(entries.length / itemsPerPage));
+  const pageCount = Math.max(1, Math.ceil(items.length / itemsPerPage));
   const activePage = page % pageCount;
   const pages = Array.from({ length: pageCount }, (_, index) =>
-    entries.slice(index * itemsPerPage, (index + 1) * itemsPerPage),
+    items.slice(index * itemsPerPage, (index + 1) * itemsPerPage),
   );
 
   useEffect(() => {
@@ -317,13 +318,13 @@ export function ComboOfferGrid({
     setPage((nextPage + pageCount) % pageCount);
   }
 
-  if (!entries.length) return null;
+  if (!items.length) return null;
 
   return (
     <div
       role="region"
       aria-roledescription="carousel"
-      aria-label="عروض الكومبو والكمية"
+      aria-label={ariaLabel}
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
       onFocusCapture={() => setPaused(true)}
@@ -363,15 +364,13 @@ export function ComboOfferGrid({
               inert={pageIndex !== activePage}
               className="grid w-full shrink-0 grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3"
             >
-              {items.map((entry) => (
+              {items.map((item) => (
                 <li
-                  key={entry.type === "combo" ? `combo-${entry.offer.id}` : `quantity-${entry.product.id}`}
+                  key={getKey(item)}
                   className="flex min-w-0"
                 >
                   <div className="w-full">
-                    {entry.type === "combo"
-                      ? <ComboOfferCard offer={entry.offer} />
-                      : <QuantityOfferCard product={entry.product} />}
+                    {renderItem(item)}
                   </div>
                 </li>
               ))}
@@ -387,7 +386,7 @@ export function ComboOfferGrid({
               <button
                 key={index}
                 type="button"
-                aria-label={`مجموعة العروض ${index + 1}`}
+                aria-label={`${ariaLabel} · المجموعة ${index + 1}`}
                 aria-current={index === activePage}
                 onClick={() => goToPage(index)}
                 className={`h-1.5 rounded-full transition-all ${index === activePage ? "w-6 bg-primary-strong" : "w-1.5 bg-border hover:bg-muted"}`}
@@ -397,5 +396,27 @@ export function ComboOfferGrid({
         </div>
       )}
     </div>
+  );
+}
+
+export function ComboOfferGrid({ offers }: { offers: ComboOffer[] }) {
+  return (
+    <OfferCarousel
+      items={offers}
+      ariaLabel="عروض الكومبو"
+      getKey={(offer) => `combo-${offer.id}`}
+      renderItem={(offer) => <ComboOfferCard offer={offer} />}
+    />
+  );
+}
+
+export function QuantityOfferGrid({ products }: { products: ProductCardData[] }) {
+  return (
+    <OfferCarousel
+      items={products}
+      ariaLabel="عروض الكمية"
+      getKey={(product) => `quantity-${product.id}`}
+      renderItem={(product) => <QuantityOfferCard product={product} />}
+    />
   );
 }

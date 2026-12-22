@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { ProductListing } from "@/components/listing/product-listing";
-import { ComboOfferGrid } from "@/components/store/combo-offer-grid";
+import { ComboOfferGrid, QuantityOfferGrid } from "@/components/store/combo-offer-grid";
 import { SectionHeader } from "@/components/ui/section-header";
 import { getComboOffers, getQuantityOfferProducts } from "@/lib/queries";
 
@@ -14,20 +14,30 @@ export default async function OffersPage({ searchParams }: PageProps<"/offers">)
   const [combos, quantityOffers] = await Promise.all([getComboOffers(), getQuantityOfferProducts(6)]);
   return (
     <>
-      {(combos.length > 0 || quantityOffers.length > 0) && (
-        <section className="mx-auto mt-5 max-w-7xl px-4 lg:px-6">
-          <SectionHeader eyebrow="كومبو وخصومات عند شراء كمية" title="عروض الكومبو والكمية" />
-          <ComboOfferGrid offers={combos} quantityOffers={quantityOffers} />
+      <div className="mx-auto mt-5 flex max-w-7xl flex-col gap-8 px-4 lg:px-6">
+        {combos.length > 0 && (
+          <section id="combo-offers" className="rounded-3xl border border-border bg-surface p-4 sm:p-6">
+            <SectionHeader eyebrow="منتجات مجتمعة بسعر أقل" title="عروض الكومبو" />
+            <ComboOfferGrid offers={combos} />
+          </section>
+        )}
+        {quantityOffers.length > 0 && (
+          <section id="quantity-offers" className="rounded-3xl border border-border bg-surface p-4 sm:p-6">
+            <SectionHeader eyebrow="اشترِ أكثر ووفر أكثر" title="عروض الكمية" />
+            <QuantityOfferGrid products={quantityOffers} />
+          </section>
+        )}
+        <section id="discount-offers">
+          <ProductListing
+            basePath="/offers"
+            title="عروض التخفيض"
+            description="خصومات على منتجات محددة لفترة محدودة."
+            crumbs={[{ label: "العروض" }]}
+            searchParams={await searchParams}
+            forceOffers
+          />
         </section>
-      )}
-      <ProductListing
-        basePath="/offers"
-        title="العروض والتخفيضات"
-        description="أسعار مخفّضة لفترة محدودة، والكمية محدودة."
-        crumbs={[{ label: "العروض" }]}
-        searchParams={await searchParams}
-        forceOffers
-      />
+      </div>
     </>
   );
 }

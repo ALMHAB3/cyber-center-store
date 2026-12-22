@@ -5,7 +5,7 @@ import { CategoryGrid } from "@/components/home/category-grid";
 import { Features } from "@/components/home/features";
 import { BrandStrip } from "@/components/home/brand-strip";
 import { ProductGrid } from "@/components/store/product-card";
-import { ComboOfferGrid } from "@/components/store/combo-offer-grid";
+import { ComboOfferGrid, QuantityOfferGrid } from "@/components/store/combo-offer-grid";
 import { SectionHeader } from "@/components/ui/section-header";
 import { Countdown } from "@/components/ui/countdown";
 import { ComingSoonProducts } from "@/components/home/coming-soon-products";
@@ -46,12 +46,29 @@ export default async function HomePage() {
 
       <HeroSlider banners={banners} />
 
-      <section className="rounded-3xl border border-border bg-surface p-4 sm:p-6">
-        <SectionHeader eyebrow="كومبو وخصومات عند شراء كمية" title="عروض الكومبو والكمية" href="/offers" linkLabel="كل العروض" />
-        {combos.length > 0 || quantityOffers.length > 0
-          ? <ComboOfferGrid offers={combos} quantityOffers={quantityOffers} />
-          : <p className="rounded-2xl border border-dashed border-border px-4 py-8 text-center text-sm text-muted">لا توجد عروض كومبو أو عروض كمية متاحة حالياً.</p>}
-      </section>
+      {combos.length > 0 && (
+        <section id="combo-offers" className="rounded-3xl border border-border bg-surface p-4 sm:p-6">
+          <SectionHeader
+            eyebrow="منتجات مجتمعة بسعر أقل"
+            title="عروض الكومبو"
+            href="/offers#combo-offers"
+            linkLabel="كل عروض الكومبو"
+          />
+          <ComboOfferGrid offers={combos} />
+        </section>
+      )}
+
+      {quantityOffers.length > 0 && (
+        <section id="quantity-offers" className="rounded-3xl border border-border bg-surface p-4 sm:p-6">
+          <SectionHeader
+            eyebrow="اشترِ أكثر ووفر أكثر"
+            title="عروض الكمية"
+            href="/offers#quantity-offers"
+            linkLabel="كل عروض الكمية"
+          />
+          <QuantityOfferGrid products={quantityOffers} />
+        </section>
+      )}
 
       <section>
         <SectionHeader eyebrow="تسوّق حسب القسم" title="الأقسام" href="/products" linkLabel="كل المنتجات" />
@@ -62,8 +79,8 @@ export default async function HomePage() {
         <section className="rounded-3xl border border-border bg-surface p-4 sm:p-6">
           <SectionHeader
             eyebrow="لفترة محدودة"
-            title="عروض لفترة محدودة"
-            href="/offers"
+            title="عروض التخفيض"
+            href="/offers#discount-offers"
             aside={offerEnd ? <Countdown endsAt={offerEnd} className="hidden sm:flex" /> : null}
           />
           {offerEnd && (
