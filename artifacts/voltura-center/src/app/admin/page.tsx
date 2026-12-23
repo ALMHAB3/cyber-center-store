@@ -14,23 +14,40 @@ export default async function AdminHome() {
   const supabase = await getAdminDataClient("dashboard");
   const today = tripoliDate();
   const monthStart = today.slice(0, 8) + "01";
-  const [{ data: todayReport }, { data: monthReport }, { count: pending }, { data: lowStock }, { data: recent }] = await Promise.all([
+  const [
+    { data: todayReport },
+    { data: monthReport },
+    { data: todayExternalReport },
+    { data: monthExternalReport },
+    { count: pending },
+    { data: lowStock },
+    { data: recent },
+  ] = await Promise.all([
     supabase.rpc("admin_report", { p_from: today, p_to: today }),
     supabase.rpc("admin_report", { p_from: monthStart, p_to: today }),
+    supabase.rpc("admin_external_sales_report", { p_from: today, p_to: today }),
+    supabase.rpc("admin_external_sales_report", { p_from: monthStart, p_to: today }),
     supabase.from("orders").select("id", { count: "exact", head: true }).eq("status", "pending"),
     supabase.from("products").select("id, name, stock, reorder_threshold").eq("is_low_stock", true).order("stock").limit(8),
     supabase.from("orders").select("id, order_number, customer_name, city_name, total, status, created_at").order("created_at", { ascending: false }).limit(8),
   ]);
   const t = todayReport as Record<string, number> | null;
   const m = monthReport as Record<string, number> | null;
+  const todayExternal = todayExternalReport as { sales_count?: number; net_sales_lyd?: number } | null;
+  const monthExternal = monthExternalReport as { sales_count?: number; net_sales_lyd?: number; cost_lyd?: number } | null;
+  const todayExternalSales = Number(todayExternal?.net_sales_lyd ?? 0);
+  const monthExternalSales = Number(monthExternal?.net_sales_lyd ?? 0);
+  const monthExternalProfit = monthExternalSales - Number(monthExternal?.cost_lyd ?? 0);
 
   return (
     <div>
       <AdminPageHeader title="نظرة عامة" description="أرقام اليوم والشهر الحالي، وتُحتسب المبيعات عند تسليم الطلب فقط." />
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard label="مبيعات اليوم" value={formatPrice(t?.net_sales)} hint={`${formatNumber(t?.orders_count)} طلب`} />
-        <StatCard label="مبيعات الشهر" value={formatPrice(m?.net_sales)} hint={`${formatNumber(m?.orders_count)} طلب`} />
-        <StatCard label="ربح الشهر" value={formatPrice(m?.profit)} tone="success" hint="بعد التكلفة والخصومات" />
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
+        <StatCard label="مبيعات اليوم" value={formatPrice(Number(t?.net_sales ?? 0) + todayExternalSales)} hint={`${formatNumber(t?.orders_count)} طلب متجر · ${formatNumber(todayExternal?.sales_count)} بيع خارجي`} />
+        <StatCard label="مبيعات اليوم الخارجية" value={formatPrice(todayExternalSales)} hint={`${formatNumber(todayExternal?.sales_count)} عملية بيع`} />
+        <StatCard label="مبيعات الشهر" value={formatPrice(Number(m?.net_sales ?? 0) + monthExternalSales)} hint={`${formatNumber(m?.orders_count)} طلب متجر · ${formatNumber(monthExternal?.sales_count)} بيع خارجي`} />
+        <StatCard label="مبيعات الشهر الخارجية" value={formatPrice(monthExternalSales)} hint={`${formatNumber(monthExternal?.sales_count)} عملية بيع`} />
+        <StatCard label="ربح الشهر" value={formatPrice(Number(m?.profit ?? 0) + monthExternalProfit)} tone="success" hint="بعد تكلفة المتجر والمبيعات الخارجية" />
         <StatCard label="طلبات بانتظار التأكيد" value={formatNumber(pending)} tone={pending ? "warning" : undefined} hint={<Link href="/admin/orders?status=pending" className="text-primary-strong">عرضها</Link>} />
       </div>
 

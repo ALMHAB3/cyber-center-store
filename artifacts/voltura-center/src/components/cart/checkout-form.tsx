@@ -415,15 +415,15 @@ export function CheckoutForm({
           <label htmlFor="coupon" className="sr-only">
             كود الخصم
           </label>
-          <div className="relative flex-1">
-            <Ticket size={16} className="pointer-events-none absolute inset-y-0 start-3 my-auto text-muted" aria-hidden />
+          <div className="relative flex-1" dir="ltr">
+            <Ticket size={16} className="pointer-events-none absolute inset-y-0 left-3 my-auto text-muted" aria-hidden />
             <Input
               id="coupon"
               value={couponInput}
               onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
               placeholder="كود الخصم"
               dir="ltr"
-              className="ps-9 text-end uppercase"
+              className="pl-9 pr-3 text-right uppercase"
               onKeyDown={(e) => {
                 if (e.key === "Enter") {
                   e.preventDefault();
