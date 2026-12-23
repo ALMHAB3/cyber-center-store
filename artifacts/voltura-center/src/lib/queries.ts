@@ -129,7 +129,14 @@ export async function getProductCards(
   let query = supabase.from("products").select(CARD_SELECT).eq("is_active", true);
   if (kind === "featured") query = query.eq("is_featured", true).order("created_at", { ascending: false });
   if (kind === "latest") query = query.order("created_at", { ascending: false });
-  if (kind === "offers") query = query.or("discount_percent.gt.0,quantity_offer_min_quantity.not.is.null").gt("stock", 0).order("discount_percent", { ascending: false });
+  if (kind === "offers") {
+    query = query
+      .gt("discount_percent", 0)
+      .is("quantity_offer_min_quantity", null)
+      .is("quantity_offer_price_usd", null)
+      .gt("stock", 0)
+      .order("discount_percent", { ascending: false });
+  }
   if (kind === "bestsellers") query = query.gt("sold_count", 0).order("sold_count", { ascending: false }).order("created_at", { ascending: false });
   const { data } = await query.limit(limit);
   return toCards((data ?? []) as unknown as CardRow[]);
