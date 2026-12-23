@@ -84,27 +84,40 @@ export function CartView() {
                   </p>
                 )}
                 {chooseColor && (
-                  <label className="grid max-w-sm gap-1.5 text-xs font-semibold">
-                    اختر لون المنتج
-                    <select
-                      value=""
-                      onChange={(event) => {
-                        const selectedId = Number(event.target.value);
-                        if (Number.isInteger(selectedId) && selectedId > 0) selectVariant(product.id, selectedId);
-                      }}
-                      className="h-10 w-full rounded-xl border border-border bg-background px-3 text-sm outline-none focus:border-primary"
-                    >
-                      <option value="">اختر اللون</option>
-                      {variants.map((option) => {
-                        const inCart = lines.find((line) => line.productId === product.id && line.variantId === option.id)?.quantity ?? 0;
-                        return (
-                          <option key={option.id} value={option.id} disabled={option.stock < quantity + inCart}>
-                            {option.color_name} — متوفر {option.stock}
-                          </option>
-                        );
-                      })}
-                    </select>
-                  </label>
+                  <div className="grid gap-2">
+                    <p className="text-xs font-semibold">اضغط على صورة اللون الذي تريده</p>
+                    {variants.length ? (
+                      <div className="flex flex-wrap gap-2" role="group" aria-label={`ألوان ${product.name}`}>
+                        {variants.map((option) => {
+                          const inCart = lines.find((line) => line.productId === product.id && line.variantId === option.id)?.quantity ?? 0;
+                          const unavailable = option.stock < quantity + inCart;
+                          const colorImage = imageUrl(option.image_path);
+                          return (
+                            <button
+                              key={option.id}
+                              type="button"
+                              disabled={unavailable}
+                              onClick={() => selectVariant(product.id, option.id)}
+                              aria-label={`اختيار اللون ${option.color_name}${unavailable ? "، غير متاح" : ""}`}
+                              title={unavailable ? `${option.color_name} — غير متاح` : option.color_name}
+                              className="flex w-[4.5rem] flex-col items-center gap-1 rounded-xl border border-border bg-surface p-1.5 text-center text-[11px] font-semibold transition hover:border-primary hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-40"
+                            >
+                              <span className="relative size-14 overflow-hidden rounded-lg bg-surface-2">
+                                {colorImage ? (
+                                  <Image src={colorImage} alt="" fill sizes="56px" className="object-contain" />
+                                ) : (
+                                  <span className="absolute inset-0" style={{ backgroundColor: option.color_hex }} />
+                                )}
+                              </span>
+                              <span className="w-full truncate">{option.color_name}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      <p className="text-xs text-danger">لا توجد ألوان متاحة للاختيار حالياً.</p>
+                    )}
+                  </div>
                 )}
                 <div className="mt-auto flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center rounded-xl border border-border">
