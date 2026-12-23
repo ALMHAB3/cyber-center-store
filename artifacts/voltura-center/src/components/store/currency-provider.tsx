@@ -20,14 +20,14 @@ export function useMoney() {
     rate,
     isUsd: usd,
     /** A product's list price. */
-    list: (lyd: number, priceUsd: number) => (usd ? formatUsd(priceUsd) : formatPrice(lyd)),
+    list: (lyd: number, priceUsd: number) => (usd ? formatUsd(Math.ceil(priceUsd)) : formatPrice(lyd)),
     /** A product's price after its discount. */
     sale: (saleLyd: number, priceUsd: number, percent: number) => (usd ? formatUsd(usdAfterDiscount(priceUsd, percent)) : formatPrice(saleLyd)),
     /** Any other dinar amount (delivery, coupon, totals). */
     amount: (lyd: number) => (usd ? formatUsd(lydToUsd(lyd, rate)) : formatPrice(lyd)),
     /** Numeric value of a product's price after discount, in the display currency (for sums). */
     saleValue: (saleLyd: number, priceUsd: number, percent: number) => (usd ? usdAfterDiscount(priceUsd, percent) : saleLyd),
-    listValue: (lyd: number, priceUsd: number) => (usd ? priceUsd : lyd),
+    listValue: (lyd: number, priceUsd: number) => (usd ? Math.ceil(priceUsd) : lyd),
     /** Formats a number that is already in the display currency. */
     format: (value: number) => (usd ? formatUsd(value) : formatPrice(value)),
     toDisplay: (lyd: number) => (usd ? lydToUsd(lyd, rate) : lyd),

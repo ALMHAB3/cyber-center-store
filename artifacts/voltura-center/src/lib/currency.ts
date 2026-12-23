@@ -21,9 +21,8 @@ export function formatUsdCost(value: number | null | undefined): string {
   return usdCostPrecision.format(value ?? 0);
 }
 
-/** Discounted USD sale prices round up to whole dollars; undiscounted prices retain their cents. */
+/** Product prices shown and charged in USD always round up to whole dollars. */
 export function usdAfterDiscount(priceUsd: number, percent: number): number {
-  if (percent <= 0) return priceUsd;
   const priceCents = Math.round(priceUsd * 100);
   return Math.ceil((priceCents * (100 - percent)) / 10_000);
 }

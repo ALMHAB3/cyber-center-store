@@ -248,7 +248,7 @@ export function ProductForm({
       <div className="flex flex-col gap-6 xl:sticky xl:top-6">
         <Panel title="السعر والمخزون">
           <div className="grid grid-cols-1 gap-4 p-4 sm:grid-cols-2 xl:grid-cols-1">
-            <Field label="السعر بالدولار ($)" htmlFor="priceUsd" error={e.priceUsd?.message} hint={`سعر الصرف الحالي: 1$ = ${rate} د.ل`}>
+            <Field label="السعر بالدولار ($)" htmlFor="priceUsd" error={e.priceUsd?.message} hint={`أدخل السعر بالسنتات؛ يُرفع سعر العميل للأعلى إلى دولار صحيح · الصرف 1$ = ${rate} د.ل`}>
               <Input id="priceUsd" inputMode="decimal" dir="ltr" className="num text-end" {...register("priceUsd")} />
             </Field>
             <Field label="نسبة الخصم %" htmlFor="discountPercent" error={e.discountPercent?.message}>
@@ -260,6 +260,11 @@ export function ProductForm({
               {priceUsd > 0 && (
                 <p className="num mt-1 text-xs text-muted">
                   {formatUsd(priceUsd)} × {rate} = {Number(exact.toFixed(2))} ← {price} د.ل
+                </p>
+              )}
+              {priceUsd > 0 && (
+                <p className="num mt-1 text-sm font-semibold">
+                  سعر العميل بالدولار: {formatUsd(usdAfterDiscount(priceUsd, percent))}
                 </p>
               )}
               {percent > 0 && price > 0 && (

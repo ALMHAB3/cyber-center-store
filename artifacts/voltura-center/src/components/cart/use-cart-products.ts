@@ -114,7 +114,7 @@ export function useCartProducts() {
   const offers = fetched?.key === key ? fetched.offers : [];
   const comboSavingsLyd = calculateComboSavings(offers, cartLines, "LYD");
   const comboSavingsUsd = calculateComboSavings(offers, cartLines, "USD");
-  const subtotalUsd = items.reduce((s, i) => s + i.product.price_usd * i.quantity, 0);
+  const subtotalUsd = items.reduce((s, i) => s + Math.ceil(i.product.price_usd) * i.quantity, 0);
   const saleTotalWithCombos = Math.max(0, saleTotal - comboSavingsLyd.savings);
   const saleTotalUsdWithCombos = Math.max(0, saleTotalUsd - comboSavingsUsd.savings);
   const comboSavingsDisplay = money.currency === "USD" ? comboSavingsUsd.savings : comboSavingsLyd.savings;

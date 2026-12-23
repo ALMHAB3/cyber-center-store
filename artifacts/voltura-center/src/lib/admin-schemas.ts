@@ -63,9 +63,7 @@ const productBaseSchema = z.object({
 });
 
 export const productSchema = productBaseSchema.superRefine((values, context) => {
-  const regularUnitUsd = values.discountPercent > 0
-    ? Math.ceil((Math.round(values.priceUsd * 100) * (100 - values.discountPercent)) / 10_000)
-    : values.priceUsd;
+  const regularUnitUsd = Math.ceil((Math.round(values.priceUsd * 100) * (100 - values.discountPercent)) / 10_000);
   const seenQuantities = new Set<number>();
   values.quantityOffers.forEach((offer, index) => {
     if (seenQuantities.has(offer.quantity)) {
