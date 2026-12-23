@@ -10,6 +10,8 @@ type CartContextValue = {
   count: number;
   ready: boolean;
   add: (productId: number, quantity?: number, options?: { silent?: boolean; variantId?: number | null }) => void;
+  addMany: (items: { productId: number; quantity: number; variantId?: number | null }[], options?: { silent?: boolean }) => void;
+  selectVariant: (productId: number, variantId: number) => void;
   setQuantity: (productId: number, quantity: number, variantId?: number | null) => void;
   remove: (productId: number, variantId?: number | null) => void;
   clear: () => void;
@@ -80,6 +82,66 @@ export function CartProvider({ children, isSignedIn, initialItems }: { children:
     [setQuantity],
   );
 
+  const addMany = useCallback<CartContextValue["addMany"]>(
+    (items, options) => {
+      let next = linesRef.current;
+      const validItems = items.filter((item) =>
+        Number.isInteger(item.productId) && item.productId > 0 &&
+        Number.isInteger(item.quantity) && item.quantity > 0,
+      );
+
+      for (const item of validItems) {
+        const variantId = item.variantId ?? null;
+        const existing = next.find((line) =>
+          line.productId === item.productId && (line.variantId ?? null) === variantId,
+        )?.quantity ?? 0;
+        next = upsert(next, item.productId, variantId, existing + item.quantity);
+      }
+
+      if (!validItems.length) return;
+      linesRef.current = next;
+      if (isSignedIn) {
+        setServerLines(next);
+        void Promise.all(validItems.map((item) => {
+          const variantId = item.variantId ?? null;
+          const quantity = next.find((line) =>
+            line.productId === item.productId && (line.variantId ?? null) === variantId,
+          )?.quantity ?? 0;
+          return setCartQuantity(item.productId, quantity, variantId);
+        }));
+      } else {
+        guestCart.set(next);
+      }
+      if (!options?.silent) toast("تمت إضافة المنتجات إلى السلة");
+    },
+    [isSignedIn],
+  );
+
+  const selectVariant = useCallback((productId: number, variantId: number) => {
+    const current = linesRef.current;
+    const pending = current.find((line) => line.productId === productId && line.variantId === null);
+    if (!pending) return;
+
+    const existing = current.find((line) => line.productId === productId && line.variantId === variantId);
+    const quantity = Math.min(99, pending.quantity + (existing?.quantity ?? 0));
+    const next = current
+      .filter((line) =>
+        !(line.productId === productId && (line.variantId === null || line.variantId === variantId)),
+      )
+      .concat({ productId, variantId, quantity });
+
+    linesRef.current = next;
+    if (isSignedIn) {
+      setServerLines(next);
+      void Promise.all([
+        setCartQuantity(productId, 0, null),
+        setCartQuantity(productId, quantity, variantId),
+      ]);
+    } else {
+      guestCart.set(next);
+    }
+  }, [isSignedIn]);
+
   const remove = useCallback((productId: number, variantId: number | null = null) => setQuantity(productId, 0, variantId), [setQuantity]);
 
   // Called after an order is placed (the database already emptied the saved cart).
@@ -90,8 +152,8 @@ export function CartProvider({ children, isSignedIn, initialItems }: { children:
   }, [isSignedIn]);
 
   const value = useMemo(
-    () => ({ lines, count: lines.reduce((s, l) => s + l.quantity, 0), ready: isSignedIn || hydrated, add, setQuantity, remove, clear }),
-    [lines, isSignedIn, hydrated, add, setQuantity, remove, clear],
+    () => ({ lines, count: lines.reduce((s, l) => s + l.quantity, 0), ready: isSignedIn || hydrated, add, addMany, selectVariant, setQuantity, remove, clear }),
+    [lines, isSignedIn, hydrated, add, addMany, selectVariant, setQuantity, remove, clear],
   );
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;

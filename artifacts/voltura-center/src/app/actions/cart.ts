@@ -117,7 +117,7 @@ export async function getCartVariants(ids: number[]): Promise<CartVariantData[]>
   const { data } = await supabase
     .from("product_variants")
     .select("id, product_id, color_name, color_hex, image_path, stock")
-    .in("id", clean)
+    .in("product_id", clean)
     .eq("is_active", true);
   return (data ?? []) as CartVariantData[];
 }

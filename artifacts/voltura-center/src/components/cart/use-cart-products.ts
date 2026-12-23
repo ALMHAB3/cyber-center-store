@@ -21,10 +21,8 @@ export function useCartProducts() {
   const { lines, ready, setQuantity } = useCart();
   const money = useMoney();
   const productIds = [...new Set(lines.map((l) => l.productId))].sort((a, b) => a - b);
-  const variantIds = [...new Set(lines.map((l) => l.variantId).filter((id): id is number => id !== null))].sort((a, b) => a - b);
   const ids = productIds.join(",");
-  const variantKeys = variantIds.join(",");
-  const key = `${ids}|${variantKeys}`;
+  const key = ids;
   const [fetched, setFetched] = useState<Fetched | null>(null);
 
   useEffect(() => {
@@ -32,7 +30,7 @@ export function useCartProducts() {
     let cancelled = false;
     Promise.all([
       getCartProducts(ids.split(",").map(Number)),
-      getCartVariants(variantKeys ? variantKeys.split(",").map(Number) : []),
+      getCartVariants(ids.split(",").map(Number)),
       getActiveComboOffers(),
     ]).then(([products, variants, offers]) => {
       if (!cancelled) {
@@ -47,7 +45,7 @@ export function useCartProducts() {
     return () => {
       cancelled = true;
     };
-  }, [ids, variantKeys, ready, key]);
+  }, [ids, ready, key]);
 
   const loading = !ready || (ids !== "" && fetched?.key !== key);
   const map = fetched?.products ?? new Map<number, ProductCardData>();
@@ -82,10 +80,15 @@ export function useCartProducts() {
         ...l,
         product,
         variant,
+        variants: product ? [...variantMap.values()].filter((candidate) => candidate.product_id === product.id) : [],
         quantityOffer,
         variantMissing: l.variantId !== null && !variant,
-        chooseColor: Boolean(product?.has_variants && l.variantId === null && product.unassigned_stock <= 0),
-        availableStock: variant?.stock ?? product?.unassigned_stock ?? 0,
+        chooseColor: Boolean(product?.has_variants && l.variantId === null),
+        availableStock: variant?.stock ?? (product?.has_variants
+          ? [...variantMap.values()]
+              .filter((candidate) => candidate.product_id === product.id)
+              .reduce((sum, candidate) => sum + candidate.stock, 0)
+          : product?.unassigned_stock ?? 0),
       };
     })
     .filter((i): i is typeof i & { product: ProductCardData } => Boolean(i.product));

@@ -12,7 +12,7 @@ import { deliveryNote } from "@/lib/site";
 import { useCartProducts } from "./use-cart-products";
 
 export function CartView() {
-  const { setQuantity, remove, lines } = useCart();
+  const { setQuantity, remove, selectVariant, lines } = useCart();
   const {
     items,
     loading,
@@ -57,7 +57,7 @@ export function CartView() {
   return (
     <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[1fr_360px]">
       <ul className="flex flex-col gap-3">
-        {items.map(({ product, quantity, variant, variantId, variantMissing, chooseColor, availableStock, quantityOffer }) => {
+        {items.map(({ product, quantity, variant, variants, variantId, variantMissing, chooseColor, availableStock, quantityOffer }) => {
           const over = variantMissing || chooseColor || quantity > availableStock;
           const image = variant?.image_path ?? product.image;
           return (
@@ -80,8 +80,31 @@ export function CartView() {
                 </div>
                 {(variant?.color_name || (product.has_variants && variantId === null)) && (
                   <p className="text-xs font-semibold text-muted">
-                    {variant?.color_name ? `اللون: ${variant.color_name}` : "المخزون: المخزون العام"}
+                    {variant?.color_name ? `اللون: ${variant.color_name}` : "اللون غير محدد"}
                   </p>
+                )}
+                {chooseColor && (
+                  <label className="grid max-w-sm gap-1.5 text-xs font-semibold">
+                    اختر لون المنتج
+                    <select
+                      value=""
+                      onChange={(event) => {
+                        const selectedId = Number(event.target.value);
+                        if (Number.isInteger(selectedId) && selectedId > 0) selectVariant(product.id, selectedId);
+                      }}
+                      className="h-10 w-full rounded-xl border border-border bg-background px-3 text-sm outline-none focus:border-primary"
+                    >
+                      <option value="">اختر اللون</option>
+                      {variants.map((option) => {
+                        const inCart = lines.find((line) => line.productId === product.id && line.variantId === option.id)?.quantity ?? 0;
+                        return (
+                          <option key={option.id} value={option.id} disabled={option.stock < quantity + inCart}>
+                            {option.color_name} — متوفر {option.stock}
+                          </option>
+                        );
+                      })}
+                    </select>
+                  </label>
                 )}
                 <div className="mt-auto flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center rounded-xl border border-border">
@@ -104,13 +127,13 @@ export function CartView() {
                   <p className="flex items-center gap-1.5 text-xs font-semibold text-danger">
                     <AlertTriangle size={14} aria-hidden />
                     {chooseColor || variantMissing
-                      ? "اختر لوناً صالحاً من صفحة المنتج قبل إكمال الطلب."
+                      ? "اختر لون المنتج من القائمة لإكمال الطلب."
                       : availableStock === 0
                         ? "نفد هذا اللون، احذفه لإكمال الطلب"
                         : `المتوفر ${availableStock} فقط`}
-                    {(chooseColor || variantMissing) && (
+                    {variantMissing && (
                       <Link href={`/product/${product.slug}`} className="underline">
-                        اختيار اللون
+                        صفحة المنتج
                       </Link>
                     )}
                     {!chooseColor && !variantMissing && availableStock > 0 && (
