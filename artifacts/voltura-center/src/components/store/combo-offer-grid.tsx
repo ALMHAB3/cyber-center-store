@@ -219,8 +219,8 @@ function QuantityOfferCard({ product }: { product: ProductCardData }) {
 
   return (
     <article className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-surface">
-      <Link href={`/product/${product.slug}`} className="relative block aspect-[16/8] overflow-hidden bg-surface-2">
-        {product.image && <Image src={imageUrl(product.image)!} alt={product.name} fill sizes="(max-width: 640px) 100vw, 50vw" className="object-cover" />}
+      <Link href={`/product/${product.slug}`} className="relative block aspect-[16/10] overflow-hidden bg-surface-2">
+        {product.image && <Image src={imageUrl(product.image)!} alt={product.name} fill sizes="(max-width: 640px) 100vw, 50vw" className="object-contain p-3" />}
       </Link>
       <div className="flex flex-1 flex-col gap-3 p-4">
         <div className="flex items-start justify-between gap-3">
