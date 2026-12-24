@@ -10,7 +10,7 @@ import { customerWhatsAppLink, orderStatusMessage } from "@/lib/whatsapp";
 import { AdminPageHeader, Panel, Table } from "@/components/admin/ui";
 import { StatusBadge } from "@/components/cart/order-details";
 import { OrderPaymentForm, OrderStatusForm } from "@/components/admin/order-actions";
-import { CodxShipmentForm } from "@/components/admin/codx-shipment-form";
+import { VanexShipmentForm } from "@/components/admin/vanex-shipment-form";
 import { WhatsAppIcon } from "@/components/ui/brand-icons";
 import { buttonClass } from "@/components/ui/button";
 
@@ -201,19 +201,19 @@ export default async function AdminOrderPage({ params }: PageProps<"/admin/order
               ) : <p className="text-sm text-muted">حسابك يتيح مشاهدة الطلب فقط.</p>}
             </div>
           </Panel>
-          {order.tracking_number?.startsWith("CODX_PENDING:") && (
-            <Panel title="تحقق من نتيجة إرسال Codx">
+          {order.tracking_number?.includes("_PENDING:") && (
+            <Panel title="تحقق من نتيجة إنشاء الشحنة">
               <p className="p-4 text-sm leading-6 text-warning">
-                لم يتأكد المتجر من نتيجة الطلب عند Codx. لا تعِد الإرسال. تحقق من لوحة Codx أولاً، ثم استبدل رقم الحجز الظاهر في خانة التتبع برقم الشحنة الحقيقي إن كانت قد أُنشئت.
+                لم يتأكد النظام من نتيجة طلب إنشاء الشحنة. لا تعِد الإرسال. تحقق من لوحة شركة الشحن أولاً، ثم استبدل رقم الحجز الظاهر في خانة التتبع برقم الشحنة الحقيقي إن كانت قد أُنشئت.
               </p>
             </Panel>
           )}
           {order.status === "processing"
             && !order.tracking_number
             && hasAdminPermission(current.profile?.admin_permissions, "orders", "edit") && (
-              <Panel title="إرسال الطلب إلى Codx">
+              <Panel title="إرسال الطلب إلى Vanex">
                 <div className="p-4">
-                  <CodxShipmentForm orderId={order.id} />
+                  <VanexShipmentForm orderId={order.id} />
                 </div>
               </Panel>
             )}
