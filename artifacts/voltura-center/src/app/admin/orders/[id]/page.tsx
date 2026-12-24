@@ -10,7 +10,7 @@ import { customerWhatsAppLink, orderStatusMessage } from "@/lib/whatsapp";
 import { AdminPageHeader, Panel, Table } from "@/components/admin/ui";
 import { StatusBadge } from "@/components/cart/order-details";
 import { OrderPaymentForm, OrderStatusForm } from "@/components/admin/order-actions";
-import { VanexShipmentForm } from "@/components/admin/vanex-shipment-form";
+import { CodxShipmentForm } from "@/components/admin/codx-shipment-form";
 import { WhatsAppIcon } from "@/components/ui/brand-icons";
 import { buttonClass } from "@/components/ui/button";
 
@@ -211,9 +211,9 @@ export default async function AdminOrderPage({ params }: PageProps<"/admin/order
           {order.status === "processing"
             && !order.tracking_number
             && hasAdminPermission(current.profile?.admin_permissions, "orders", "edit") && (
-              <Panel title="إرسال الطلب إلى Vanex">
+              <Panel title="إرسال الطلب إلى Codx">
                 <div className="p-4">
-                  <VanexShipmentForm orderId={order.id} />
+                  <CodxShipmentForm orderId={order.id} />
                 </div>
               </Panel>
             )}
