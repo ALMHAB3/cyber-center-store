@@ -28,6 +28,8 @@ type VanexPayload = {
   orderNumber: string;
   quantity: number;
   goodsPrice: number;
+  currencyTypeId: 2 | null;
+  foreignTotalAmount: number | null;
   paidBy: "customer" | "market" | "half";
   commissionBy: "customer" | "market";
   extraSizeBy: "customer" | "market";
@@ -201,6 +203,9 @@ function toVanexBody(payload: VanexPayload) {
     description: `طلب ${payload.orderNumber} - أصناف إلكترونية`,
     qty: payload.quantity,
     price: payload.goodsPrice,
+    ...(payload.currencyTypeId !== null && payload.foreignTotalAmount !== null
+      ? { currency_type_id: payload.currencyTypeId, total_amount: payload.foreignTotalAmount }
+      : {}),
     paid_by: payload.paidBy,
     commission_by: payload.commissionBy,
     extra_size_by: payload.extraSizeBy,

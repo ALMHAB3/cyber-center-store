@@ -11,8 +11,6 @@ const orderIdSchema = z.string().uuid();
 const shipmentFormSchema = z.object({
   destination: z.string().regex(/^\d+:\d*$/),
   recipientPhone: z.string().trim().min(5).max(40),
-  goodsPrice: z.coerce.number().finite().min(0).max(1_000_000_000)
-    .refine((value) => Math.round(value * 4) === value * 4, "سعر الشحنة يجب أن ينتهي بـ .00 أو .25 أو .50 أو .75."),
   paidBy: z.enum(["customer", "market", "half"]),
   commissionBy: z.enum(["customer", "market"]),
   extraSizeBy: z.enum(["customer", "market"]),
@@ -32,7 +30,7 @@ function errorMessage(error: unknown) {
 async function loadOrder(supabase: Awaited<ReturnType<typeof getAdminMutationClient>>["supabase"], id: string) {
   return supabase
     .from("orders")
-    .select("id,order_number,customer_name,phone,address,city_name,notes,status,tracking_number,payment_method,payment_received_at,total,delivery_fee,order_items(quantity)")
+    .select("id,order_number,customer_name,phone,address,city_name,notes,status,tracking_number,payment_method,payment_currency,payment_total,payment_exchange_rate_lyd,payment_received_at,total,delivery_fee,order_items(quantity)")
     .eq("id", id)
     .maybeSingle();
 }
@@ -62,7 +60,13 @@ export async function getVanexShipmentDraft(orderId: string) {
         address: order.address,
         quantity: order.order_items.reduce((sum, item) => sum + item.quantity, 0),
         description: `طلب ${order.order_number} - أصناف إلكترونية`,
-        goodsPrice: order.payment_method === "cash" ? Math.max(0, Math.round(order.total - order.delivery_fee)) : 0,
+        goodsPrice: order.payment_method === "cash"
+          ? Math.max(0, Math.round((order.total - order.delivery_fee) * 4) / 4)
+          : 0,
+        paymentCurrency: order.payment_currency,
+        foreignTotalAmount: order.payment_method === "cash" && order.payment_currency === "USD"
+          ? order.payment_total
+          : null,
         prepaid: order.payment_method !== "cash",
         notes: order.notes ?? "",
       },
@@ -78,7 +82,6 @@ export async function createVanexShipment(orderId: string, formData: FormData): 
   const parsed = shipmentFormSchema.safeParse({
     destination: formData.get("destination"),
     recipientPhone: formData.get("recipientPhone"),
-    goodsPrice: formData.get("goodsPrice"),
     paidBy: formData.get("paidBy"),
     commissionBy: formData.get("commissionBy"),
     extraSizeBy: formData.get("extraSizeBy"),
@@ -102,10 +105,17 @@ export async function createVanexShipment(orderId: string, formData: FormData): 
   if (order.payment_method !== "cash" && !order.payment_received_at) {
     return { ok: false, message: "أكّد استلام التحويل أولاً قبل إنشاء شحنة Vanex." };
   }
-  if (order.payment_method !== "cash" && parsed.data.goodsPrice !== 0) {
-    return { ok: false, message: "الطلب المدفوع مسبقاً يجب أن يكون سعره لدى Vanex صفراً." };
-  }
   if (!order.order_items.length) return { ok: false, message: "لا يحتوي الطلب على منتجات لإرسالها." };
+
+  const goodsPrice = order.payment_method === "cash"
+    ? Math.max(0, Math.round((order.total - order.delivery_fee) * 4) / 4)
+    : 0;
+  const foreignTotalAmount = order.payment_method === "cash" && order.payment_currency === "USD"
+    ? order.payment_total
+    : null;
+  if (foreignTotalAmount !== null && (!Number.isFinite(foreignTotalAmount) || foreignTotalAmount <= 0)) {
+    return { ok: false, message: "تعذر حساب مبلغ الطلب بالدولار من سجل الطلب." };
+  }
 
   const [cityIdRaw, areaIdRaw] = parsed.data.destination.split(":");
   const cityId = Number(cityIdRaw);
@@ -146,7 +156,9 @@ export async function createVanexShipment(orderId: string, formData: FormData): 
       address: order.address,
       orderNumber: order.order_number,
       quantity,
-      goodsPrice: parsed.data.goodsPrice,
+      goodsPrice,
+      currencyTypeId: foreignTotalAmount !== null ? 2 : null,
+      foreignTotalAmount,
       paidBy: parsed.data.paidBy,
       commissionBy: parsed.data.commissionBy,
       extraSizeBy: parsed.data.extraSizeBy,
@@ -203,7 +215,9 @@ export async function createVanexShipment(orderId: string, formData: FormData): 
         vanex_package_code: packageCode,
         city_id: cityId,
         area_id: areaId,
-        goods_price_lyd: parsed.data.goodsPrice,
+        goods_price_lyd: goodsPrice,
+        currency_type_id: foreignTotalAmount !== null ? 2 : null,
+        total_amount: foreignTotalAmount,
         paid_by: parsed.data.paidBy,
       },
     });

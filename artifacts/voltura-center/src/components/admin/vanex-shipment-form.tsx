@@ -16,6 +16,8 @@ type Draft = {
   description: string;
   quantity: number;
   goodsPrice: number;
+  paymentCurrency: "LYD" | "USD";
+  foreignTotalAmount: number | null;
   prepaid: boolean;
   notes: string;
 };
@@ -27,7 +29,6 @@ export function VanexShipmentForm({ orderId }: { orderId: string }) {
   const [locations, setLocations] = useState<VanexLocationOption[]>([]);
   const [destination, setDestination] = useState("");
   const [recipientPhone, setRecipientPhone] = useState("");
-  const [goodsPrice, setGoodsPrice] = useState("");
   const [length, setLength] = useState("");
   const [width, setWidth] = useState("");
   const [height, setHeight] = useState("");
@@ -49,7 +50,6 @@ export function VanexShipmentForm({ orderId }: { orderId: string }) {
       setLocations(result.locations);
       setDraft(result.draft);
       setRecipientPhone(result.draft.recipientPhone);
-      setGoodsPrice(String(result.draft.goodsPrice));
       setPaidBy(result.draft.prepaid ? "market" : "customer");
       setDestination("");
     });
@@ -63,7 +63,6 @@ export function VanexShipmentForm({ orderId }: { orderId: string }) {
     const formData = new FormData();
     formData.set("destination", destination);
     formData.set("recipientPhone", recipientPhone);
-    formData.set("goodsPrice", goodsPrice);
     formData.set("paidBy", paidBy);
     formData.set("commissionBy", commissionBy);
     formData.set("extraSizeBy", extraSizeBy);
@@ -134,19 +133,28 @@ export function VanexShipmentForm({ orderId }: { orderId: string }) {
             </select>
           </Field>
 
-          <Field label="قيمة البضائع التي يحصّلها Vanex بالدينار" htmlFor={`vanex-price-${orderId}`} hint="السعر الأساسي يبدأ من مبلغ الطلب المحاسبي بعد خصم رسوم التوصيل. رسوم Vanex النهائية تعتمد أيضاً على الأبعاد والوجهة.">
-            <Input
-              id={`vanex-price-${orderId}`}
-              type="number"
-              min="0"
-              step="0.25"
-              value={goodsPrice}
-              onChange={(event) => setGoodsPrice(event.target.value)}
-              dir="ltr"
-              readOnly={draft.prepaid}
-              required
-            />
-          </Field>
+          <div className="rounded-xl border border-border p-3">
+            {draft.paymentCurrency === "USD" && !draft.prepaid && draft.foreignTotalAmount !== null ? (
+              <>
+                <p className="text-sm font-semibold">المبلغ الذي يحصّله Vanex بالدولار</p>
+                <p className="mt-1 text-lg font-bold" dir="ltr">{draft.foreignTotalAmount.toFixed(2)} USD</p>
+                <p className="mt-2 text-xs leading-5 text-muted">
+                  القيمة المحاسبية المسجلة بالدينار: {draft.goodsPrice.toFixed(2)} د.ل. سيرسل النظام العملة الأجنبية باستخدام حقول Vanex المخصصة لها.
+                </p>
+                <p className="mt-1 text-xs leading-5 text-warning">
+                  يتطلب تحصيل الدولار تفعيل خدمة العملة الأجنبية من Vanex؛ تُسوّى هذه المبالغ في رصيد مستقل.
+                </p>
+              </>
+            ) : (
+              <>
+                <p className="text-sm font-semibold">قيمة البضائع لدى Vanex بالدينار</p>
+                <p className="mt-1 text-lg font-bold">{draft.prepaid ? "0.00" : draft.goodsPrice.toFixed(2)} د.ل</p>
+                <p className="mt-1 text-xs leading-5 text-muted">
+                  تُحسب من الطلب المحفوظ على الخادم، ولا يمكن تغيير مبلغ الطلب من هذا النموذج. رسوم Vanex النهائية تعتمد أيضاً على الأبعاد والوجهة.
+                </p>
+              </>
+            )}
+          </div>
 
           <fieldset className="grid gap-2">
             <legend className="text-sm font-semibold">أبعاد الطرد بالسنتيمتر</legend>
