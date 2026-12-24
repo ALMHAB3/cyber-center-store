@@ -41,6 +41,9 @@ export async function placeOrder(input: CheckoutInput, lines: CartLine[]): Promi
   });
 
   if (error || !data) {
+    if (error?.message.includes("لا يمكن تعديل مبالغ الطلب بعد إنشائه")) {
+      return { ok: false, message: "تعذر إنشاء الطلب. أعد تحميل الصفحة وحاول مرة أخرى." };
+    }
     // Messages raised inside place_order are written for customers.
     return { ok: false, message: error?.message ?? "تعذّر إنشاء الطلب، حاول مرة أخرى" };
   }
