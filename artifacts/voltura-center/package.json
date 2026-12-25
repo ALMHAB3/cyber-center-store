@@ -9,7 +9,6 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint",
     "test:cart-lines": "node --experimental-strip-types --test tests/unit/cart-lines.test.mjs",
-    "test:vanex-shipping": "node --experimental-strip-types --test tests/unit/vanex-shipping-core.test.mjs",
     "test:shipment-payments": "node --experimental-strip-types --test tests/unit/shipment-payment-summary.test.mjs",
     "test:e2e": "playwright test",
     "db:types": "supabase gen types typescript --local > src/lib/supabase/database.types.ts",

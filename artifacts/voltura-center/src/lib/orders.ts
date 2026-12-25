@@ -8,8 +8,6 @@ export type OrderSummary = {
   payment_method: PaymentMethod;
   payment_currency: Currency;
   payment_total: number;
-  tracking_number?: string | null;
-  tracking_provider?: string | null;
   customer_name: string;
   city_name: string;
   address: string;

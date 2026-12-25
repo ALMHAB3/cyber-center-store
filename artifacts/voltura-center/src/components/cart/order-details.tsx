@@ -164,17 +164,6 @@ export function OrderDetails({ order }: { order: OrderSummary }) {
           <dd className="font-semibold">{formatDateTime(order.created_at)}</dd>
         </div>
       </dl>
-      {order.tracking_provider === "vanex"
-        && order.tracking_number
-        && !order.tracking_number.includes("_PENDING:") && (
-          <div className="rounded-xl border border-primary-strong/20 bg-primary/5 p-3">
-            <p className="text-xs text-muted">رمز شحنة فانكس</p>
-            <p className="num mt-1 font-bold" dir="ltr">{order.tracking_number}</p>
-            <a href="https://vanex.ly/tracking" target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex text-sm font-semibold text-primary-strong hover:underline">
-              تتبع الشحنة على فانكس
-            </a>
-          </div>
-        )}
     </div>
   );
 }
