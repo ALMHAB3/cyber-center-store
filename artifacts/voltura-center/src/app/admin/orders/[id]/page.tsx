@@ -11,6 +11,7 @@ import { AdminPageHeader, Panel, Table } from "@/components/admin/ui";
 import { StatusBadge } from "@/components/cart/order-details";
 import { OrderPaymentForm, OrderStatusForm } from "@/components/admin/order-actions";
 import { CodxShipmentForm } from "@/components/admin/codx-shipment-form";
+import { VanexShipmentForm } from "@/components/admin/vanex-shipment-form";
 import { WhatsAppIcon } from "@/components/ui/brand-icons";
 import { buttonClass } from "@/components/ui/button";
 
@@ -211,9 +212,30 @@ export default async function AdminOrderPage({ params }: PageProps<"/admin/order
           {order.status === "processing"
             && !order.tracking_number
             && hasAdminPermission(current.profile?.admin_permissions, "orders", "edit") && (
-              <Panel title="إرسال الطلب إلى Codx">
-                <div className="p-4">
-                  <CodxShipmentForm orderId={order.id} />
+              <Panel title="إرسال الطلب إلى شركة الشحن">
+                <div className="flex flex-col gap-6 p-4">
+                  <section className="flex flex-col gap-3">
+                    <h3 className="font-semibold">فانكس</h3>
+                    <VanexShipmentForm orderId={order.id} />
+                  </section>
+                  <hr className="border-border" />
+                  <section className="flex flex-col gap-3">
+                    <h3 className="font-semibold">Codx</h3>
+                    <CodxShipmentForm orderId={order.id} />
+                  </section>
+                </div>
+              </Panel>
+            )}
+          {order.tracking_provider === "vanex"
+            && order.tracking_number
+            && !order.tracking_number.includes("_PENDING:") && (
+              <Panel title="شحنة فانكس">
+                <div className="flex flex-col gap-2 p-4">
+                  <p className="text-xs text-muted">رمز الشحنة المحفوظ</p>
+                  <p className="num font-bold" dir="ltr">{order.tracking_number}</p>
+                  <a href="https://vanex.ly/tracking" target="_blank" rel="noopener noreferrer" className="text-sm font-semibold text-primary-strong hover:underline">
+                    فتح صفحة تتبع فانكس
+                  </a>
                 </div>
               </Panel>
             )}

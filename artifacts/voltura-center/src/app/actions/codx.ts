@@ -130,7 +130,7 @@ export async function createCodxShipment(orderId: string, formData: FormData): P
   const quantity = order.order_items.reduce((sum, item) => sum + item.quantity, 0);
   const reservation = `CODX_PENDING:${randomUUID()}`;
   const { data: reserved, error: reserveError } = await supabase.from("orders")
-    .update({ tracking_number: reservation })
+    .update({ tracking_number: reservation, tracking_provider: "codx" })
     .eq("id", order.id)
     .eq("status", "processing")
     .is("tracking_number", null)
@@ -165,7 +165,7 @@ export async function createCodxShipment(orderId: string, formData: FormData): P
     const uncertain = caught instanceof CodxApiError && caught.outcomeUncertain;
     if (!uncertain) {
       await supabase.from("orders")
-        .update({ tracking_number: null })
+        .update({ tracking_number: null, tracking_provider: null })
         .eq("id", order.id)
         .eq("tracking_number", reservation);
     }
@@ -180,7 +180,7 @@ export async function createCodxShipment(orderId: string, formData: FormData): P
   }
 
   const { data: updated, error: updateError } = await supabase.from("orders")
-    .update({ tracking_number: parcelId })
+    .update({ tracking_number: parcelId, tracking_provider: "codx" })
     .eq("id", order.id)
     .eq("tracking_number", reservation)
     .select("id")
