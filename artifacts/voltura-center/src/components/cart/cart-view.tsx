@@ -85,12 +85,12 @@ export function CartView() {
                 )}
                 {chooseColor && (
                   <div className="grid gap-2">
-                    <p className="text-xs font-semibold">اضغط على صورة اللون الذي تريده</p>
+                    <p className="text-xs font-semibold">اختر لوناً لهذه القطعة، ثم كرر الاختيار للقطع المتبقية.</p>
                     {variants.length ? (
                       <div className="flex flex-wrap gap-2" role="group" aria-label={`ألوان ${product.name}`}>
                         {variants.map((option) => {
                           const inCart = lines.find((line) => line.productId === product.id && line.variantId === option.id)?.quantity ?? 0;
-                          const unavailable = option.stock < quantity + inCart;
+                          const unavailable = option.stock <= inCart;
                           const colorImage = imageUrl(option.image_path);
                           return (
                             <button

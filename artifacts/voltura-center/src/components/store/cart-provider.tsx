@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { mergeGuestCart, setCartQuantity, type CartLine } from "@/app/actions/cart";
+import { selectOneCartLineVariant } from "@/lib/cart-lines";
 import { toast } from "@/components/ui/toaster";
 import { guestCart } from "./guest-cart-store";
 
@@ -119,23 +120,17 @@ export function CartProvider({ children, isSignedIn, initialItems }: { children:
 
   const selectVariant = useCallback((productId: number, variantId: number) => {
     const current = linesRef.current;
-    const pending = current.find((line) => line.productId === productId && line.variantId === null);
-    if (!pending) return;
-
-    const existing = current.find((line) => line.productId === productId && line.variantId === variantId);
-    const quantity = Math.min(99, pending.quantity + (existing?.quantity ?? 0));
-    const next = current
-      .filter((line) =>
-        !(line.productId === productId && (line.variantId === null || line.variantId === variantId)),
-      )
-      .concat({ productId, variantId, quantity });
+    const next = selectOneCartLineVariant(current, productId, variantId);
+    if (next === current) return;
 
     linesRef.current = next;
     if (isSignedIn) {
       setServerLines(next);
+      const pending = next.find((line) => line.productId === productId && line.variantId === null);
+      const selected = next.find((line) => line.productId === productId && line.variantId === variantId);
       void Promise.all([
-        setCartQuantity(productId, 0, null),
-        setCartQuantity(productId, quantity, variantId),
+        setCartQuantity(productId, pending?.quantity ?? 0, null),
+        setCartQuantity(productId, selected?.quantity ?? 0, variantId),
       ]);
     } else {
       guestCart.set(next);

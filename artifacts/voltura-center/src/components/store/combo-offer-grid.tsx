@@ -96,7 +96,7 @@ function ComboOfferCard({ offer }: { offer: ComboOffer }) {
           </Button>
         </div>
         {offer.items.some((item) => item.product.variants.length > 0) && (
-          <p className="mt-2 text-xs text-muted">بعد إضافة الكومبو، اختر ألوان المنتجات من السلة.</p>
+          <p className="mt-2 text-xs text-muted">بعد الإضافة، اختر لون كل قطعة من السلة بشكل مستقل؛ لن ينتقل لون قطعة إلى باقي الكومبو.</p>
         )}
         {savings > 0 && (
           <div className="mt-3 flex items-center justify-between gap-3 rounded-xl bg-success/10 px-3 py-2 text-sm text-success">
