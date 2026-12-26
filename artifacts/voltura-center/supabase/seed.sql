@@ -1,4 +1,4 @@
--- Voltura Center starting data: departments, delivery cities and home page banners.
+-- Cyber Center starting data: departments, delivery cities and home page banners.
 -- Products, brands and coupons are added from the admin dashboard.
 begin;
 
@@ -38,7 +38,7 @@ on conflict (name) do nothing;
 -- Home page banners (images in /public/banners). Edit or replace them from the admin dashboard.
 insert into public.banners (title, subtitle, image_path, link_url, button_label, sort_order) values
   ('لابتوبات للعمل والدراسة والألعاب', 'أجهزة أصلية بضمان، وتوصيل لكل المدن الليبية', '/banners/laptops.webp', '/category/laptops', 'تسوّق اللابتوبات', 0),
-  ('عروض فولتورا', 'خصومات لفترة محدودة على منتجات مختارة', '/banners/offers.webp', '/offers', 'شاهد العروض', 1),
+  ('عروض سايبر سنتر', 'خصومات لفترة محدودة على منتجات مختارة', '/banners/offers.webp', '/offers', 'شاهد العروض', 1),
   ('أحدث الهواتف الذكية', 'اختر جهازك وادفع كاش عند الاستلام أو بالتحويل', '/banners/phones.webp', '/category/phones', 'تسوّق الهواتف', 2),
   ('جهّز مكتب الألعاب', 'سماعات وكيبوردات وماوسات لتجربة لعب أفضل', '/banners/gaming.webp', '/category/accessories', 'تسوّق الإكسسوارات', 3),
   ('قطع الكمبيوتر', 'كروت شاشة، معالجات، رامات ووحدات تخزين', '/banners/parts.webp', '/category/pc-parts', 'تسوّق القطع', 4),

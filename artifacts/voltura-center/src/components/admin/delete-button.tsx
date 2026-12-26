@@ -28,7 +28,7 @@ export function DeleteButton({ onDelete, redirectTo }: { onDelete: () => Promise
       }}
       className={
         confirming
-          ? "inline-flex items-center gap-1 rounded-lg bg-danger px-2.5 py-1.5 text-xs font-semibold text-white"
+          ? "inline-flex items-center gap-1 rounded-lg bg-danger px-2.5 py-1.5 text-xs font-semibold text-danger-foreground"
           : "inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-danger hover:bg-danger/10"
       }
     >

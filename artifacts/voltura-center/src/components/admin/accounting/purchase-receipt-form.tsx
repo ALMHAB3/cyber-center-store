@@ -201,11 +201,11 @@ export function PurchaseReceiptForm({
   useEffect(() => {
     const keyInput = formRef.current?.elements.namedItem("idempotencyKey");
     if (!(keyInput instanceof HTMLInputElement)) return;
-    const storedKey = sessionStorage.getItem("voltura:shipment-idempotency-key");
+    const storedKey = sessionStorage.getItem("cyber-center:shipment-idempotency-key");
     if (storedKey) {
       keyInput.value = storedKey;
     } else {
-      sessionStorage.setItem("voltura:shipment-idempotency-key", keyInput.value);
+      sessionStorage.setItem("cyber-center:shipment-idempotency-key", keyInput.value);
     }
   }, []);
 
@@ -222,7 +222,7 @@ export function PurchaseReceiptForm({
       if (keyInput instanceof HTMLInputElement) {
         const nextKey = crypto.randomUUID();
         keyInput.value = nextKey;
-        sessionStorage.setItem("voltura:shipment-idempotency-key", nextKey);
+        sessionStorage.setItem("cyber-center:shipment-idempotency-key", nextKey);
       }
     });
   }

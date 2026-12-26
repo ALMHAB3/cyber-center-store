@@ -5,7 +5,7 @@ import { getComingSoonProducts } from "@/lib/queries";
 
 export const metadata: Metadata = {
   title: "قادم قريباً",
-  description: "تعرّف على المنتجات التي ستتوفر قريباً في فولتورا سنتر.",
+  description: "تعرّف على المنتجات التي ستتوفر قريباً في سايبر سنتر.",
   alternates: { canonical: "/coming-soon" },
 };
 

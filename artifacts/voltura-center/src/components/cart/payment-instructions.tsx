@@ -16,7 +16,7 @@ export function PaymentInstructions({
   currency?: Currency;
 }) {
   const details = paymentMethods[method];
-  const account = showAccount && "account" in details ? details.account : undefined;
+  const account = showAccount ? details.account : undefined;
   const [copiedNumber, setCopiedNumber] = useState("");
   const [copyFailed, setCopyFailed] = useState(false);
 

@@ -4,9 +4,16 @@ import { formatUsd, type Currency } from "./currency";
 
 const ltr = (value: string | number) => `\u2066${value}\u2069`;
 
+/** Without a store number, WhatsApp opens and asks the customer to pick a contact. */
 export function whatsappLink(text?: string) {
   const base = `https://wa.me/${site.whatsapp}`;
   return text ? `${base}?text=${encodeURIComponent(text)}` : base;
+}
+
+function accountLines(method: PaymentMethod, numberLabel: string) {
+  const account = paymentMethods[method].account;
+  if (!account) return ["سنرسل لك بيانات الحساب في هذه المحادثة."];
+  return [`${numberLabel}: ${ltr(account.number)}`, `المصرف: ${account.bank}`, `اسم صاحب الحساب: ${account.holder}`];
 }
 
 export function customerWhatsAppLink(phone: string, text: string) {
@@ -35,16 +42,12 @@ export function confirmedOrderStatusMessage(order: {
     ].join("\n"),
     onepay: [
       "طريقة الدفع: ون باي.",
-      `رقم الحساب: ${ltr(paymentMethods.onepay.account.number)}`,
-      `المصرف: ${paymentMethods.onepay.account.bank}`,
-      `اسم صاحب الحساب: ${paymentMethods.onepay.account.holder}`,
+      ...accountLines("onepay", "رقم الحساب"),
       "يمكنك التحويل في الوقت الذي يناسبك قبل استلام الطلب، أو عند تواصل مندوب التوصيل معك.",
     ].join("\n"),
     lypay: [
       "طريقة الدفع: LyPay.",
-      `رقم الآيبان (IBAN): ${ltr(paymentMethods.lypay.account.number)}`,
-      `المصرف: ${paymentMethods.lypay.account.bank}`,
-      `اسم صاحب الحساب: ${paymentMethods.lypay.account.holder}`,
+      ...accountLines("lypay", "رقم الآيبان (IBAN)"),
       "يمكنك التحويل في الوقت الذي يناسبك قبل استلام الطلب، أو عند تواصل مندوب التوصيل معك.",
     ].join("\n"),
   };
@@ -73,7 +76,7 @@ export function orderStatusMessage(order: {
     shipped: order.tracking_number
       ? `طلبك رقم ${ltr(order.order_number)} قيد التوصيل الآن.\nرقم التتبع: ${ltr(order.tracking_number)}.`
       : `طلبك رقم ${ltr(order.order_number)} قيد التوصيل الآن.`,
-    delivered: `تم تسليم طلبك رقم ${ltr(order.order_number)} بنجاح.\nشكراً لثقتك بفولتورا سنتر.`,
+    delivered: `تم تسليم طلبك رقم ${ltr(order.order_number)} بنجاح.\nشكراً لثقتك بسايبر سنتر.`,
     not_delivered: [
       `تعذّر تسليم طلبك رقم ${ltr(order.order_number)}.`,
       "نعتذر عن ذلك. يرجى مراسلتنا لترتيب الخطوة التالية.",
@@ -181,7 +184,7 @@ export function customerOrderStatusContent(
     },
     delivered: {
       title: "تم تسليم طلبك",
-      description: "تم تسليم الطلب. شكراً لثقتك بفولتورا سنتر.",
+      description: "تم تسليم الطلب. شكراً لثقتك بسايبر سنتر.",
       buttonLabel: "تواصل معنا",
       message: (currentOrder) => `تم استلام طلبي رقم ${ltr(currentOrder.order_number)}.\nشكراً لكم.`,
     },

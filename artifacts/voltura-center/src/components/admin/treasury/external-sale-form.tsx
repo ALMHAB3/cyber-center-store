@@ -219,7 +219,7 @@ export function ExternalSaleForm({
           <Input
             id="external-sale-source-name"
             name="sourceName"
-            placeholder={source === "social_page" ? "مثال: صفحة Voltura" : "مثال: معرض شارع عمر المختار"}
+            placeholder={source === "social_page" ? "مثال: صفحة Cyber Center" : "مثال: معرض شارع عمر المختار"}
             data-testid="input-sale-source-name"
           />
         </Field>

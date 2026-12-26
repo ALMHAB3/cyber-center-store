@@ -4,61 +4,82 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /*
-  Voltura Center brand tokens, taken from the logo:
-  deep navy #0C1F2E, night #07051A, teal #0F3C41, signal cyan #87F1FE.
+  Cyber Center themes. The light and dark palettes are Scoutly's (sand and deep teal, navy and pale teal);
+  the "ink" bands (header, footer, hero) are Scoutly's dark navy, which is also the ground of the CC logo.
   Components use only these semantic names (bg-surface, text-primary, …), never raw colours.
 */
 :root {
-  --background: #f3f7f8;
+  --background: #fbf6ea;
   --surface: #ffffff;
-  --surface-2: #e9f1f3;
-  --foreground: #0c1f2e;
-  --muted: #557080;
-  --border: #d6e3e7;
-  --primary: #87f1fe;            /* brand cyan: buttons, highlights */
-  --primary-hover: #5ee6f7;
-  --primary-foreground: #07131d; /* text on cyan */
-  --primary-strong: #0a7e8f;     /* cyan darkened for text/links on light surfaces */
-  --ink: #0c1f2e;                /* header, footer, dark bands */
-  --ink-2: #0f3c41;
-  --ink-3: #07051a;
-  --ink-foreground: #eaf6f8;
-  --ink-muted: #9bb8c2;
-  --sale: #e5484d;
+  --surface-2: #f5f0e4;
+  --foreground: #1e2430;
+  --muted: #5b6070;
+  --border: #eae4d4;
+  --primary: #0e5a67;            /* deep teal: buttons, highlights */
+  --primary-hover: #0b4b56;
+  --primary-foreground: #ffffff;
+  --primary-strong: #0e5a67;     /* text and links on light surfaces */
+  --accent: #e8a12f;             /* small badges only */
+  --accent-foreground: #2a1f0f;
+  --ink: #0b1120;                /* header, footer, dark bands */
+  --ink-2: #1a2640;
+  --ink-3: #060a14;
+  --ink-foreground: #eff2f9;
+  --ink-muted: #9aabc4;
+  --sale: #c93a3f;
   --sale-foreground: #ffffff;
-  --success: #1f9d61;
-  --warning: #c27c0e;
-  --info: #0a7e8f;
-  --danger: #d93036;
-  --ring: #0a7e8f;
-  --shadow: 12 31 46;
+  --success: #2f6b4a;
+  --warning: #b24c2a;
+  --warning-foreground: #ffffff;
+  --info: #0e5a67;
+  --danger: #c93a3f;
+  --danger-foreground: #ffffff;
+  --ring: #0e5a67;
+  --shadow: 30 36 48;
 }
 
 :root.dark {
-  --background: #07111a;
-  --surface: #0c1b26;
-  --surface-2: #112634;
-  --foreground: #e6f2f5;
-  --muted: #8ea9b4;
-  --border: #1d3646;
-  --primary: #87f1fe;
-  --primary-hover: #b0f6ff;
-  --primary-foreground: #07131d;
-  --primary-strong: #87f1fe;
-  --ink: #060f17;
-  --ink-2: #0b2a30;
-  --ink-3: #04030f;
-  --ink-foreground: #eaf6f8;
-  --ink-muted: #8ea9b4;
-  --sale: #ff6369;
-  --sale-foreground: #1b0405;
-  --success: #3dd68c;
-  --warning: #f1a10d;
-  --info: #87f1fe;
-  --danger: #ff6369;
-  --ring: #87f1fe;
+  --background: #0b1120;
+  --surface: #131d30;
+  --surface-2: #1a2640;
+  --foreground: #eff2f9;
+  --muted: #9aabc4;
+  --border: #253450;
+  --primary: #7cc4d1;
+  --primary-hover: #a3d8e2;
+  --primary-foreground: #0b1120;
+  --primary-strong: #7cc4d1;
+  --ink: #080d19;
+  --ink-2: #17233b;
+  --ink-3: #04070e;
+  --sale: #ff8a8a;
+  --sale-foreground: #2a0a0b;
+  --success: #7cc79b;
+  --warning: #f0a27f;
+  --warning-foreground: #2a1208;
+  --info: #7cc4d1;
+  --danger: #ff8a8a;
+  --danger-foreground: #2a0a0b;
+  --ring: #7cc4d1;
   --shadow: 0 0 0;
   color-scheme: dark;
+}
+
+/* In the light theme, dark bands need the pale teal: deep teal disappears on navy.
+   Panels opened from a band (search results, menus) go back to the light values. */
+:root:not(.dark) :is(.bg-ink, .bg-ink-gradient) {
+  --primary: #7cc4d1;
+  --primary-hover: #a3d8e2;
+  --primary-foreground: #0b1120;
+  --primary-strong: #7cc4d1;
+  --ring: #7cc4d1;
+}
+:root:not(.dark) :is(.bg-ink, .bg-ink-gradient) .bg-surface {
+  --primary: #0e5a67;
+  --primary-hover: #0b4b56;
+  --primary-foreground: #ffffff;
+  --primary-strong: #0e5a67;
+  --ring: #0e5a67;
 }
 
 @theme inline {
@@ -72,6 +93,8 @@
   --color-primary-hover: var(--primary-hover);
   --color-primary-foreground: var(--primary-foreground);
   --color-primary-strong: var(--primary-strong);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
   --color-ink: var(--ink);
   --color-ink-2: var(--ink-2);
   --color-ink-3: var(--ink-3);
@@ -81,6 +104,8 @@
   --color-sale-foreground: var(--sale-foreground);
   --color-success: var(--success);
   --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-danger-foreground: var(--danger-foreground);
   --color-info: var(--info);
   --color-danger: var(--danger);
   --color-ring: var(--ring);

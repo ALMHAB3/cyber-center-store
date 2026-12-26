@@ -15,7 +15,7 @@ export function TrackForm() {
   const params = useSearchParams();
   const { register, handleSubmit, formState } = useForm<Values>({
     resolver: zodResolver(trackSchema),
-    defaultValues: { orderNumber: params.get("order") ?? "VC-", phone: params.get("phone") ?? "" },
+    defaultValues: { orderNumber: params.get("order") ?? "CC-", phone: params.get("phone") ?? "" },
   });
   return (
     <form

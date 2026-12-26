@@ -97,7 +97,7 @@ export async function createUsernameProductAdmin(_previous: ActionResult | null,
   if (lookupError) return { ok: false, message: "تعذّر التحقق من اسم المستخدم." };
   if (existing) return { ok: false, message: "اسم المستخدم مستخدم بالفعل." };
 
-  const internalEmail = `${parsed.data.username}@admins.volturacenter.invalid`;
+  const internalEmail = `${parsed.data.username}@admins.cybercenter.invalid`;
   const { data, error } = await service.auth.admin.createUser({
     email: internalEmail,
     password: parsed.data.password,

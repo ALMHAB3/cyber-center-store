@@ -24,11 +24,5 @@ channel = "stable-25_05"
 
 [userenv]
 
-[userenv.shared]
-NEXT_PUBLIC_SUPABASE_URL = "https://cowhixakdkeluxkoxcjw.supabase.co"
-
 [userenv.development]
 NEXT_PUBLIC_SITE_URL = "https://410474d4-605f-4f53-9db2-4c970aa61618-00-3ffvv31dlxjiz.spock.replit.dev"
-
-[userenv.production]
-NEXT_PUBLIC_SITE_URL = "https://volturacenter.ly"

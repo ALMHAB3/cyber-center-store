@@ -54,7 +54,7 @@ export default async function TrackPage({ searchParams }: PageProps<"/track">) {
           <div className="mt-6 flex flex-col items-center gap-2 rounded-2xl border border-dashed border-border bg-surface px-4 py-10 text-center">
             <PackageSearch size={32} className="text-muted" aria-hidden />
             <p className="font-semibold">لم نجد طلباً بهذه البيانات</p>
-            <p className="text-sm text-muted">تأكد من رقم الطلب (مثل VC-1001) ومن رقم الهاتف. بعد 5 محاولات خاطئة يُوقف البحث عن الطلب لمدة ساعة.</p>
+            <p className="text-sm text-muted">تأكد من رقم الطلب (مثل CC-1001) ومن رقم الهاتف. بعد 5 محاولات خاطئة يُوقف البحث عن الطلب لمدة ساعة.</p>
           </div>
         ))}
     </div>

@@ -12,7 +12,7 @@ test("register, sign out, sign in again", async ({ page }) => {
 
 test("wrong password shows an error", async ({ page }) => {
   await page.goto("/account/login");
-  await page.getByLabel("البريد الإلكتروني").fill("nobody@volturacenter.test");
+  await page.getByLabel("البريد الإلكتروني").fill("nobody@cybercenter.test");
   await page.getByLabel("كلمة المرور").fill("wrong-password");
   await page.getByRole("button", { name: "تسجيل الدخول" }).click();
   await expect(page.getByText("البريد أو كلمة المرور غير صحيحة")).toBeVisible();

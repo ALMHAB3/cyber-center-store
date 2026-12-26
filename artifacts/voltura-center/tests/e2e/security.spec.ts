@@ -32,7 +32,7 @@ test("a customer cannot read another customer's order", async ({ browser }) => {
   await a.getByLabel("العنوان بالتفصيل").fill("عنوان اختبار طويل");
   await a.getByRole("button", { name: "تأكيد الطلب" }).click();
   await a.waitForURL(/\/order\//);
-  const orderNumber = (await a.locator("strong", { hasText: /^VC-\d+$/ }).textContent())!.trim();
+  const orderNumber = (await a.locator("strong", { hasText: /^CC-\d+$/ }).textContent())!.trim();
 
   // The owner sees it in their account.
   await a.goto(`/account/orders/${orderNumber}`);

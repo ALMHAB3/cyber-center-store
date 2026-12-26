@@ -136,7 +136,7 @@ export default function WarrantyInvoiceDocument({
           z-index: -1;
           top: 43%;
           left: 50%;
-          content: "VOLTURA";
+          content: "CYBER";
           width: calc(100% - 18mm);
           color: #e6e9ec;
           font-family: Georgia, "Times New Roman", serif;
@@ -401,7 +401,7 @@ export default function WarrantyInvoiceDocument({
       <article className="warranty-paper" dir="rtl" aria-label="فاتورة ضمان">
         <div className="warranty-content">
           <header>
-            <h1 className="warranty-business">Voltura Center</h1>
+            <h1 className="warranty-business">Cyber Center</h1>
             <p className="warranty-brand-caption">للأجهزة والمعدات الإلكترونية</p>
             <div className="warranty-top-rule" />
             <div className="warranty-invoice-meta">
@@ -500,7 +500,7 @@ export default function WarrantyInvoiceDocument({
           </section>
 
           <footer className="warranty-footer">
-            <span>Voltura Center</span>
+            <span>Cyber Center</span>
             <span>فاتورة ضمان · <bdi dir="ltr">{invoiceNumber || "—"}</bdi></span>
           </footer>
         </div>

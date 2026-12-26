@@ -5,7 +5,7 @@ import { ProsePage } from "@/components/ui/prose-page";
 
 export const metadata: Metadata = {
   title: "الشحن والتوصيل",
-  description: "مدة التوصيل من فولتورا سنتر: المنطقة الغربية من يوم إلى يومين، الشرقية من يومين إلى 4 أيام، الجنوبية من 3 إلى 5 أيام.",
+  description: "مدة التوصيل من سايبر سنتر: المنطقة الغربية من يوم إلى يومين، الشرقية من يومين إلى 4 أيام، الجنوبية من 3 إلى 5 أيام.",
   alternates: { canonical: "/shipping" },
 };
 

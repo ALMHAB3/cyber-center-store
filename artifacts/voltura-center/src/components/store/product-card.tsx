@@ -52,15 +52,15 @@ export function ProductCard({
           </span>
         )}
         {product.quantity_offer_tiers.length > 0 && (
-          <span className="rounded-lg bg-primary-strong px-2 py-0.5 text-xs font-bold text-white">
+          <span className="rounded-lg bg-primary-strong px-2 py-0.5 text-xs font-bold text-primary-foreground">
             عروض كمية
           </span>
         )}
         {inStock && product.show_stock_quantity && (
-          <span className="rounded-lg bg-warning px-2 py-0.5 text-xs font-bold text-white">متبقي {product.stock}</span>
+          <span className="rounded-lg bg-warning px-2 py-0.5 text-xs font-bold text-warning-foreground">متبقي {product.stock}</span>
         )}
         {product.sold_count >= 5 && (
-          <span className="rounded-lg bg-ink px-2 py-0.5 text-xs font-semibold text-primary">الأكثر مبيعاً</span>
+          <span className="rounded-lg bg-accent px-2 py-0.5 text-xs font-semibold text-accent-foreground">الأكثر مبيعاً</span>
         )}
       </div>
       <div className="flex min-w-0 flex-1 flex-col gap-1.5 p-3 sm:p-4">

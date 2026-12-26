@@ -1,6 +1,6 @@
-# Voltura Center
+# Cyber Center
 
-Arabic RTL electronics storefront from `ALMHAB3/Voltura.Center`, using Supabase for authentication, PostgreSQL, and image storage.
+Arabic RTL electronics storefront, based on `ALMHAB3/Voltura.Center` with its own brand and database, using Supabase for authentication, PostgreSQL, and image storage.
 
 ## Run & Operate
 

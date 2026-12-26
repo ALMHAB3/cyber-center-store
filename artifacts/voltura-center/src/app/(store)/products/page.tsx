@@ -5,7 +5,7 @@ export async function generateMetadata({ searchParams }: PageProps<"/products">)
   const { q } = await searchParams;
   return {
     title: q ? `بحث: ${q}` : "كل المنتجات",
-    description: "تصفح كل منتجات فولتورا سنتر: لابتوبات، هواتف، شاشات، قطع كمبيوتر وإكسسوارات بأسعار بالدينار الليبي.",
+    description: "تصفح كل منتجات سايبر سنتر: لابتوبات، هواتف، شاشات، قطع كمبيوتر وإكسسوارات بأسعار بالدينار الليبي.",
     alternates: { canonical: "/products" },
     robots: q ? { index: false } : undefined,
   };

@@ -18,15 +18,15 @@ export async function Footer() {
     <footer className="mt-16 bg-ink-gradient pb-20 text-ink-foreground sm:pb-0">
       <div className="mx-auto grid grid-cols-1 max-w-7xl gap-10 px-4 py-12 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1.2fr] lg:px-6">
         <div className="flex flex-col gap-4">
-          <Image src="/brand/logo-full.png" alt={site.name} width={532} height={485} className="h-24 w-auto self-start" />
+          <Image src="/brand/logo-full.svg" alt={site.name} width={1524} height={869} className="h-24 w-auto self-start" />
           <p className="max-w-xs text-sm leading-7 text-ink-muted">{site.tagline}.</p>
           <div className="flex gap-2">
             {[
               { href: site.social.instagram, label: "إنستغرام", icon: InstagramIcon },
               { href: site.social.tiktok, label: "TikTok", icon: TikTokIcon },
               { href: site.social.facebook, label: "فيسبوك", icon: FacebookIcon },
-              { href: whatsappLink(), label: "واتساب", icon: WhatsAppIcon },
-            ].map(({ href, label, icon: Icon }) => (
+              { href: site.whatsapp && whatsappLink(), label: "واتساب", icon: WhatsAppIcon },
+            ].filter(({ href }) => href).map(({ href, label, icon: Icon }) => (
               <a
                 key={label}
                 href={href}
@@ -57,18 +57,22 @@ export async function Footer() {
         <div>
           <h2 className="mb-4 text-sm font-semibold text-primary">تواصل معنا</h2>
           <ul className="flex flex-col gap-3 text-sm text-ink-muted">
-            <li className="flex items-center gap-2.5">
-              <Phone size={16} className="shrink-0 text-primary" aria-hidden />
-              <a href={`tel:${site.phoneIntl}`} dir="ltr" className="num hover:text-ink-foreground">
-                {site.phoneDisplay}
-              </a>
-            </li>
-            <li className="flex items-center gap-2.5">
-              <Mail size={16} className="shrink-0 text-primary" aria-hidden />
-              <a href={`mailto:${site.email}`} className="hover:text-ink-foreground">
-                {site.email}
-              </a>
-            </li>
+            {site.phoneIntl && (
+              <li className="flex items-center gap-2.5">
+                <Phone size={16} className="shrink-0 text-primary" aria-hidden />
+                <a href={`tel:${site.phoneIntl}`} dir="ltr" className="num hover:text-ink-foreground">
+                  {site.phoneDisplay}
+                </a>
+              </li>
+            )}
+            {site.email && (
+              <li className="flex items-center gap-2.5">
+                <Mail size={16} className="shrink-0 text-primary" aria-hidden />
+                <a href={`mailto:${site.email}`} className="hover:text-ink-foreground">
+                  {site.email}
+                </a>
+              </li>
+            )}
             <li className="flex items-center gap-2.5">
               <MapPin size={16} className="shrink-0 text-primary" aria-hidden />
               {site.address}

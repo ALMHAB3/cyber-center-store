@@ -6,9 +6,9 @@ import { site } from "@/lib/site";
 export function Logo({ className, compact = false }: { className?: string; compact?: boolean }) {
   return (
     <Link href="/" className={cn("flex shrink-0 items-center gap-2.5", className)} aria-label={`${site.name} — الرئيسية`}>
-      <Image src="/brand/logo-mark.png" alt="" width={458} height={420} priority className="h-9 w-auto sm:h-10" />
+      <Image src="/brand/logo-mark.svg" alt="" width={1512} height={617} priority className="h-7 w-auto sm:h-8" />
       {!compact && (
-        <Image src="/brand/logo-word.png" alt={site.name} width={532} height={48} priority className="hidden h-3.5 w-auto sm:block lg:h-4" />
+        <Image src="/brand/logo-word.svg" alt="" width={1510} height={132} priority className="hidden h-3 w-auto sm:block lg:h-3.5" />
       )}
     </Link>
   );

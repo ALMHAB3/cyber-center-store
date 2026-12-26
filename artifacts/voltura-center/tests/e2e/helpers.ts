@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 
 export const ADMIN = {
-  email: process.env.E2E_ADMIN_EMAIL ?? "admin@volturacenter.test",
+  email: process.env.E2E_ADMIN_EMAIL ?? "admin@cybercenter.test",
   password: process.env.E2E_ADMIN_PASSWORD ?? "Admin12345!",
 };
 
@@ -36,7 +36,7 @@ export async function register(page: Page, email: string, password = "Customer12
 }
 
 export function uniqueEmail(tag: string) {
-  return `${tag}-${Date.now()}-${Math.floor(Math.random() * 1e4)}@volturacenter.test`;
+  return `${tag}-${Date.now()}-${Math.floor(Math.random() * 1e4)}@cybercenter.test`;
 }
 
 /** A fresh Libyan mobile number, so repeated runs stay under the 3-pending-orders-per-phone limit. */

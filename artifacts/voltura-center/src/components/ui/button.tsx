@@ -3,11 +3,11 @@ import type { ComponentProps } from "react";
 import { cn } from "@/lib/cn";
 
 const variants = {
-  primary: "bg-primary text-primary-foreground hover:bg-primary-hover shadow-[0_6px_20px_-8px_var(--primary)]",
+  primary: "bg-primary text-primary-foreground hover:bg-primary-hover",
   ink: "bg-ink text-ink-foreground hover:bg-ink-2",
   outline: "border border-border bg-surface text-foreground hover:border-primary-strong hover:text-primary-strong",
   ghost: "text-foreground hover:bg-surface-2",
-  danger: "bg-danger text-white hover:opacity-90",
+  danger: "bg-danger text-danger-foreground hover:opacity-90",
   whatsapp: "bg-[#25d366] text-[#06210f] hover:brightness-95",
 } as const;
 

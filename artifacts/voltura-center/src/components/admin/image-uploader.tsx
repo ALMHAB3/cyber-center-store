@@ -99,7 +99,7 @@ export function ImageUploader({
                   </button>
                 </span>
               )}
-              <button type="button" onClick={() => onChange(value.filter((p) => p !== path))} aria-label="إزالة الصورة" className="flex size-7 items-center justify-center rounded-md bg-danger text-white">
+              <button type="button" onClick={() => onChange(value.filter((p) => p !== path))} aria-label="إزالة الصورة" className="flex size-7 items-center justify-center rounded-md bg-danger text-danger-foreground">
                 <X size={14} aria-hidden />
               </button>
             </div>

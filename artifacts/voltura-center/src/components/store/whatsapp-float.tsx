@@ -1,7 +1,9 @@
 import { WhatsAppIcon } from "@/components/ui/brand-icons";
+import { site } from "@/lib/site";
 import { whatsappLink } from "@/lib/whatsapp";
 
 export function WhatsAppFloat() {
+  if (!site.whatsapp) return null;
   return (
     <a
       href={whatsappLink("مرحباً، عندي استفسار عن منتج")}

@@ -67,15 +67,15 @@ test("guest: browse, search, filter, buy, then admin sees the order and stock dr
   await expect(page.getByText("سيتم احتسابه مع السعر")).toBeVisible();
   await page.getByLabel("العنوان بالتفصيل").fill("شارع طرابلس، قرب الجامعة");
   await page.getByText("الدفع نقداً عند الاستلام").click();
-  await page.getByPlaceholder("كود الخصم").fill("VOLTURA10");
+  await page.getByPlaceholder("كود الخصم").fill("CYBER10");
   await page.getByRole("button", { name: "تطبيق" }).click();
   await expect(page.getByText(/تم تطبيق كود الخصم/)).toBeVisible();
   await page.getByRole("button", { name: "تأكيد الطلب" }).click();
 
   // Confirmation, then WhatsApp
   await page.waitForURL(/\/order\//);
-  const orderNumber = (await page.locator("strong", { hasText: /^VC-\d+$/ }).textContent())!.trim();
-  expect(orderNumber).toMatch(/^VC-\d+$/);
+  const orderNumber = (await page.locator("strong", { hasText: /^CC-\d+$/ }).textContent())!.trim();
+  expect(orderNumber).toMatch(/^CC-\d+$/);
   await expect.poll(() => whatsapp.length, { timeout: 10_000 }).toBeGreaterThan(0);
   expect(decodeURIComponent(whatsapp[0])).toContain(orderNumber);
 

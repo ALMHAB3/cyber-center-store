@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { ProsePage } from "@/components/ui/prose-page";
 import { site } from "@/lib/site";
 
@@ -8,9 +9,9 @@ export default function AboutPage() {
   return (
     <ProsePage title="من نحن" intro={site.tagline}>
       <section>
-        <h2>فولتورا سنتر</h2>
+        <h2>سايبر سنتر</h2>
         <p>
-          فولتورا سنتر متجر إلكترونيات مقرّه مصراتة. نوفّر اللابتوبات والهواتف والشاشات وقطع الكمبيوتر وتجهيزات الألعاب والإكسسوارات، ونوصلها
+          سايبر سنتر متجر إلكترونيات في ليبيا. نوفّر اللابتوبات والهواتف والشاشات وقطع الكمبيوتر وتجهيزات الألعاب والإكسسوارات، ونوصلها
           إلى كل المدن الليبية، من الغرب إلى الشرق والجنوب.
         </p>
       </section>
@@ -26,7 +27,9 @@ export default function AboutPage() {
       <section>
         <h2>تواصل معنا</h2>
         <p>
-          واتساب والهاتف: <span dir="ltr">{site.phoneDisplay}</span> · البريد: {site.email}
+          {site.phoneDisplay && <>واتساب والهاتف: <span dir="ltr">{site.phoneDisplay}</span> · </>}
+          {site.email && <>البريد: {site.email} · </>}
+          <Link href="/contact">صفحة التواصل</Link>
         </p>
       </section>
     </ProsePage>

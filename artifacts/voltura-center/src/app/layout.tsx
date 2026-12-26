@@ -36,7 +36,7 @@ export const metadata: Metadata = {
     type: "website",
     locale: "ar_LY",
     siteName: site.name,
-    images: ["/brand/logo-original.jpg"],
+    images: ["/brand/og.jpg"],
   },
   alternates: {
     canonical: "/",
@@ -46,15 +46,15 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#0c1f2e" },
-    { media: "(prefers-color-scheme: dark)", color: "#060f17" },
+    { media: "(prefers-color-scheme: light)", color: "#0b1120" },
+    { media: "(prefers-color-scheme: dark)", color: "#080d19" },
   ],
   width: "device-width",
   initialScale: 1,
 };
 
-// Applies the saved theme before first paint to avoid a flash.
-const themeScript = `(function(){try{var t=localStorage.getItem('theme');var d=t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches;if(d)document.documentElement.classList.add('dark')}catch(e){}})()`;
+// Applies the saved theme (light, dark or follow the device) and keeps following the device while it is chosen.
+const themeScript = `(function(){try{var m=matchMedia('(prefers-color-scheme: dark)');var a=function(){var t=localStorage.getItem('theme');document.documentElement.classList.toggle('dark',t==='dark'||(t!=='light'&&m.matches))};a();m.addEventListener('change',a)}catch(e){}})()`;
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
   const current = await getCurrentUser();

@@ -1,24 +1,41 @@
-/** Store identity and contact details. Edit here; every page reads from this file. */
-export const site = {
-  name: "Voltura Center",
-  nameAr: "فولتورا سنتر",
+/**
+ * Store identity and contact details. Edit here; every page reads from this file.
+ * Fields left empty are hidden from the store, so fill them in before opening.
+ */
+type Site = {
+  name: string;
+  nameAr: string;
+  tagline: string;
+  description: string;
+  url: string;
+  phoneDisplay: string;
+  phoneIntl: string;
+  whatsapp: string;
+  email: string;
+  address: string;
+  social: { instagram: string; facebook: string; tiktok: string };
+};
+
+export const site: Site = {
+  name: "Cyber Center",
+  nameAr: "سايبر سنتر",
   tagline: "لابتوبات، هواتف، إكسسوارات وقطع كمبيوتر بضمان حقيقي وتوصيل لكل ليبيا",
   description:
-    "فولتورا سنتر: متجر إلكترونيات في مصراتة. لابتوبات وهواتف وشاشات وقطع كمبيوتر وإكسسوارات، الدفع عند الاستلام أو بالحوالة، والتوصيل لكل المدن الليبية.",
+    "سايبر سنتر: متجر إلكترونيات في ليبيا. لابتوبات وهواتف وشاشات وقطع كمبيوتر وإكسسوارات، الدفع عند الاستلام أو بالحوالة، والتوصيل لكل المدن الليبية.",
   url: process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000",
-  phoneDisplay: "093 169 4345",
-  phoneIntl: "+218931694345",
-  whatsapp: "218931694345",
-  email: "info@volturacenter.ly",
-  address: "ليبيا، مصراتة",
-  social: {
-    instagram: "https://www.instagram.com/voltura_center",
-    facebook: "https://www.facebook.com/share/1A88CMeP3q/",
-    tiktok: "https://www.tiktok.com/@voltura.center",
-  },
-} as const;
+  phoneDisplay: "", // 09X XXX XXXX
+  phoneIntl: "", // +2189XXXXXXXX
+  whatsapp: "", // 2189XXXXXXXX (digits only)
+  email: "",
+  address: "ليبيا",
+  social: { instagram: "", facebook: "", tiktok: "" },
+};
 
-export const paymentMethods = {
+/** Shown to customers for transfers. Without an account, the store says the details are sent on WhatsApp. */
+type PaymentAccount = { label: string; number: string; holder: string; bank: string };
+type PaymentDetails = { label: string; short: string; instructions: string; account?: PaymentAccount };
+
+export const paymentMethods: Record<"cash" | "bank_transfer" | "onepay" | "lypay", PaymentDetails> = {
   cash: {
     label: "الدفع نقداً عند الاستلام",
     short: "كاش عند الاستلام",
@@ -32,26 +49,14 @@ export const paymentMethods = {
   onepay: {
     label: "ون باي (OnePay)",
     short: "ون باي",
-    instructions: "يمكنك التحويل في الوقت الذي يناسبك قبل استلام الطلب، أو عند تواصل مندوب التوصيل معك.",
-    account: {
-      label: "رقم حساب ون باي",
-      number: "009011729636013",
-      holder: "المعتصم مصطفى عبدالعالي هب الريح",
-      bank: "مصرف شمال أفريقيا",
-    },
+    instructions: "نرسل لك بيانات الحساب عبر واتساب. يمكنك التحويل في الوقت الذي يناسبك قبل استلام الطلب، أو عند تواصل مندوب التوصيل معك.",
   },
   lypay: {
     label: "LyPay",
     short: "LyPay",
-    instructions: "يمكنك التحويل في الوقت الذي يناسبك قبل استلام الطلب، أو عند تواصل مندوب التوصيل معك.",
-    account: {
-      label: "رقم حساب LyPay (IBAN)",
-      number: "LY18007009009011729636013",
-      holder: "المعتصم مصطفى عبدالعالي هب الريح",
-      bank: "مصرف شمال أفريقيا",
-    },
+    instructions: "نرسل لك بيانات الحساب عبر واتساب. يمكنك التحويل في الوقت الذي يناسبك قبل استلام الطلب، أو عند تواصل مندوب التوصيل معك.",
   },
-} as const;
+};
 
 export type PaymentMethod = keyof typeof paymentMethods;
 

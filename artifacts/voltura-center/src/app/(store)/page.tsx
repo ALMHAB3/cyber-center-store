@@ -33,10 +33,10 @@ export default async function HomePage() {
     name: site.name,
     alternateName: site.nameAr,
     url: site.url,
-    telephone: site.phoneIntl,
-    email: site.email,
-    address: { "@type": "PostalAddress", addressLocality: "مصراتة", addressCountry: "LY" },
-    sameAs: [site.social.instagram, site.social.facebook, site.social.tiktok],
+    telephone: site.phoneIntl || undefined,
+    email: site.email || undefined,
+    address: { "@type": "PostalAddress", addressCountry: "LY" },
+    sameAs: [site.social.instagram, site.social.facebook, site.social.tiktok].filter(Boolean),
   };
 
   return (
