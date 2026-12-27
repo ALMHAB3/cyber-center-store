@@ -52,7 +52,7 @@ export function ProductCard({
           </span>
         )}
         {product.quantity_offer_tiers.length > 0 && (
-          <span className="rounded-lg bg-primary-strong px-2 py-0.5 text-xs font-bold text-primary-foreground">
+          <span className="rounded-lg bg-primary px-2 py-0.5 text-xs font-bold text-primary-foreground">
             عروض كمية
           </span>
         )}

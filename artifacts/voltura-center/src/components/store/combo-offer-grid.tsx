@@ -149,7 +149,7 @@ function QuantityOfferCard({ product }: { product: ProductCardData }) {
         <div className="mt-auto border-t border-border pt-3">
           <Link
             href={`/product/${product.slug}`}
-            className="inline-flex h-9 w-full items-center justify-center gap-2 rounded-xl bg-primary-strong px-3 text-sm font-semibold text-primary-foreground hover:opacity-90"
+            className="inline-flex h-9 w-full items-center justify-center gap-2 rounded-xl bg-primary px-3 text-sm font-semibold text-primary-foreground hover:bg-primary-hover"
           >
             <ShoppingCart size={16} aria-hidden />
             اختر الكمية وأضف للسلة

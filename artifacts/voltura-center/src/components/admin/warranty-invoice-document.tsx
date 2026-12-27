@@ -110,10 +110,10 @@ export default function WarrantyInvoiceDocument({
       <style>{`
         .warranty-document-shell {
           --paper: #fffefa;
-          --ink: #25384c;
-          --muted: #637080;
-          --rule: #8693a0;
-          --tint: #e9edf2;
+          --ink: #2c2e28;
+          --muted: #686b62;
+          --rule: #8e9187;
+          --tint: #eceee7;
           --soft: #f4f5f5;
           color: var(--ink);
           font-family: var(--font-body), "Tahoma", "Arial", sans-serif;
@@ -153,7 +153,7 @@ export default function WarrantyInvoiceDocument({
         .warranty-content { position: relative; padding: clamp(22px, 4vw, 44px); }
         .warranty-business {
           margin: 0;
-          color: #203c59;
+          color: #1b1d17;
           font-family: Georgia, "Times New Roman", serif;
           font-size: clamp(22px, 3vw, 30px);
           font-weight: 700;
@@ -167,7 +167,7 @@ export default function WarrantyInvoiceDocument({
           font-size: 11px;
           text-align: center;
         }
-        .warranty-top-rule { height: 2px; background: #29435f; }
+        .warranty-top-rule { height: 2px; background: #1b1d17; }
         .warranty-invoice-meta {
           display: grid;
           grid-template-columns: minmax(150px, 220px) 1fr;
@@ -183,7 +183,7 @@ export default function WarrantyInvoiceDocument({
         .warranty-label {
           display: block;
           margin-bottom: 4px;
-          color: #536477;
+          color: #5b5e55;
           font-size: 11px;
           font-weight: 700;
         }
@@ -204,7 +204,7 @@ export default function WarrantyInvoiceDocument({
           margin: 23px 0 13px;
           padding: 6px 12px;
           background: var(--tint);
-          color: #283e57;
+          color: #26281f;
           font-size: 14px;
           font-weight: 700;
           text-align: center;
@@ -236,21 +236,21 @@ export default function WarrantyInvoiceDocument({
         .warranty-table-wrap { overflow-x: auto; }
         .warranty-table {
           width: 100%;
-          border: 1px solid #586675;
+          border: 1px solid #62655b;
           border-collapse: collapse;
           background: transparent;
           text-align: start;
           font-size: 11px;
         }
         .warranty-table th, .warranty-table td {
-          border: 1px solid #697582;
+          border: 1px solid #73766c;
           padding: 9px 8px;
           vertical-align: top;
           line-height: 1.55;
         }
-        .warranty-table thead { background: #e5e9ef; }
+        .warranty-table thead { background: #eaece4; }
         .warranty-table th {
-          color: #34475c;
+          color: #34372e;
           font-size: 10px;
           font-weight: 700;
           white-space: nowrap;
@@ -289,7 +289,7 @@ export default function WarrantyInvoiceDocument({
           display: grid;
           grid-template-columns: minmax(140px, 1fr) minmax(220px, 40%);
           margin-inline-start: auto;
-          border: 1px solid #586675;
+          border: 1px solid #62655b;
           border-top: 0;
         }
         .warranty-total-label {
@@ -330,17 +330,17 @@ export default function WarrantyInvoiceDocument({
           padding: 0 14px;
           border: 1px solid #c7ced4;
           background: #fffefa;
-          color: #293d52;
+          color: #2b2d26;
           cursor: pointer;
           font: inherit;
           font-size: 12px;
           font-weight: 700;
         }
-        .warranty-print-button { border-color: #29435f; background: #29435f; color: #fffefa; }
+        .warranty-print-button { border-color: #1b1d17; background: #1b1d17; color: #fffefa; }
         .warranty-secondary-button:disabled, .warranty-print-button:disabled { cursor: wait; opacity: .65; }
         .warranty-print-button:hover, .warranty-secondary-button:hover { transform: translateY(-1px); }
         .warranty-print-button:focus-visible, .warranty-secondary-button:focus-visible {
-          outline: 2px solid #58718c;
+          outline: 2px solid #466300;
           outline-offset: 3px;
         }
         .warranty-pdf-error { margin: 0; color: #a3292d; font-size: 12px; }
@@ -478,7 +478,7 @@ export default function WarrantyInvoiceDocument({
                   ))}
                   {!safeItems.length && (
                     <tr>
-                      <td colSpan={5} style={{ padding: "20px", textAlign: "center", color: "#637080" }}>
+                      <td colSpan={5} style={{ padding: "20px", textAlign: "center", color: "#686b62" }}>
                         لا توجد منتجات مسجلة في هذه الفاتورة.
                       </td>
                     </tr>

@@ -4,82 +4,79 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /*
-  Cyber Center themes. The light and dark palettes are Scoutly's (sand and deep teal, navy and pale teal);
-  the "ink" bands (header, footer, hero) are Scoutly's dark navy, which is also the ground of the CC logo.
+  Cyber Center theme, "Carbon & Lime": near-black and silver from the CC logo, with neon lime for actions.
   Components use only these semantic names (bg-surface, text-primary, …), never raw colours.
 */
 :root {
-  --background: #fbf6ea;
+  --background: #f5f6f2;
   --surface: #ffffff;
-  --surface-2: #f5f0e4;
-  --foreground: #1e2430;
-  --muted: #5b6070;
-  --border: #eae4d4;
-  --primary: #0e5a67;            /* deep teal: buttons, highlights */
-  --primary-hover: #0b4b56;
-  --primary-foreground: #ffffff;
-  --primary-strong: #0e5a67;     /* text and links on light surfaces */
-  --accent: #e8a12f;             /* small badges only */
-  --accent-foreground: #2a1f0f;
-  --ink: #0b1120;                /* header, footer, dark bands */
-  --ink-2: #1a2640;
-  --ink-3: #060a14;
-  --ink-foreground: #eff2f9;
-  --ink-muted: #9aabc4;
+  --surface-2: #eaece4;
+  --foreground: #14160f;
+  --muted: #5d6155;
+  --border: #dcdfd3;
+  --primary: #b9f227;            /* neon lime: buttons, highlights */
+  --primary-hover: #a5dc14;
+  --primary-foreground: #14160f;
+  --primary-strong: #466300;     /* lime darkened for text and links on light surfaces */
+  --accent: #14160f;             /* small badges only */
+  --accent-foreground: #b9f227;
+  --ink: #0e100b;                /* header, footer, dark bands */
+  --ink-2: #262b1b;
+  --ink-3: #060704;
+  --ink-foreground: #f3f5ee;
+  --ink-muted: #a8ad9d;
   --sale: #c93a3f;
   --sale-foreground: #ffffff;
   --success: #2f6b4a;
   --warning: #b24c2a;
   --warning-foreground: #ffffff;
-  --info: #0e5a67;
+  --info: #466300;
   --danger: #c93a3f;
   --danger-foreground: #ffffff;
-  --ring: #0e5a67;
-  --shadow: 30 36 48;
+  --ring: #466300;
+  --shadow: 20 22 15;
 }
 
 :root.dark {
-  --background: #0b1120;
-  --surface: #131d30;
-  --surface-2: #1a2640;
-  --foreground: #eff2f9;
-  --muted: #9aabc4;
-  --border: #253450;
-  --primary: #7cc4d1;
-  --primary-hover: #a3d8e2;
-  --primary-foreground: #0b1120;
-  --primary-strong: #7cc4d1;
-  --ink: #080d19;
-  --ink-2: #17233b;
-  --ink-3: #04070e;
+  --background: #0c0e09;
+  --surface: #161912;
+  --surface-2: #21251a;
+  --foreground: #f3f5ee;
+  --muted: #a8ad9d;
+  --border: #30362a;
+  --primary: #b9f227;
+  --primary-hover: #ccf95c;
+  --primary-foreground: #14160f;
+  --primary-strong: #b9f227;
+  --accent: #e6e9df;
+  --accent-foreground: #14160f;
+  --ink: #080a06;
+  --ink-2: #20251a;
+  --ink-3: #040503;
   --sale: #ff8a8a;
   --sale-foreground: #2a0a0b;
   --success: #7cc79b;
   --warning: #f0a27f;
   --warning-foreground: #2a1208;
-  --info: #7cc4d1;
+  --info: #b9f227;
   --danger: #ff8a8a;
   --danger-foreground: #2a0a0b;
-  --ring: #7cc4d1;
+  --ring: #b9f227;
   --shadow: 0 0 0;
   color-scheme: dark;
 }
 
-/* In the light theme, dark bands need the pale teal: deep teal disappears on navy.
+/* In the light theme, text on dark bands uses the neon lime: the dark lime is only for light surfaces.
    Panels opened from a band (search results, menus) go back to the light values. */
 :root:not(.dark) :is(.bg-ink, .bg-ink-gradient) {
-  --primary: #7cc4d1;
-  --primary-hover: #a3d8e2;
-  --primary-foreground: #0b1120;
-  --primary-strong: #7cc4d1;
-  --ring: #7cc4d1;
+  --primary-hover: #ccf95c;
+  --primary-strong: #b9f227;
+  --ring: #b9f227;
 }
 :root:not(.dark) :is(.bg-ink, .bg-ink-gradient) .bg-surface {
-  --primary: #0e5a67;
-  --primary-hover: #0b4b56;
-  --primary-foreground: #ffffff;
-  --primary-strong: #0e5a67;
-  --ring: #0e5a67;
+  --primary-hover: #a5dc14;
+  --primary-strong: #466300;
+  --ring: #466300;
 }
 
 @theme inline {
