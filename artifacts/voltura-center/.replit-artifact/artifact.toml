@@ -1,0 +1,34 @@
+kind = "web"
+previewPath = "/"
+title = "Cyber Center"
+description = "Cyber Center (سايبر سنتر) Arabic RTL electronics e-commerce storefront, checkout, customer accounts, and admin dashboard powered by Supabase."
+version = "1.0.0"
+id = "artifacts/voltura-center"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 22437
+
+[services.development]
+run = "pnpm --filter @workspace/voltura-center run dev"
+
+[services.production]
+
+[services.production.build]
+args = [ "pnpm", "--filter", "@workspace/voltura-center", "run", "build" ]
+
+[services.production.build.env]
+NODE_ENV = "production"
+
+[services.production.run]
+args = [ "pnpm", "--filter", "@workspace/voltura-center", "run", "start" ]
+
+[services.production.run.env]
+PORT = "22437"
+NODE_ENV = "production"
+
+[services.env]
+PORT = "22437"
+BASE_PATH = "/"

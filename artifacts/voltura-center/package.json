@@ -1,0 +1,47 @@
+{
+  "name": "@workspace/voltura-center",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev -H 0.0.0.0 -p ${PORT:-22437}",
+    "build": "next build",
+    "start": "next start -H 0.0.0.0 -p ${PORT:-22437}",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint",
+    "test:cart-lines": "node --experimental-strip-types --test tests/unit/cart-lines.test.mjs",
+    "test:shipment-payments": "node --experimental-strip-types --test tests/unit/shipment-payment-summary.test.mjs",
+    "test:e2e": "playwright test",
+    "db:types": "supabase gen types typescript --local > src/lib/supabase/database.types.ts",
+    "create-admin": "node scripts/create-admin.mjs",
+    "test:data": "node scripts/load-test-data.mjs"
+  },
+  "dependencies": {
+    "@hookform/resolvers": "^7.0.8",
+    "@supabase/ssr": "^0.12.7",
+    "@supabase/supabase-js": "^2.119.2",
+    "clsx": "catalog:",
+    "html2pdf.js": "^0.14.0",
+    "imagetracerjs": "1.2.6",
+    "lucide-react": "^1.78.0",
+    "next": "16.4.6",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "react-hook-form": "^7.92.0",
+    "server-only": "^0.0.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.1",
+    "@tailwindcss/turbopack": "4.3.3",
+    "@types/node": "^20",
+    "@types/pg": "^8.15.4",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "eslint": "^9",
+    "eslint-config-next": "16.4.6",
+    "postgres": "^4.3.0",
+    "supabase": "^3.3.0",
+    "tailwindcss": "4.3.3",
+    "typescript": "~5.9.3"
+  }
+}

@@ -1,0 +1,15 @@
+- [Treasury inventory valuation](treasury-inventory-valuation.md) — use inventory cost, not retail, exclude unregistered fixed assets, and record receivables as one total.
+- [Shipment SKU matching](shipment-sku-matching.md) — exact active SKU matches reuse stock and cost; never update the sale price during receipt.
+- [Incoming shipment timing](incoming-shipment-timing.md) — allow supplier payments before and after arrival; update physical stock only when arrival is confirmed.
+- [Chinese supplier invoices](supplier-invoice-currency.md) — retain invoice amounts in CNY and record the shipment-specific CNY-per-USD rate for USD accounting.
+- [Product URL slugs](product-url-slugs.md) — Arabic product names use manually entered URL slugs; do not add automatic transliteration.
+- [Preview hydration warnings](preview-hydration-warnings.md) — an injected `fdprocessedid` attribute can cause harmless hydration warnings on admin buttons.
+- [Order status workflow](order-status-workflow.md) — no cancelled status; rejected and undelivered orders are final and return stock.
+- [Delivery pricing](delivery-pricing.md) — keep unquoted delivery fees out of order totals; show the stated office and home-delivery ranges.
+- [Supabase CLI workdir](supabase-cli-workdir.md) — use an absolute `--workdir`; don't pass secret URLs through pnpm, which may print them after failure.
+- [Temporary PostgreSQL tests](temporary-postgres-tests.md) — isolate local clusters with a temp socket and explicit `PGHOST`/`PGPORT` to avoid the shared database.
+- [Warranty PDF rendering](warranty-pdf-rendering.md) — render the RTL invoice as a PDF image to preserve Arabic shaping; its text is not selectable.
+- [Shipment cost correction](shipment-cost-correction.md) — allow one financial correction per received shipment, but never after its stock has moved out.
+- [Supplier payment categories](supplier-payment-categories.md) — separate goods from freight and keep legacy totals unclassified until verified.
+- [Supabase owner-only RPC guards](supabase-owner-guards.md) — verify production owner helpers exist; otherwise validate the owner profile explicitly.
+- [Treasury opening balance reset](treasury-opening-balance-reset.md) — rebase opening balances by date, preserve all movements, and avoid counting old transactions twice.

@@ -1,0 +1,188 @@
+@import "tailwindcss";
+
+/* Dark mode follows the `dark` class on <html> (set from the visitor's choice or system setting). */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+  Cyber Center themes. The light and dark palettes are Scoutly's (sand and deep teal, navy and pale teal);
+  the "ink" bands (header, footer, hero) are Scoutly's dark navy, which is also the ground of the CC logo.
+  Components use only these semantic names (bg-surface, text-primary, …), never raw colours.
+*/
+:root {
+  --background: #fbf6ea;
+  --surface: #ffffff;
+  --surface-2: #f5f0e4;
+  --foreground: #1e2430;
+  --muted: #5b6070;
+  --border: #eae4d4;
+  --primary: #0e5a67;            /* deep teal: buttons, highlights */
+  --primary-hover: #0b4b56;
+  --primary-foreground: #ffffff;
+  --primary-strong: #0e5a67;     /* text and links on light surfaces */
+  --accent: #e8a12f;             /* small badges only */
+  --accent-foreground: #2a1f0f;
+  --ink: #0b1120;                /* header, footer, dark bands */
+  --ink-2: #1a2640;
+  --ink-3: #060a14;
+  --ink-foreground: #eff2f9;
+  --ink-muted: #9aabc4;
+  --sale: #c93a3f;
+  --sale-foreground: #ffffff;
+  --success: #2f6b4a;
+  --warning: #b24c2a;
+  --warning-foreground: #ffffff;
+  --info: #0e5a67;
+  --danger: #c93a3f;
+  --danger-foreground: #ffffff;
+  --ring: #0e5a67;
+  --shadow: 30 36 48;
+}
+
+:root.dark {
+  --background: #0b1120;
+  --surface: #131d30;
+  --surface-2: #1a2640;
+  --foreground: #eff2f9;
+  --muted: #9aabc4;
+  --border: #253450;
+  --primary: #7cc4d1;
+  --primary-hover: #a3d8e2;
+  --primary-foreground: #0b1120;
+  --primary-strong: #7cc4d1;
+  --ink: #080d19;
+  --ink-2: #17233b;
+  --ink-3: #04070e;
+  --sale: #ff8a8a;
+  --sale-foreground: #2a0a0b;
+  --success: #7cc79b;
+  --warning: #f0a27f;
+  --warning-foreground: #2a1208;
+  --info: #7cc4d1;
+  --danger: #ff8a8a;
+  --danger-foreground: #2a0a0b;
+  --ring: #7cc4d1;
+  --shadow: 0 0 0;
+  color-scheme: dark;
+}
+
+/* In the light theme, dark bands need the pale teal: deep teal disappears on navy.
+   Panels opened from a band (search results, menus) go back to the light values. */
+:root:not(.dark) :is(.bg-ink, .bg-ink-gradient) {
+  --primary: #7cc4d1;
+  --primary-hover: #a3d8e2;
+  --primary-foreground: #0b1120;
+  --primary-strong: #7cc4d1;
+  --ring: #7cc4d1;
+}
+:root:not(.dark) :is(.bg-ink, .bg-ink-gradient) .bg-surface {
+  --primary: #0e5a67;
+  --primary-hover: #0b4b56;
+  --primary-foreground: #ffffff;
+  --primary-strong: #0e5a67;
+  --ring: #0e5a67;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-border: var(--border);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-strong: var(--primary-strong);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-ink-foreground: var(--ink-foreground);
+  --color-ink-muted: var(--ink-muted);
+  --color-sale: var(--sale);
+  --color-sale-foreground: var(--sale-foreground);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-danger-foreground: var(--danger-foreground);
+  --color-info: var(--info);
+  --color-danger: var(--danger);
+  --color-ring: var(--ring);
+
+  --font-sans: var(--font-body), "Segoe UI", Tahoma, sans-serif;
+  --font-display: var(--font-heading), var(--font-body), "Segoe UI", Tahoma, sans-serif;
+
+  --shadow-card: 0 1px 2px rgb(var(--shadow) / 0.06), 0 8px 24px -12px rgb(var(--shadow) / 0.18);
+  --shadow-pop: 0 18px 50px -12px rgb(var(--shadow) / 0.35);
+
+  --animate-fade-in: fade-in 0.2s ease-out;
+  --animate-slide-in-start: slide-in-start 0.25s ease-out;
+  --animate-pulse-ring: pulse-ring 1.6s ease-out infinite;
+}
+
+@keyframes fade-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes slide-in-start {
+  from { transform: translateX(100%); }
+  to { transform: none; }
+}
+@keyframes pulse-ring {
+  0% { box-shadow: 0 0 0 0 rgb(37 211 102 / 0.45); }
+  100% { box-shadow: 0 0 0 16px rgb(37 211 102 / 0); }
+}
+
+@layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
+    background: var(--background);
+  }
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    font-feature-settings: "tnum" 0;
+  }
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background: var(--primary);
+    color: var(--primary-foreground);
+  }
+}
+
+@layer utilities {
+  .num {
+    font-family: var(--font-display);
+    font-variant-numeric: tabular-nums;
+  }
+  .scrollbar-none {
+    scrollbar-width: none;
+  }
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
+  }
+  .bg-ink-gradient {
+    background-image: linear-gradient(90deg, var(--ink-3), var(--ink) 45%, var(--ink-2));
+  }
+  [dir="rtl"] .bg-ink-gradient {
+    background-image: linear-gradient(270deg, var(--ink-3), var(--ink) 45%, var(--ink-2));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
