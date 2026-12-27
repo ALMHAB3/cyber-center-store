@@ -67,7 +67,7 @@ export function HeroSlider({ banners }: { banners: Banner[] }) {
               sizes="(max-width: 1280px) 100vw, 1280px"
               className="object-cover object-left"
             />
-            <div className="absolute inset-0 bg-gradient-to-t from-ink-3/95 via-ink-3/60 to-ink-3/10 sm:bg-gradient-to-l sm:from-ink-3/80 sm:via-ink-3/30 sm:to-transparent" />
+            <div className="absolute inset-0 bg-gradient-to-t from-ink-3/95 via-ink-3/80 to-ink-3/5 sm:bg-gradient-to-l sm:from-ink-3/80 sm:via-ink-3/30 sm:to-transparent" />
             <div className="absolute inset-0 flex w-full max-w-xl flex-col justify-end gap-2 p-5 pb-10 sm:inset-y-0 sm:start-0 sm:justify-center sm:gap-4 sm:p-12">
               <h2 className="text-xl font-bold leading-tight text-ink-foreground sm:text-4xl lg:text-5xl">{b.title}</h2>
               {b.subtitle && <p className="line-clamp-2 max-w-md text-xs leading-5 text-ink-muted sm:text-base sm:leading-6">{b.subtitle}</p>}
