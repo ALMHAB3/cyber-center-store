@@ -78,7 +78,7 @@ test("cost prices are hidden from visitors and customers", async () => {
   await customer.auth.signUp({ email, password: "Customer123!" });
   await customer.auth.signInWithPassword({ email, password: "Customer123!" });
   const placed = await customer.rpc("place_order", {
-    p_items: [{ product_id: 40, quantity: 1 }],
+    p_items: [{ product_id: 34, quantity: 1 }],
     p_customer_name: "عميل",
     p_phone: uniquePhone(),
     p_city_id: 1,
@@ -96,7 +96,7 @@ test("place_order rejects oversized fields sent straight to the database", async
   const visitor = createClient(url, anonKey);
   const big = "x".repeat(5000);
   const res = await visitor.rpc("place_order", {
-    p_items: [{ product_id: 40, quantity: 1 }],
+    p_items: [{ product_id: 34, quantity: 1 }],
     p_customer_name: big,
     p_phone: uniquePhone(),
     p_city_id: 1,
@@ -134,7 +134,7 @@ test("order tracking locks after 5 wrong phone numbers", async ({ page }) => {
   const visitor = createClient(url, anonKey);
   const phone = uniquePhone();
   const placed = await visitor.rpc("place_order", {
-    p_items: [{ product_id: 40, quantity: 1 }],
+    p_items: [{ product_id: 34, quantity: 1 }],
     p_customer_name: "زبون التتبع",
     p_phone: phone,
     p_city_id: 1,

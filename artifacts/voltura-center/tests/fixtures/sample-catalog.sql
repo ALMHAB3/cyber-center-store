@@ -1,6 +1,6 @@
 -- Sample catalogue for automated tests ONLY. Never load this into the live store.
 -- Loaded by `npm run test:data` after `supabase db reset` (local database).
--- 40 sample products (price_usd at the default rate of 5 LYD/USD), 8 brands, a test coupon.
+-- 34 sample products (price_usd at the default rate of 5 LYD/USD), 8 brands, a test coupon.
 begin;
 
 insert into public.brands (name, slug, sort_order) values
@@ -21,12 +21,6 @@ insert into public.products (name, slug, sku, category_id, brand_id, description
   ('لابتوب HP 250 G10', 'hp-250-g10', 'CC-0005', (select id from public.categories where slug = 'laptops'), (select id from public.brands where slug = 'hp'), 'منتج تجريبي — لابتوب HP 250 G10. هذا الوصف مؤقت للعرض فقط، استبدله بوصف المنتج الحقيقي ومواصفاته الكاملة.', 370, 0, 15, '{"المعالج": "Core i3", "الرام": "8GB", "التخزين": "256GB SSD", "الشاشة": "15.6 بوصة"}'::jsonb, 12, false, null, now() - interval '28 hours'),
   ('لابتوب HP Victus 16', 'hp-victus-16', 'CC-0006', (select id from public.categories where slug = 'laptops'), (select id from public.brands where slug = 'hp'), 'منتج تجريبي — لابتوب HP Victus 16. هذا الوصف مؤقت للعرض فقط، استبدله بوصف المنتج الحقيقي ومواصفاته الكاملة.', 840, 0, 0, '{"المعالج": "Core i5", "الرام": "16GB", "التخزين": "512GB SSD", "الشاشة": "16 بوصة", "كرت الشاشة": "RTX 4050"}'::jsonb, 12, false, null, now() - interval '35 hours'),
   ('لابتوب MSI Thin GF63', 'msi-thin-gf63', 'CC-0007', (select id from public.categories where slug = 'laptops'), (select id from public.brands where slug = 'msi'), 'منتج تجريبي — لابتوب MSI Thin GF63. هذا الوصف مؤقت للعرض فقط، استبدله بوصف المنتج الحقيقي ومواصفاته الكاملة.', 730, 18, 4, '{"المعالج": "Core i5", "الرام": "16GB", "التخزين": "512GB SSD", "الشاشة": "15.6 بوصة", "كرت الشاشة": "RTX 4050"}'::jsonb, 12, false, now() + interval '4 days', now() - interval '42 hours'),
-  ('هاتف Samsung Galaxy A55', 'samsung-galaxy-a55', 'CC-0008', (select id from public.categories where slug = 'phones'), (select id from public.brands where slug = 'samsung'), 'منتج تجريبي — هاتف Samsung Galaxy A55. هذا الوصف مؤقت للعرض فقط، استبدله بوصف المنتج الحقيقي ومواصفاته الكاملة.', 390, 10, 20, '{"الذاكرة": "256GB", "الرام": "8GB", "الشاشة": "6.6 بوصة", "البطارية": "5000mAh"}'::jsonb, 12, true, null, now() - interval '49 hours'),
-  ('هاتف Samsung Galaxy S24', 'samsung-galaxy-s24', 'CC-0009', (select id from public.categories where slug = 'phones'), (select id from public.brands where slug = 'samsung'), 'منتج تجريبي — هاتف Samsung Galaxy S24. هذا الوصف مؤقت للعرض فقط، استبدله بوصف المنتج الحقيقي ومواصفاته الكاملة.', 798, 0, 6, '{"الذاكرة": "256GB", "الرام": "8GB", "الشاشة": "6.2 بوصة", "البطارية": "4000mAh"}'::jsonb, 12, true, null, now() - interval '56 hours'),
-  ('هاتف Samsung Galaxy A15', 'samsung-galaxy-a15', 'CC-0010', (select id from public.categories where slug = 'phones'), (select id from public.brands where slug = 'samsung'), 'منتج تجريبي — هاتف Samsung Galaxy A15. هذا الوصف مؤقت للعرض فقط، استبدله بوصف المنتج الحقيقي ومواصفاته الكاملة.', 164, 0, 30, '{"الذاكرة": "128GB", "الرام": "6GB", "الشاشة": "6.5 بوصة", "البطارية": "5000mAh"}'::jsonb, 12, false, null, now() - interval '63 hours'),
-  ('هاتف Xiaomi Redmi Note 13', 'xiaomi-redmi-note-13', 'CC-0011', (select id from public.categories where slug = 'phones'), (select id from public.brands where slug = 'xiaomi'), 'منتج تجريبي — هاتف Xiaomi Redmi Note 13. هذا الوصف مؤقت للعرض فقط، استبدله بوصف المنتج الحقيقي ومواصفاته الكاملة.', 210, 7, 25, '{"الذاكرة": "256GB", "الرام": "8GB", "الشاشة": "6.67 بوصة", "البطارية": "5000mAh"}'::jsonb, 12, false, null, now() - interval '70 hours'),
-  ('هاتف Xiaomi 14T', 'xiaomi-14t', 'CC-0012', (select id from public.categories where slug = 'phones'), (select id from public.brands where slug = 'xiaomi'), 'منتج تجريبي — هاتف Xiaomi 14T. هذا الوصف مؤقت للعرض فقط، استبدله بوصف المنتج الحقيقي ومواصفاته الكاملة.', 578, 20, 2, '{"الذاكرة": "512GB", "الرام": "12GB", "الشاشة": "6.67 بوصة", "البطارية": "5000mAh"}'::jsonb, 12, true, now() + interval '4 days', now() - interval '77 hours'),
-  ('هاتف Xiaomi Redmi 13C', 'xiaomi-redmi-13c', 'CC-0013', (select id from public.categories where slug = 'phones'), (select id from public.brands where slug = 'xiaomi'), 'منتج تجريبي — هاتف Xiaomi Redmi 13C. هذا الوصف مؤقت للعرض فقط، استبدله بوصف المنتج الحقيقي ومواصفاته الكاملة.', 112, 0, 0, '{"الذاكرة": "128GB", "الرام": "4GB", "الشاشة": "6.74 بوصة", "البطارية": "5000mAh"}'::jsonb, 12, false, null, now() - interval '84 hours'),
   ('شاشة Samsung Odyssey G5 27"', 'samsung-odyssey-g5-27', 'CC-0014', (select id from public.categories where slug = 'monitors'), (select id from public.brands where slug = 'samsung'), 'منتج تجريبي — شاشة Samsung Odyssey G5 27". هذا الوصف مؤقت للعرض فقط، استبدله بوصف المنتج الحقيقي ومواصفاته الكاملة.', 338, 14, 7, '{"المقاس": "27 بوصة", "الدقة": "2K", "معدل التحديث": "165Hz"}'::jsonb, 12, true, null, now() - interval '91 hours'),
   ('شاشة MSI PRO MP243', 'msi-pro-mp243', 'CC-0015', (select id from public.categories where slug = 'monitors'), (select id from public.brands where slug = 'msi'), 'منتج تجريبي — شاشة MSI PRO MP243. هذا الوصف مؤقت للعرض فقط، استبدله بوصف المنتج الحقيقي ومواصفاته الكاملة.', 144, 0, 14, '{"المقاس": "24 بوصة", "الدقة": "FHD", "معدل التحديث": "100Hz"}'::jsonb, 12, false, null, now() - interval '98 hours'),
   ('شاشة ASUS TUF VG249Q', 'asus-tuf-vg249q', 'CC-0016', (select id from public.categories where slug = 'monitors'), (select id from public.brands where slug = 'asus'), 'منتج تجريبي — شاشة ASUS TUF VG249Q. هذا الوصف مؤقت للعرض فقط، استبدله بوصف المنتج الحقيقي ومواصفاته الكاملة.', 230, 9, 9, '{"المقاس": "24 بوصة", "الدقة": "FHD", "معدل التحديث": "165Hz"}'::jsonb, 12, false, null, now() - interval '105 hours'),
@@ -64,12 +58,6 @@ insert into public.product_costs (product_id, cost_usd) values
   ((select id from public.products where slug = 'hp-250-g10'), 290),
   ((select id from public.products where slug = 'hp-victus-16'), 642),
   ((select id from public.products where slug = 'msi-thin-gf63'), 531),
-  ((select id from public.products where slug = 'samsung-galaxy-a55'), 305),
-  ((select id from public.products where slug = 'samsung-galaxy-s24'), 578),
-  ((select id from public.products where slug = 'samsung-galaxy-a15'), 127),
-  ((select id from public.products where slug = 'xiaomi-redmi-note-13'), 153),
-  ((select id from public.products where slug = 'xiaomi-14t'), 422),
-  ((select id from public.products where slug = 'xiaomi-redmi-13c'), 86),
   ((select id from public.products where slug = 'samsung-odyssey-g5-27'), 277),
   ((select id from public.products where slug = 'msi-pro-mp243'), 106),
   ((select id from public.products where slug = 'asus-tuf-vg249q'), 172),

@@ -6,7 +6,7 @@ import { getComboOffers, getQuantityOfferProducts } from "@/lib/queries";
 
 export const metadata: Metadata = {
   title: "العروض",
-  description: "خصومات حقيقية لفترة محدودة على لابتوبات وهواتف وشاشات وإكسسوارات في سايبر سنتر.",
+  description: "خصومات حقيقية لفترة محدودة على لابتوبات وشاشات وإكسسوارات في سايبر سنتر.",
   alternates: { canonical: "/offers" },
 };
 

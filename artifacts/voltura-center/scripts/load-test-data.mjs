@@ -18,7 +18,7 @@ try {
     console.log(`The local database already has ${count} products; run \`npx supabase db reset\` first for a clean test run.`);
   } else {
     await sql.unsafe(await readFile(new URL("../tests/fixtures/sample-catalog.sql", import.meta.url), "utf8"));
-    console.log("Loaded the sample catalogue (40 products, 8 brands, coupon CYBER10) into the local database.");
+    console.log("Loaded the sample catalogue (34 products, 8 brands, coupon CYBER10) into the local database.");
   }
 } finally {
   await sql.end();

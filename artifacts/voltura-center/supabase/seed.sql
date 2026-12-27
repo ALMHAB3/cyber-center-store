@@ -4,7 +4,6 @@ begin;
 
 insert into public.categories (name, slug, icon, sort_order) values
   ('لابتوبات', 'laptops', 'laptop', 0),
-  ('هواتف', 'phones', 'smartphone', 1),
   ('شاشات', 'monitors', 'monitor', 2),
   ('قطع الكمبيوتر', 'pc-parts', 'cpu', 3),
   ('سماعات', 'audio', 'headphones', 4),
@@ -39,8 +38,7 @@ on conflict (name) do nothing;
 insert into public.banners (title, subtitle, image_path, link_url, button_label, sort_order) values
   ('تجميعات كمبيوتر للعمل والألعاب', 'اختر القطع التي تناسبك، وتوصيل لكل المدن الليبية', '/banners/pc-build.webp', '/category/pc-parts', 'تسوّق القطع', 0),
   ('عروض سايبر سنتر', 'خصومات لفترة محدودة على منتجات مختارة', '/banners/offers.webp', '/offers', 'شاهد العروض', 1),
-  ('أحدث الهواتف الذكية', 'اختر جهازك وادفع كاش عند الاستلام أو بالتحويل', '/banners/phones.webp', '/category/phones', 'تسوّق الهواتف', 2),
-  ('جهّز مكتب الألعاب', 'سماعات وكيبوردات وماوسات لتجربة لعب أفضل', '/banners/gaming.webp', '/products', 'تسوّق الآن', 3),
+  ('جهّز مكتبك', 'سماعات وكيبوردات وماوسات وكل ما يحتاجه مكتبك', '/banners/gaming.webp', '/products', 'تسوّق الآن', 3),
   ('لابتوبات للعمل والدراسة والألعاب', 'أجهزة أصلية بضمان، وتوصيل لكل المدن الليبية', '/banners/laptops.webp', '/category/laptops', 'تسوّق اللابتوبات', 4),
   ('نوصل لكل ليبيا', 'الغربية من يوم إلى يومين، الشرقية من يومين إلى 4 أيام، الجنوبية من 3 إلى 5 أيام', '/banners/delivery.webp', '/shipping', 'الشحن والتوصيل', 5);
 
