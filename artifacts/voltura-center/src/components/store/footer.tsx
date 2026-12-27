@@ -15,7 +15,7 @@ const help = [
 
 export async function Footer() {
   return (
-    <footer className="mt-16 footer-band bg-ink-gradient pb-20 text-ink-foreground sm:pb-0">
+    <footer className="mt-16 bg-ink-gradient pb-20 text-ink-foreground sm:pb-0">
       <div className="mx-auto grid grid-cols-1 max-w-7xl gap-10 px-4 py-12 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1.2fr] lg:px-6">
         <div className="flex flex-col gap-4">
           <Image src="/brand/logo-full.svg" alt={site.name} width={1524} height={869} className="h-24 w-auto self-start" />
