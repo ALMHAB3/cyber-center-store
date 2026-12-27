@@ -41,7 +41,7 @@ insert into public.banners (title, subtitle, image_path, link_url, button_label,
   ('عروض سايبر سنتر', 'خصومات لفترة محدودة على منتجات مختارة', '/banners/offers.webp', '/offers', 'شاهد العروض', 1),
   ('أحدث الهواتف الذكية', 'اختر جهازك وادفع كاش عند الاستلام أو بالتحويل', '/banners/phones.webp', '/category/phones', 'تسوّق الهواتف', 2),
   ('جهّز مكتب الألعاب', 'سماعات وكيبوردات وماوسات لتجربة لعب أفضل', '/banners/gaming.webp', '/category/accessories', 'تسوّق الإكسسوارات', 3),
-  ('قطع الكمبيوتر', 'كروت شاشة، معالجات، رامات ووحدات تخزين', '/banners/parts.webp', '/category/pc-parts', 'تسوّق القطع', 4),
+  ('لابتوبات للعمل والدراسة والألعاب', 'أجهزة أصلية بضمان، وتوصيل لكل المدن الليبية', '/banners/laptops.webp', '/category/laptops', 'تسوّق اللابتوبات', 4),
   ('نوصل لكل ليبيا', 'الغربية من يوم إلى يومين، الشرقية من يومين إلى 4 أيام، الجنوبية من 3 إلى 5 أيام', '/banners/delivery.webp', '/shipping', 'الشحن والتوصيل', 5);
 
 commit;
