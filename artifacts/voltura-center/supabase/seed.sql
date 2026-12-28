@@ -36,10 +36,9 @@ on conflict (name) do nothing;
 
 -- Home page banners (images in /public/banners). Edit or replace them from the admin dashboard.
 insert into public.banners (title, subtitle, image_path, link_url, button_label, sort_order) values
-  ('تجميعات كمبيوتر للعمل والألعاب', 'اختر القطع التي تناسبك، وتوصيل لكل المدن الليبية', '/banners/pc-build.webp', '/category/pc-parts', 'تسوّق القطع', 0),
   ('عروض سايبر سنتر', 'خصومات لفترة محدودة على منتجات مختارة', '/banners/offers.webp', '/offers', 'شاهد العروض', 1),
   ('جهّز مكتبك', 'سماعات وكيبوردات وماوسات وكل ما يحتاجه مكتبك', '/banners/gaming.webp', '/products', 'تسوّق الآن', 3),
   ('لابتوبات للعمل والدراسة والألعاب', 'أجهزة أصلية بضمان، وتوصيل لكل المدن الليبية', '/banners/laptops.webp', '/category/laptops', 'تسوّق اللابتوبات', 4),
-  ('نوصل لكل ليبيا', 'الغربية من يوم إلى يومين، الشرقية من يومين إلى 4 أيام، الجنوبية من 3 إلى 5 أيام', '/banners/delivery.webp', '/shipping', 'الشحن والتوصيل', 5);
+  ('توصيل لجميع مدن ليبيا', null, '/banners/delivery.webp', '/shipping', 'الشحن والتوصيل', 5);
 
 commit;
